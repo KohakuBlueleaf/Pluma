@@ -1601,7 +1601,14 @@ namespace bolt {
                                  .material;
                 p.rho = (1.0 / p.area) * rho;
                 const Material& mat = scene.materials[static_cast<std::size_t>(p.material)];
-                p.emitted = p.side > 0 ? mat.emitted : Colour{};
+                // The back emits where the triangle is two-sided and the back is this cell's: the condition of the
+                // emitters' lines (region_emitters.cpp).
+                const Piece& piece = pieces[static_cast<std::size_t>(
+                    shape_->fragments[static_cast<std::size_t>(p.fragments.front())].piece)];
+                const bool back = piece.two_sided && !piece.back_across &&
+                                  scene.triangles[static_cast<std::size_t>(piece.triangle)].two_sided;
+                const bool emits = p.side > 0 || back;
+                p.emitted = emits ? mat.emitted : Colour{};
                 p.diffuse_average = !p.uniform && !mat.mirror && !mat.gltf && !(mat.transmission > 0) &&
                                     !mat.opacity.partial() && !mat.coat.present() && !mat.normal.present() &&
                                     mat.base_texture < 0 && p.emitted.x == 0 && p.emitted.y == 0 && p.emitted.z == 0;
