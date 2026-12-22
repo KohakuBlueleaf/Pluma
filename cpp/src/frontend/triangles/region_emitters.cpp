@@ -198,7 +198,7 @@ namespace bolt {
         }
 
         std::string toward_gap_of(const Scene& scene, const RegionContent& content, const EmitterSet& emitters,
-                                      bool medium_emits) {
+                                  bool medium_emits) {
             if (medium_emits) {
                 return "the region's medium emits: a collision carries the emission in EVENT.value, which toward does "
                        "not draw (it is volume emission, not the surface's)";
@@ -225,7 +225,8 @@ namespace bolt {
                 }
                 any_emission = true;
                 if (m.emitted.x < 0.0 || m.emitted.y < 0.0 || m.emitted.z < 0.0) {
-                    return "piece " + std::to_string(i) + ": a negative channel of the emission (the event's and the "
+                    return "piece " + std::to_string(i) +
+                           ": a negative channel of the emission (the event's and the "
                            "list's tests of 'emits' differ)";
                 }
                 const SurfaceKind kind = surface_kind(m);
@@ -247,8 +248,7 @@ namespace bolt {
                 if (back[i] != (back_events ? 1 : 0)) {
                     return "piece " + std::to_string(i) + ": the line meets its back " +
                            (back_events ? "with emission" : "without emission") + " and toward draws it " +
-                           std::to_string(back[i]) + " times" +
-                           "";
+                           std::to_string(back[i]) + " times" + "";
                 }
                 // The emitters of the piece: the material's radiance, the piece's area and corners, the coverage.
                 for (const Emitter& e : list) {
@@ -297,6 +297,25 @@ namespace bolt {
             }
         }
 
+        // The mean of the coverage over the emitter: over the centroids of the triangle's SIDE^2 equal parts, exact
+        // where it is one number and a quadrature where a texture holds it.
+        static Real mean_cover(const Emitter& e) {
+            constexpr int SIDE = 16;  // a structural count
+            const auto at = [&](Real b, Real c) { return e.p[0] + b * (e.p[1] - e.p[0]) + c * (e.p[2] - e.p[0]); };
+            const Real third = 1.0 / 3.0, part = 1.0 / static_cast<Real>(SIDE);
+            Real sum = 0.0;
+            for (int i = 0; i < SIDE; ++i) {
+                for (int j = 0; i + j < SIDE; ++j) {
+                    const Real b = static_cast<Real>(i), c = static_cast<Real>(j);
+                    sum += e.cover(at(part * (b + third), part * (c + third)));
+                    if (i + j + 1 < SIDE) {
+                        sum += e.cover(at(part * (b + 2.0 * third), part * (c + 2.0 * third)));
+                    }
+                }
+            }
+            return part * part * sum;
+        }
+
         Source EmitterSet::source(std::shared_ptr<const EmitterSet> self) const {
             Source s;
             const Real inf = std::numeric_limits<Real>::infinity();
@@ -307,7 +326,8 @@ namespace bolt {
                     lo = {std::min(lo.x, p.x), std::min(lo.y, p.y), std::min(lo.z, p.z)};
                     hi = {std::max(hi.x, p.x), std::max(hi.y, p.y), std::max(hi.z, p.z)};
                 }
-                power = power + (PI * e.area) * e.radiance;
+                const Colour whole = (PI * e.area) * e.radiance;
+                power = power + (e.cover ? mean_cover(e) * whole : whole);
             }
             s.bounds.box_lo = lo;
             s.bounds.box_hi = hi;
