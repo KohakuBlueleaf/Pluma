@@ -224,16 +224,16 @@ z
     <text style="font-weight: 700; font-size: 11px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #3987e5" x="60" y="57.245" transform="rotate(-0 60 57.245)">u(x) = S + g·(x − c)</text>
    </g>
    <g id="text_2">
-    <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="60" y="75.444492" transform="rotate(-0 60 75.444492)">S:這個片自己的平均  (•)</text>
+    <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="60" y="75.444492" transform="rotate(-0 60 75.444492)" letter-spacing="-0.033em">S：這個片自己的平均  (•)</text>
    </g>
    <g id="text_3">
-    <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #9aa4af" x="60" y="93.289844" transform="rotate(-0 60 93.289844)">斜率被限制:u 不超出鄰居平均的範圍,也不是負的</text>
+    <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #9aa4af" x="60" y="93.289844" transform="rotate(-0 60 93.289844)" letter-spacing="-0.042em">斜率被限制：u 不超出鄰居平均的範圍，也不是負的</text>
    </g>
    <g id="text_4">
-    <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: end; fill: #9aa4af" x="700" y="249.255469" transform="rotate(-0 700 249.255469)">沿一個開放表面的位置(三個片)</text>
+    <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: end; fill: #9aa4af" x="700" y="249.255469" transform="rotate(-0 700 249.255469)" letter-spacing="-0.067em">沿一個開放表面的位置（三個片）</text>
    </g>
    <g id="text_5">
-    <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="16" y="284.000664" transform="rotate(-0 16 284.000664)">一個片上讀出的平均恰是 S:光不從一個片搬到另一個片</text>
+    <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="16" y="284.000664" transform="rotate(-0 16 284.000664)" letter-spacing="-0.019em">一個片上讀出的平均恰是 S：光不從一個片搬到另一個片</text>
    </g>
   </g>
  </g>

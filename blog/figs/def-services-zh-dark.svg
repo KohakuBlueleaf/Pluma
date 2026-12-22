@@ -170,13 +170,13 @@ z
     <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: middle; fill: #e6e8eb" x="385" y="37.295313" transform="rotate(-0 385 37.295313)">一個源照到一個點的光</text>
    </g>
    <g id="text_5">
-    <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: middle; fill: #e6e8eb" x="385" y="51.75" transform="rotate(-0 385 51.75)">(陰影線段短 1/4096)</text>
+    <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: middle; fill: #e6e8eb" x="385" y="51.75" transform="rotate(-0 385 51.75)" letter-spacing="-0.071em">（陰影線段短 1/4096）</text>
    </g>
    <g id="text_6">
-    <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: middle; fill: #e6e8eb" x="645" y="60.245313" transform="rotate(-0 645 60.245313)">帳的接收器(計數)</text>
+    <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: middle; fill: #e6e8eb" x="645" y="60.245313" transform="rotate(-0 645 60.245313)">帳的接收器（計數）</text>
    </g>
    <g id="text_7">
-    <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: middle; fill: #e6e8eb" x="645" y="250.220313" transform="rotate(-0 645 250.220313)">近距規則(讀出)</text>
+    <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: middle; fill: #e6e8eb" x="645" y="250.220313" transform="rotate(-0 645 250.220313)">近距規則（讀出）</text>
    </g>
    <g id="text_8">
     <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: middle; fill: #199e70" x="380" y="289.805469" transform="rotate(-0 380 289.805469)">框架給</text>

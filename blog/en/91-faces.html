@@ -1,0 +1,48 @@
+<h2 id="app-faces" class="appendix">Bins and empty space</h2>
+
+<h3 id="a-faces">How faces are cut into bins</h3>
+<p>The region of a cell is a convex polyhedron, and each of its faces a convex polygon in a plane. Where a face touches a neighbour the two share it; the rest is exposed and shared with empty space. Every piece of a face therefore has exactly two sides, and light is handed over only between them.</p>
+<p>A bin is a position bin together with a direction bin. The hemisphere of directions is flattened into a square by an area-preserving map and cut into \(K\times K\) cells, each with a projected solid angle of \(\pi/K^2\). Positions are first cut into squares by a count \(n\), and then obey three rules:</p>
+<ul>
+<li><b>A bin does not span two neighbours or two kinds of content.</b> If one bin covered both the base of a box and the floor beside it, the average would send light from one place to the other, and no later step could repair that.</li>
+<li><b>A bin does not cross the plane extending a neighbour's side.</b> When a box stands on a floor, the floor around its corners is cut along the planes of its sides, because different things are visible from the two sides of such a plane.</li>
+<li><b>A shared part has one set of position bins,</b> the common refinement of the two divisions. With the same bins on both sides, handing positions over is a plain copy and has no error.</li>
+</ul>
+<figure id="d-fig-faces" data-fig="def-faces">
+<figcaption>How a floor is cut into position bins. Grey is the part shared with a box, white the exposed part. Thin lines are the cell's own grid. Dashed lines extend the planes of the box's sides across the floor. The orange piece belongs to the grid cell at the box's corner and faces neither side; the exposed part of that grid cell is cut into three. The geometry only illustrates the rules.</figcaption>
+</figure>
+<figure id="d-fig-handover" data-fig="def-handover">
+<figcaption>A shared part has a single set of position bins, the common refinement of the two divisions. Top: the divisions of the two sides, 2 bins and 3 bins in this example. Bottom: the refinement has 4 pieces, each inside exactly one bin of either side. Light is handed over unchanged on every piece, and the light of one bin reaches the bins opposite in proportion to the areas, with fractions that add up to 1. Schematic.</figcaption>
+</figure>
+<p>If the direction bins of the two sides are turned against each other, light is distributed by their overlap, and the fractions add up to 1. All counts and thresholds are numbers or ratios and none is a length, so scaling, turning or shifting a scene does not change how it is cut (Section <a class="ref" href="#res-contract"></a>).</p>
+
+<h3 id="a-empty-table">The table of empty space</h3>
+<p>Light that leaves an exposed face flies straight to the first exposed face it meets, or out of the scene. The table of empty space records what fraction of the light of each exit lands on each entry, with one more column for the fraction that leaves the scene. It is computed from geometry alone, without random rays:</p>
+<ol>
+<li>Fix a direction, project the position bin along it, and cut it into pieces according to the receiving bin that is met first. The ratio of areas is the answer, and this step is exact.</li>
+<li>A direction bin contains a whole range of directions. It is approximated by a few representative ones, called nodes.</li>
+<li>If the landing point moves by more than half the size of the receiving bin within the range of a node, the node is divided further, into at most 16 parts along each coordinate.</li>
+<li>The light that has landed is distributed over the receiving face's own direction bins.</li>
+</ol>
+<figure id="d-fig-empty" data-fig="def-empty-nodes">
+<figcaption>Three ingredients of the table of empty space. Left, one direction: the position bin \(P\) is projected along \(d\) and divided exactly into the part that lands on bin X, the part on bin Y and the part that meets nothing, here 0.6, 0.3 and 0.1. Middle: a direction bin divided into nodes, first along \(a=0\) and \(b=0\), then by rings of \(\rho=\max(|a|,|b|)\); each node has a weight and one representative direction. Right: if the landing point of a node moves by \(m\) receiving bins and \(m\) exceeds \(c=1/2\), the node is divided into \(\lceil m/c\rceil\) parts, for example 3 for \(m=1.2\).</figcaption>
+</figure>
+<p>Two relations serve to check this table. The fractions of each exit add up to 1, which holds exactly by construction. And in a closed scene where every face sends out equally bright light, every entry should receive equally bright light:</p>
+\[ \sum_o G[e\leftarrow o]\,\nu(o)=\nu(e) \]
+<p>The second holds only when the nodes are fine enough, and the difference is the quadrature error of the table.</p>
+
+<h3 id="b-10-needed">“As needed”: how much light should travel as rays</h3>
+<p>The width threshold of Section <a class="ref" href="#s-10"></a> looks at the material. There is a further question. Even after light has scattered, what falls into one exit may be uneven, and storing its average then gives a bias. What fraction \(r\) of each exit has to travel as rays for the result to be just good enough?</p>
+<p>The bias of the field is the product of the unevenness of the light and that of the receiver, and disappears if either is even. Let \(u^2\) and \(s^2\) be their relative variances and \(n\) the effective number of rays in this bundle of light:</p>
+\[ A=n\,u^2s^2,\qquad C=s^2 \]
+<p>\(A\) is the squared ratio of the bias to the sampling noise, \(C\) the noise of the rays at the receiver. Give the field \(f=1-r\), and require that the bias together with the noise of the rays equal the noise that was there anyway:</p>
+\[ f^2A+(1-f)^2C=1\quad\Longrightarrow\quad f=\frac{C+\sqrt{A+C-AC}}{A+C} \]
+<p>For \(A\le1\) the bias is hidden in the noise to begin with, and everything goes to the field. The larger \(A\), the larger the fraction sent as rays; for \(C=0\), \(r=1-1/\sqrt A\). When the root is not real no solution meets the requirement, and \(f=C/(A+C)\), which minimises the left side, is taken.</p>
+<figure id="d-fig-share" data-fig="def-share">
+<figcaption>The fraction \(r=1-f\) sent as rays against the ratio of bias to noise, \(A=n\,u^2s^2\). The three curves have receiver noise \(C=0,0.3,1\). For \(A\le1\) everything goes to the field (\(r=0\)); the larger \(A\), the more light travels as rays (for \(C=0\), \(r=1-1/\sqrt A\)). Drawn from the formula.</figcaption>
+</figure>
+<div class="widget" data-widget="share" id="w-share"><noscript>Sliders change \(A\) and \(C\) and show how much the field and the rays each take. Example: 60 effective rays, \(u^2=2.75\), \(s^2=0.3\).</noscript></div>
+<p>If a receiver passes the pattern it receives on to the next one unchanged, the unevenness of the next should count as well. By default the reference implementation leaves this out, so behind such receivers too small a fraction travels as rays. How \(u^2\) and \(s^2\) are estimated from very few rays is described in the <a href="https://github.com/KohakuBlueleaf/Pluma/blob/main/docs/implementation.md">implementation document</a>.</p>
+<figure id="d-fig-modes" data-fig="def-modes">
+<figcaption>Three choices for one exit: all field (\(r=0\)), all rays (\(r=1\)), and as needed (\(0&lt;r&lt;1\)), the smallest fraction that brings the bias of the field down to the noise. In each case the weight \(w\) divides into \((1-r)w\) of field and \(rw\) of rays, which add up to \(w\). The choice is made cell by cell within one procedure. Schematic.</figcaption>
+</figure>

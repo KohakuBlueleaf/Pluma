@@ -61,27 +61,27 @@ L 210 150
    <g id="line2d_2">
     <path d="M 60 105 
 L 360 105 
-" clip-path="url(#pf7df505bac)" style="fill: none; stroke: #3987e5; stroke-width: 2.4; stroke-linecap: round"/>
+" clip-path="url(#pf7df505bac)" style="fill: none; stroke: #e0a040; stroke-width: 2.4; stroke-linecap: round"/>
    </g>
    <g id="patch_5">
     <path d="M 20 105 
 Q 40 105 57.316718 105 
-" clip-path="url(#pf7df505bac)" style="fill: none; stroke: #3987e5; stroke-width: 2.4; stroke-linecap: round"/>
+" clip-path="url(#pf7df505bac)" style="fill: none; stroke: #e0a040; stroke-width: 2.4; stroke-linecap: round"/>
     <path d="M 53.316718 103 
 L 57.316718 105 
 L 53.316718 107 
 z
-" clip-path="url(#pf7df505bac)" style="fill: #3987e5; stroke: #3987e5; stroke-width: 2.4; stroke-linecap: round"/>
+" clip-path="url(#pf7df505bac)" style="fill: #e0a040; stroke: #e0a040; stroke-width: 2.4; stroke-linecap: round"/>
    </g>
    <g id="patch_6">
     <path d="M 360 105 
 Q 390 105 417.316718 105 
-" clip-path="url(#pf7df505bac)" style="fill: none; stroke: #3987e5; stroke-width: 2.4; stroke-linecap: round"/>
+" clip-path="url(#pf7df505bac)" style="fill: none; stroke: #e0a040; stroke-width: 2.4; stroke-linecap: round"/>
     <path d="M 413.316718 103 
 L 417.316718 105 
 L 413.316718 107 
 z
-" clip-path="url(#pf7df505bac)" style="fill: #3987e5; stroke: #3987e5; stroke-width: 2.4; stroke-linecap: round"/>
+" clip-path="url(#pf7df505bac)" style="fill: #e0a040; stroke: #e0a040; stroke-width: 2.4; stroke-linecap: round"/>
    </g>
    <g id="text_1">
     <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: middle; fill: #e6e8eb" x="135" y="208.804688" transform="rotate(-0 135 208.804688)">盒子 1  碰撞的份額 0.39 w</text>
@@ -90,13 +90,13 @@ z
     <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: middle; fill: #e6e8eb" x="285" y="208.804688" transform="rotate(-0 285 208.804688)">盒子 2  碰撞的份額 0.24 w</text>
    </g>
    <g id="text_3">
-    <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #3987e5" x="440" y="111.275" transform="rotate(-0 440 111.275)">沒有碰撞地通過:繼續當線走,權重 w e^{-sL} = 0.37 w</text>
+    <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e0a040" x="440" y="111.275" transform="rotate(-0 440 111.275)" letter-spacing="-0.029em">沒有碰撞地通過：繼續當線走，權重 w e^{-sL} = 0.37 w</text>
    </g>
    <g id="text_4">
-    <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #9aa4af" x="14" y="42.979688" transform="rotate(-0 14 42.979688)">sigma_t = 1,每個盒子長 0.5</text>
+    <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #9aa4af" x="14" y="42.979688" transform="rotate(-0 14 42.979688)" letter-spacing="-0.024em">sigma_t = 1，每個盒子長 0.5</text>
    </g>
    <g id="text_5">
-    <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: middle; fill: #9aa4af" x="380" y="234.834375" transform="rotate(-0 380 234.834375)">0.39 + 0.24 + 0.37 = 1   |   當場寫成一列,落在盒子的狀態上</text>
+    <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: middle; fill: #9aa4af" x="380" y="234.834375" transform="rotate(-0 380 234.834375)" letter-spacing="-0.011em">0.39 + 0.24 + 0.37 = 1   |   當場寫成一列，落在盒子的狀態上</text>
    </g>
   </g>
  </g>

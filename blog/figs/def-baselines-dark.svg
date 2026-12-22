@@ -86,7 +86,7 @@ L 746 150
     <text style="font-weight: 700; font-size: 10.8px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: middle; fill: #3987e5" x="381" y="36.980125" transform="rotate(-0 381 36.980125)">2  path tracing under the contract</text>
    </g>
    <g id="text_5">
-    <text style="font-size: 9.8px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: middle; fill: #e6e8eb" x="381" y="68.675094" transform="rotate(-0 381 68.675094)">every line followed through the cells,</text>
+    <text style="font-size: 9.8px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: middle; fill: #e6e8eb" x="381" y="68.675094" transform="rotate(-0 381 68.675094)">every ray followed through the cells,</text>
    </g>
    <g id="text_6">
     <text style="font-size: 9.8px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: middle; fill: #e6e8eb" x="381" y="84.713375" transform="rotate(-0 381 84.713375)">rays only, no field read</text>
@@ -95,19 +95,19 @@ L 746 150
     <text style="font-size: 9.6px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: middle; fill: #ff9c8a" x="381" y="114.6205" transform="rotate(-0 381 114.6205)">differs from 1: the cells' handling</text>
    </g>
    <g id="text_8">
-    <text style="font-weight: 700; font-size: 10.8px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: middle; fill: #199e70" x="629" y="37.043406" transform="rotate(-0 629 37.043406)">3  pure-line read-out of the solved field</text>
+    <text style="font-weight: 700; font-size: 10.8px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: middle; fill: #199e70" x="629" y="37.043406" transform="rotate(-0 629 37.043406)">3  pure-ray read of the solved field</text>
    </g>
    <g id="text_9">
     <text style="font-size: 9.8px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: middle; fill: #e6e8eb" x="629" y="68.873391" transform="rotate(-0 629 68.873391)">the same solved field,</text>
    </g>
    <g id="text_10">
-    <text style="font-size: 9.8px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: middle; fill: #e6e8eb" x="629" y="84.662844" transform="rotate(-0 629 84.662844)">read by random lines only</text>
+    <text style="font-size: 9.8px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: middle; fill: #e6e8eb" x="629" y="84.662844" transform="rotate(-0 629 84.662844)">read by random rays only</text>
    </g>
    <g id="text_11">
     <text style="font-size: 9.6px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: middle; fill: #ff9c8a" x="629" y="114.946" transform="rotate(-0 629 114.946)">differs from 1 (2 equal): the field or the solve</text>
    </g>
    <g id="text_12">
-    <text style="font-weight: 700; font-size: 11px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: middle; fill: #e6e8eb" x="380" y="193.035313" transform="rotate(-0 380 193.035313)">2 and 3 right, picture wrong: the read-out itself</text>
+    <text style="font-weight: 700; font-size: 11px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: middle; fill: #e6e8eb" x="380" y="193.035313" transform="rotate(-0 380 193.035313)">2 and 3 right, picture wrong: the read itself</text>
    </g>
   </g>
  </g>

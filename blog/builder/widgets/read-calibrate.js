@@ -3,10 +3,10 @@
    applied as a relative correction. One-dimensional form of the read-out's calibration, synthetic data. */
 BOLT_W.define('read-calibrate', function (root, W) {
   var T = W.T, N = 720, H = 1 / 6, GREEN = '#1baf7a', BLUE = '#3b82e0';
-  var F = W.frame(root, T('When do the lines correct the field?', '線什麼時候會去修正場？'));
+  var F = W.frame(root, T('When do the rays correct the field?', '線什麼時候會去修正場？'));
   var bs = W.slider(T('field\'s error', '場的偏差'), -0.5, 0.5, 0.05, -0.3, function (v) { return (v > 0 ? '+' : '') + Math.round(100 * v) + '%'; }, draw);
   var ns = W.slider(T('pixels on the wall', '牆上的像素數'), 0, 5, 1, 4, function (v) { return String(count(v)); }, draw);
-  var ss = W.slider(T('scatter of one line', '單條線的起伏'), 0.1, 1.5, 0.1, 0.8, function (v) { return Math.round(100 * v) + '%'; }, draw);
+  var ss = W.slider(T('scatter of one ray', '單條線的起伏'), 0.1, 1.5, 0.1, 0.8, function (v) { return Math.round(100 * v) + '%'; }, draw);
   F.controls.append(bs.el, ns.el, ss.el);
   var svg = W.svg(760, 300); F.view.appendChild(svg);
   function count(v) { return [12, 24, 60, 150, 360, 720][v]; }

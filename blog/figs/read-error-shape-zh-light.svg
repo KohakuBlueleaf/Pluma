@@ -493,22 +493,22 @@ L 720 332.774498
     <text style="font-weight: 700; font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="60" y="40.000664" transform="rotate(-0 60 40.000664)">真實的光</text>
    </g>
    <g id="text_2">
-    <text style="font-weight: 700; font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #eb6834" x="180" y="39.449414" transform="rotate(-0 180 39.449414)">每個面格一個值(第一階)</text>
+    <text style="font-weight: 700; font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #eb6834" x="180" y="39.449414" transform="rotate(-0 180 39.449414)">每個面格一個值（第一階）</text>
    </g>
    <g id="text_3">
-    <text style="font-weight: 700; font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #2a78d6" x="420" y="39.449414" transform="rotate(-0 420 39.449414)">在面格內線性(第二階)</text>
+    <text style="font-weight: 700; font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #2a78d6" x="420" y="39.449414" transform="rotate(-0 420 39.449414)">在面格內線性（第二階）</text>
    </g>
    <g id="text_4">
-    <text style="font-weight: 700; font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #eb6834" x="60" y="230.000664" transform="rotate(-0 60 230.000664)">誤差:每個面格的邊上有一個跳變</text>
+    <text style="font-weight: 700; font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #eb6834" x="60" y="230.000664" transform="rotate(-0 60 230.000664)" letter-spacing="-0.033em">誤差：每個面格的邊上有一個跳變</text>
    </g>
    <g id="text_5">
-    <text style="font-weight: 700; font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #2a78d6" x="390" y="229.38625" transform="rotate(-0 390 229.38625)">誤差:連續,沒有跳變</text>
+    <text style="font-weight: 700; font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #2a78d6" x="390" y="229.38625" transform="rotate(-0 390 229.38625)">誤差：連續，沒有跳變</text>
    </g>
    <g id="text_6">
-    <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: end; fill: #5d6670" x="720" y="391.423164" transform="rotate(-0 720 391.423164)">沿一個面的位置(面格等寬)</text>
+    <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: end; fill: #5d6670" x="720" y="391.423164" transform="rotate(-0 720 391.423164)" letter-spacing="-0.077em">沿一個面的位置（面格等寬）</text>
    </g>
    <g id="text_7">
-    <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="16" y="415.454336" transform="rotate(-0 16 415.454336)">同樣的面格,第一階的讀出把面格顯示在畫面上;第二階的讀出留下連續的偏離。</text>
+    <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="16" y="415.454336" transform="rotate(-0 16 415.454336)" letter-spacing="-0.028em">同樣的面格，第一階的讀出把面格顯示在畫面上；第二階的讀出留下連續的偏離。</text>
    </g>
   </g>
  </g>

@@ -1,0 +1,26 @@
+<h2 id="s-1">One bright arc, two needs</h2>
+<p>Put a glass ball under a small lamp. The ball gathers the lamp's light into a bright arc on a matte floor. Some of the light on the arc is reflected to a red wall, and some of that passes back through the ball; in a mirror, the arc and the red glow of the wall appear together. To describe this scene we describe each object once. Nobody has to add a rule for “a caustic on a floor lit by a red wall, seen in a mirror”.</p>
+<p>The rendering equation<cite data-key="kajiya1986"></cite> makes this economy possible: a local scattering law counts wherever its interaction happens, and path tracing samples one interaction after another. Now suppose we know how to solve a larger piece of the problem at once. We might trace the refraction inside the ball analytically, or integrate the smooth light on a wall once and let many queries share it. Can such methods be combined as freely as the optical interactions themselves?</p>
+
+<h3 id="frame-why">What has to be exchanged at a boundary?</h3>
+<p>Draw a boundary around the glass ball and call the region inside a <b>cell</b>. Given the light that comes in, the inside can be solved on its own. The difficulty is that the light outside depends on it too: the room lights the ball, the ball lights the room, and the algorithms on the two sides must trade answers back and forth along one light path.</p>
+<p>Choosing one representation per object is not enough. Coat the ball with a film that scatters a little, and a single incoming ray produces broad scattered light and a narrow refracted ray at the same time. Light it with a spread of directions instead, and both components are still there. The unit of choice therefore has to be smaller than an object: it lies inside <b>one response</b>. Light adds, and a linear response acts on each part separately, so outgoing light can be divided in two:</p>
+\[ L=L_R+L_F \]
+<p>\(L_R\) travels along rays and keeps the position and direction of each; \(L_F\) is written into a field, where many queries share one total. Either may be zero. As long as the two add up to the original response, the next object is free to divide the light again to suit itself.</p>
+
+<h3 id="r-ask">Who needs the detail?</h3>
+<p>Move the arc a few centimetres within one bin of the floor and the total flux stays the same. A distant wall sees the whole bin, so the light it receives hardly changes. A pixel aimed at the arc's old position may go completely dark. For the wall, the floor can hand over a total; the pixel needs to know where the arc is.</p>
+<div class="widget" data-widget="flat-arc" id="w-flat-arc"><noscript>A section through a flat room: lamp light passes through a glass ball and gathers into a short bright band on the floor. When the ball moves a few centimetres, the light on the ceiling hardly changes, while the pixel looking at the band goes from bright to dark.</noscript></div>
+<p>The interactive figure is a flat version of the scene: the glass ball becomes a disc and the arc a short bright band. The light in it is computed on the spot by a small Pluma that lives in the plane, and it is there to explain. In the plane, light falls off roughly as \(1/r\), and the light on a face has two dimensions fewer, so none of these numbers stands for the accuracy or cost of a real scene. The later flat figures all use this room.</p>
+
+<h3 id="a-questions">Two separate decisions</h3>
+<p>This article is organised around answering the two questions separately.</p>
+<table id="tab-two"><caption>Two decisions. One rule (the proposition of Section <a class="ref" href="#b-11-own"></a>) is used in both places.</caption>
+<tr><th></th><th>Transport</th><th>Measurement</th></tr>
+<tr><th>Who decides</th><td>each cell, every time light passes</td><td>each receiver, where it stops and reads the solution</td></tr>
+<tr><th>What is divided</th><td>outgoing light, by carrier: rays or field</td><td>arriving light, by what has happened to it since it left the lamp</td></tr>
+<tr><th>What must agree</th><td>the shares add up to the full response to that input</td><td>what is subtracted is the very share of the solution that is being replaced</td></tr>
+</table>
+
+<h3 id="frame-path">How to read this article</h3>
+<p>Section <a class="ref" href="#s-2"></a> places earlier work. Section <a class="ref" href="#s-8"></a> derives a cell's response and shows why cutting and rejoining is exact. Section <a class="ref" href="#s-10"></a> divides the response between two carriers, and Section <a class="ref" href="#s-11"></a> eliminates the rays and solves for the field. Section <a class="ref" href="#s-readout"></a> is the read: how many times to expand, which shares to replace, and what cannot be recovered. Section <a class="ref" href="#s-machines"></a> shows how the same mathematics is cut into work for a processor and for a graphics card. Results are in Section <a class="ref" href="#res-results"></a>, limits and directions in Section <a class="ref" href="#s-15"></a>. The kinds of cell, two direction integrals, the shortcuts and the settings are in the appendices.</p>

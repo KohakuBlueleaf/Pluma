@@ -1,0 +1,68 @@
+<h2 id="s-8">The cell: an object is an operator on light</h2>
+<p>Wrap an object in a boundary. What does the outside need to know about it? And once every region is known in this way, does joining them give back the original solution? This section answers both. Up to Section <a class="ref" href="#s-10"></a> light is not yet divided into field and rays, and every formula is an exact rewriting.</p>
+
+<h3 id="s-4">The rendering equation and the measurement</h3>
+<p>The scene is fixed; transport is passive, linear and incoherent, and each colour channel is computed separately. \(L\) is the radiance leaving a surface at every point and in every direction, \(L_e\) is emission, and \(\mathcal K\) carries light from one surface to the next and scatters it once. The response of pixel \(p\) is \(W_p\). Then</p>
+\[ L=L_e+\mathcal K L,\qquad I_p=\langle W_p,L\rangle,\qquad L=\sum_{m\ge0}\mathcal K^m L_e \]
+<p>Written out at a surface point \(q\) in direction \(v\),</p>
+\[ L(q,v)=L_e(q,v)+\int f_{\mathrm r}(q;l,v)\,L\bigl(\mathrm{hit}(q,l),-l\bigr)\cos\theta_l\,dl \]
+<p>where \(f_{\mathrm r}\) is the scattering law and \(\mathrm{hit}(q,l)\) the first surface point met from \(q\) along \(l\). The series converges when some light is absorbed at each scattering or escapes from the scene; a closed loop with no loss at all needs separate treatment.</p>
+<p>This is where everything agrees: what light is, how surfaces scatter, how paths add, and which \(L\) is to be approximated. How each part is computed is left open. The series is grouped by the number of scatterings, and a path may scatter zero, one or many times on its way through a region. For a region to have an algorithm of its own, we need a different grouping.</p>
+
+<h3 id="b-11-cell">Eliminate the inside, keep the boundary response</h3>
+<p>Divide space into finitely many regions with disjoint interiors, so that every emitting and scattering point belongs to exactly one cell and neighbouring cells share a face. Empty space is a cell too, and light that escapes the scene is counted as a sink. Light on a face is described by position \(q\) and direction \(\omega\), with the flux measure \(d\nu=|n(q)\cdot\omega|\,dA\,d\omega\). \(x_c\) is the light entering cell \(c\) and \(y_c\) the light leaving it.</p>
+<p>Let \(z\) be the light sent out by the interactions inside the cell (dropping the index \(c\)). Then</p>
+\[ z=e+\mathcal K_c z+Bx,\qquad y=P_0x+Ez \]
+<p>\(B\) takes entering light to its first interaction, \(\mathcal K_c\) moves between interactions inside the cell, \(E\) carries the result to the boundary, \(P_0\) is light that passes straight through without meeting anything, and \(e\) is emission inside. Eliminate \(z\):</p>
+\[ y_c=M_c\,x_c+s_c,\qquad M_c=P_0+E(I-\mathcal K_c)^{-1}B,\qquad s_c=E(I-\mathcal K_c)^{-1}e \]
+<p>\(E\mathcal K_c^mB\) contains exactly \(m+1\) interactions inside. The reflections to and fro inside a glass ball can be summed in the ball, evaluated only when a ray asks, or left as private unknowns \(z\). The outside sees the same thing each time: the response to incoming light, and the light the cell emits.</p>
+<figure id="fig-eliminate" data-fig="cell-eliminate">
+<figcaption>Eliminating the inside. Left: three kinds of path in a cell, passing straight through (grey), interacting once or more inside (amber), and escaping emission (red). Right: the outside sees only \(M_c\) and \(s_c\). Schematic.</figcaption>
+</figure>
+<p><b>The inside may also stay.</b> Keep \(z\) in the large system and solve it together with the light on the faces: the boundary solution is the same, and the two formulations differ by a Schur complement. The gain is that after the solve the light leaving every surface inside the cell is already known, and the read can look it up. Cells with diffuse surfaces work this way (Appendix <a class="ref" href="#f-formula"></a>).</p>
+
+<h3 id="b-11-solve">Joining the cells</h3>
+<p>In a vacuum radiance is constant along a line, so the light leaving one cell is the light entering its neighbour at the same position and in the same direction. This handover is written \(H\). Collect the responses of all cells in \(M\) and their emission in \(s\):</p>
+\[ x=Hy,\qquad y=MHy+s,\qquad y=\sum_{n\ge0}(MH)^n s \]
+<p>This is the original solution. The reason is that every path crosses boundaries in a unique and finite order. Cut it at each crossing and it becomes one piece from a source followed by \(n\) pieces, each inside a cell, counting repeated visits to the same cell; its weight is the product of the weights of the pieces. Conversely, compatible pieces join into the same path with the same weight. All terms are nonnegative and the sum converges, so they may be regrouped: the rendering equation adds by number of scatterings \(m\), this series by number of handovers \(n\), over the same paths and to the same total. An empty cell adds a handover but no bounce. Section 3 of the <a href="https://github.com/KohakuBlueleaf/Pluma/blob/main/docs/formulation.md">formulation document</a> has the proof term by term.</p>
+<figure id="b-fig-cut" data-fig="cut-at-interfaces">
+<figcaption>One light path, cut at the crossings \(q_1,q_2,q_3\) into the pieces \(\pi_0\) to \(\pi_3\). The ray that leaves one cell and the ray that enters the next are the same ray \((q,\omega)\), so term \(j\) of the series, \((MH)^j s\), holds exactly the paths with \(j\) crossings. The colours only tell the cells apart.</figcaption>
+</figure>
+<p>Here is the smallest example. Cell A emits 1 and reflects 0.5 of what arrives, cell B reflects 0.4, and they share one face. From \(y_A=1+0.5\,y_B\) and \(y_B=0.4\,y_A\) follow \(y_A=1/(1-0.2)=1.25\) and \(y_B=0.5\). Expanded, \(1.25=1+0.2+0.04+\cdots\), where term \(j\) is the light that has made \(j\) round trips. Merge A and B into one cell and the round trips move into its operator, while the outside still sees the same answer. The adding method joins two layers of a medium by exactly this elimination.</p>
+<div class="widget" data-widget="bounces" id="w-bounces"><noscript>Two cells: A reflects 0.5 and has a lamp of 1, B reflects 0.4. The light leaving A is 1 + 0.2 + 0.04 + … = 1.25 and the light leaving B is 0.5. Every further round trip adds one term.</noscript></div>
+<figure id="d-fig-compose" data-fig="def-compose">
+<figcaption>Joining cells through the shared face gives the same answer as one merged cell. Cell A (lamp 1, reflectance 0.5) and cell B (reflectance 0.4) exchange light over one face, with the solution \(y_A=1.25\), \(y_B=0.5\). Merge them and the reflections to and fro move into the operator, which gives the same 1.25 and 0.5. Schematic.</figcaption>
+</figure>
+
+<h3 id="s-9">The optical contract</h3>
+<p>For cells to be interchangeable, all of them must honour one contract. A cell consists of four things: a closed region, the operator \(M_c\), the source \(s_c\), and the bins it cuts on its own faces (position bins times direction bins). The bins do not change what \(M_c\) is; they only set how finely it is recorded when it is written into a field.</p>
+<p>The operator must satisfy five conditions.</p>
+<ul>
+<li><b>Linear.</b> Double the incoming light, and the outgoing light less \(s_c\) doubles.</li>
+<li><b>Nonnegative.</b> The kernel satisfies \(k_c(r'\leftarrow r)\ge0\).</li>
+<li><b>Passive.</b> The flux handed out for any input is at most 1; the rest is absorbed or escapes. For a diffuse cell of reflectance 0.5 every column sums to 0.5. An implementation that gives 1.2 is creating light.</li>
+<li><b>Reciprocal.</b> For reciprocal materials \(k_c(r',r)=k_c(\bar r,\bar r')\), where \(\bar r\) is the reversed ray. Asking forward from a lamp and asking back from a camera are one question.</li>
+<li><b>Emission is handed over once.</b> All of it is in \(s_c\) and none depends on \(x_c\).</li>
+</ul>
+<p>A cell must be able to answer for a ray at its boundary: the emission met on the way, the weighted rays that go on, and a row of weights on its own unknowns. The last two are the rays and the field of Section <a class="ref" href="#s-10"></a>, and either may be empty. Given only the answer for rays, the framework can construct the field form; a cell may also supply nothing but a table.</p>
+<figure id="d-fig-cell" data-fig="def-cell">
+<figcaption>One cell: the region, its bins on each face (position and direction), the entering light \(x_c\), the leaving light \(y_c\), the operator \(M_c\) and the source \(s_c\). The cell drawn has two faces with two position bins each. In the example a bin receives light 1 and the inside reflects 0.5 of it; the 0.3 emitted by the lamp is in the source. Schematic.</figcaption>
+</figure>
+<figure id="b-fig-cellask" data-fig="cell-ask">
+<figcaption>A ray asks a cell and the answer is an event: a row of weights on the cell's own unknowns, for the part that bins can hold (possibly empty), and n rays for the rest (n may be zero). The mirror is one extreme, with an empty row and one ray; the diffuse block is the other, with a row and no ray; the rough metal ball has both. Everything outside sees only the boundary. Schematic.</figcaption>
+</figure>
+
+<h3 id="s-7">Why the object is the unit</h3>
+<p>The alternative is to store the transport of the whole scene as one matrix. Cut into \(n\) pieces, it has \(n^2\) entries. Worse, each entry depends on the objects at both ends and on everything that might stand between them, so the optical behaviour of an object and its placement are mixed in the same data. Compression makes the matrix smaller and leaves the two entangled. With the object as the unit, \(N\) objects are \(N\) operators, none of which contains another object; placement appears only in the handover \(H\) and in empty space.</p>
+<figure id="a-fig-interface" data-fig="bolt6-interface">
+<figcaption>Top: coupling surface to surface needs one relation per pair of objects, 25 for 5 objects (left). With a cell around each object, 5 objects are 5 operators \(M_c\) (right). Bottom: the chain of one light path. Light from the source passes in turn through the operators of the objects and through empty space, and the camera reads it at the last face.</figcaption>
+</figure>
+<p>This division gives specialization a scope. The global solver knows a cell's region, faces, neighbours and emission. It solves the field on the bins, passes rays across boundaries, and asks the cell for everything else. An analytic sphere, a triangle mesh, a table, a volume of fog or even a learned map can sit inside; replacing one leaves the other cells and the solver as they were. We call this <b>bounded specialization</b>. It is the idea of a BRDF with the scale of encapsulation raised from the microsurface to the object.</p>
+<figure id="d-fig-swap" data-fig="def-swap">
+<figcaption>Replacing the realization of one cell. The interface stays the same (violet outline). On the left the cell is built from rays, on the right from a formula, a table or an analytic form. The other cells, the handovers and the solver are untouched, and the picture changes only by the error of this one cell, carried through an unchanged scene. Schematic.</figcaption>
+</figure>
+<p>Isolation is required by the mathematics, and it still leaves room for shortcuts. If the content of a cell is triangles, asking the triangles directly whether anything stands between two points gives the same answer as asking cell by cell through the boundaries. Such a cell can <b>declare</b> the ability and let the framework rasterize many rays at once. Two conditions apply: the cell declares it itself, and the result equals that of the isolated procedure (Appendix <a class="ref" href="#r-shortcuts"></a>).</p>
+
+<h3 id="a-scope">What travels with the object, what changes with placement</h3>
+<p>\(M_c\) is written in the cell's own coordinates and contains no lamp, no neighbour and no position. When a lamp changes, \(x_c\) changes and \(M_c\) does not; when the whole cell moves rigidly, \(M_c\) does not change either. In the other direction, a change in any \(M_c\) can affect every component of \(y\). Local design and global physical dependence therefore live side by side.</p>
+<p>What changes with placement is the connections: which faces touch, where empty space carries the light of each exit, and the relation of Section <a class="ref" href="#v-relation"></a>, found by following rays to their end. “Bounded” refers to the reach of complexity; it is no upper bound on work or error. When two cells come into contact or part, the faces that touch are cut again; when an object deforms, its operator is rebuilt. Section <a class="ref" href="#r-inval"></a> lists the work each change requires.</p>

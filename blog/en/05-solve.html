@@ -1,0 +1,60 @@
+<h2 id="s-11">Eliminate the rays, solve for the field</h2>
+<p>A ray may turn several times from cell to cell before it scatters. This section folds the whole chain of turns into the equation, so that each round of the solve contains only the field, and then asks what error the bin averages leave once they enter the loop.</p>
+
+<h3 id="d-chain">Three stages</h3>
+<p><b>Build</b> makes the response of each cell in its own coordinates. <b>Solve</b> assembles all responses, handovers and emission into one linear system and finds the light in every bin. The <b>read</b> turns the solution into pixels. The back end knows only the unified cell; the front end turns any content into this one type first.</p>
+<figure id="frame-fig-dataflow" data-fig="frame-dataflow">
+<figcaption>How data flow. Each region of a scene goes to its kind, which hands over a unified cell, and the back end knows only unified cells. It joins the faces, does what comes before the loop, runs a loop in which only matrices act, does what comes after it, and finally reads. Above the dashed line is the front end, where the complexity lies; below it the back end, which has only numerical settings and modes. Schematic.</figcaption>
+</figure>
+
+<h3 id="v-relation">Eliminating chains of rays</h3>
+<p>Merge the handover into the four blocks and write \(A_{ij}=(\widetilde M\widetilde H)_{ij}\). The system \(u=Au+\tilde s\) splits into two rows. With \(G_R=(I-A_{RR})^{-1}\),</p>
+\[ u_R=G_R\,(A_{RF}u_F+s_R) \]
+\[ u_F=\underbrace{(A_{FF}+A_{FR}G_RA_{RF})}_{A_F}\,u_F+\underbrace{s_F+A_{FR}G_Rs_R}_{b_F} \]
+<p>Read the product in the second equation from right to left: the field sends out rays, \(G_R=\sum_jA_{RR}^j\) carries them through zero, one or any number of turns, and \(A_{FR}\) collects them into the field again. Rays sent by a lamp do the same and enter \(b_F\) only where they first scatter; caustics are in this term. One application of \(A_F\) may already have crossed many cells.</p>
+<p>The cross terms decide which histories are possible. With \(A_{RF}=0\) rays from a lamp can feed the field, but the field can never send out rays again. Keep the term, and light already aggregated on the red wall can still pass through the glass ball and land on the floor as a bundle of rays.</p>
+<p>The implementation stores the second term as a relation: for each entry it records “light that enters here and leaves as rays is finally first written into which unknown, and how much of it is left”, together with the shares that were absorbed, escaped or were cut off. The chain of each entry is followed once, and inside the loop it is one product with a sparse matrix. The same elimination serves the read:</p>
+\[ I_p=e_p+d_RG_Rs_R+(d_F+d_RG_RA_{RF})\,u_F \]
+<p>where \(d_F,d_R\) are the pixel's weights on the two carriers. The same chain ends by being written into the field during the solve, and by meeting the sensor here.</p>
+
+<h3 id="s-solve">Building the tables, and the loop</h3>
+<p>If a cell does not provide a field form, the framework places a regular set of rays on each entry bin, sends them through the cell, and adds their weights to the exit bins. Let \(\varphi_j\) be the uniform input of unit flux on bin \(E_j\); then \([M^h_{FF}]_{ij}=(M_{FF}\varphi_j)(D_i)\). If a share of a column is estimated with \(N\) rays, its standard error is at most \(\sqrt{p(1-p)/N}\). Where two neighbours cut their faces differently, the handover distributes light by overlapping measure and every column sums to 1. Rays are handed over in their own coordinates and are unaffected by bins.</p>
+<p>Each operation has a fixed place: before the loop, in it, or after it. Inside the loop there are only matrices.</p>
+<figure id="d-fig-stages" data-fig="def-stages">
+<figcaption>The three places of the solve. Before the loop: assembly, channels, build, lamps and entry relation, each of which files its products under a name. In the loop: only matrices, namely the blocks of the cells, the handover and the table of empty space. After the loop: the correction, the differences and the products of the cells' private steps, which the read looks up by name. Schematic.</figcaption>
+</figure>
+<p>The plainest method applies \(u_F\leftarrow b_F+A_Fu_F\) repeatedly and converges at about the rate of the mean albedo. The slowest part is smooth, such as the overall brightness of a room, or the light one room gives another through a doorway, and it is just as slow with finer bins. The reference implementation adds a coarse level: it adds the change of each round into coarse blocks, solves a small system, and hands the result back in proportion to measure. The coarse level changes the number of rounds and leaves the fixed point alone; Section 6.1 of the <a href="https://github.com/KohakuBlueleaf/Pluma/blob/main/docs/implementation.md">implementation document</a> says how the blocks are chosen.</p>
+<figure id="d-fig-twolevel" data-fig="def-twolevel">
+<figcaption>The two-level iteration. The fine unknowns are divided into blocks (here 8 into 2). After an ordinary round \(u'=Tu+b\), its change is added up in the blocks (\(R\)), a small coarse system gives the amount \(e_c\) that each block needs, and these are handed back in proportion to measure (\(P\)) and added to \(u'\). The slow part, the total energy of the room, is removed in one step on the coarse level. Schematic.</figcaption>
+</figure>
+<div class="widget" data-widget="flat-rounds" id="w-flat-rounds"><noscript>The flat room solved round by round. Round 0 is lamp light reaching its first diffuse surface; in each later round the surfaces scatter once the light they received in the round before.</noscript></div>
+
+<h3 id="v-lamp">Where lamps enter</h3>
+<p>A lamp is a cell too. Its emission is in \(s_c\) and can be divided in the same way. Large lamps and the sky are smooth to begin with and are written straight into the field, at their own exits or at the exposed entries, with no rays drawn. Point, spot and directional lights are narrower than a direction bin and start as a bundle of regular rays. Each share of light enters the solve once.</p>
+<p>One exception deserves an explanation. An area lamp written as a field keeps only the average of each exit bin. A mirror or a piece of glass depends on how position and direction go together, and averaging destroys that. When a scene has a single finite area lamp and its light can reach a cell that turns light, the reference implementation sends this lamp out as rays, with position and direction drawn together.</p>
+<figure id="d-fig-lamp" data-fig="def-lamp-entry">
+<figcaption>Where lamp light enters the field (top), and how light of the field returns to it after leaving a cell as rays (bottom). Top: a ray from the lamp crosses empty space and a mirror cell, whose answer is only rays, and reaches the first cell that writes it as a row, the diffuse block. There it becomes field, and its weight goes into the right-hand side \(S\). Bottom: field enters the mirror cell, leaves as rays, and returns to the field at the next place that writes a row. This is one column of the entry relation \(G\). Schematic.</figcaption>
+</figure>
+
+<h3 id="v-after">When averages enter the feedback</h3>
+<p>The field stores one number per bin; rays have no such limit. Suppose every other operation is exact. The continuous solution \(u=A_Fu+b_F\) and the discrete one \(u_h=P(A_Fu_h+b_F)\) then differ by</p>
+\[ u_h-Pu=-(I-PA_F)^{-1}\,PA_F\,(I-P)\,u \]
+<p>Written out, the driving term is the covariance, within each bin, of the light with the receiver's response:</p>
+\[ \bigl(A_F(I-P)u\bigr)(r')=\sum_E\int_E\bigl(k(r'\leftarrow r)-\bar k_E(r')\bigr)\bigl(u(r)-\bar u_E\bigr)\,d\nu(r) \]
+<p>A bin contributes nothing if either the light or the receiver's response is uniform inside it. A distant wall is insensitive to where the arc lies. A slit right beside the arc is another matter: depending on which side of the slit the arc falls, very different amounts of light get through. Once averaged-out detail has influenced a later interaction, \((I-PA_F)^{-1}\) carries it through the whole scene. No camera, however fine, can repair what went wrong behind the slit; Section <a class="ref" href="#r-lost"></a> returns to this.</p>
+<p>For smooth light the first-order part can be removed. Estimate the slope \(g_E\) within a bin from its neighbours and multiply by the first moment of the response in the bin, \(M_{tE}=\int_Ek_t(r)(r-r_E)\,d\nu\). This gives the light that each target received too little or too much of, \(c_t=\sum_EM_{tE}\cdot g_E\); treat it as extra emission and solve once more. The moments of all targets of a bin add up to zero, so this step only moves light between targets. Slopes are limited to be monotone so that light does not turn negative. If any value comes out negative after the correction, the reference implementation refuses the whole correction. At the edge of a shadow there is no slope to speak of, and at a corner where two faces meet there is no second-order guarantee either.</p>
+<figure id="d-fig-correction" data-fig="def-correction">
+<figcaption>The first-order correction. Within one entry the light (blue) has a slope and the response (orange) varies on the scale of the entry, as at a contact or in a corner. Using averages gives \(\bar k\bar u\), and what is missing is the covariance \(c=M\cdot g\), the first moment of the response times the slope of the light. The correction puts \(c\) back as a source. Over all targets of an entry the moments add up to 0, so light is only moved. Example: \(g=0.2\), \(M=0.1\), correction 0.02. Schematic.</figcaption>
+</figure>
+
+<h3 id="r-inval">What changed, and what to do again</h3>
+<table id="d-tab-invalid"><caption>What a change invalidates. A check means the stage is done again; only the operators and handovers of the cells that changed are affected.</caption>
+<tr><th>Change</th><th>Operator of the cell</th><th>Faces and handover</th><th>Solve</th><th>Read</th></tr>
+<tr><td>the camera moves</td><td></td><td></td><td></td><td>&#10003;</td></tr>
+<tr><td>power, colour or position of a lamp</td><td></td><td></td><td>&#10003;</td><td>&#10003;</td></tr>
+<tr><td>a whole cell moves</td><td></td><td>&#10003; (this cell and those it touches)</td><td>&#10003;</td><td>&#10003;</td></tr>
+<tr><td>shape or material inside a cell</td><td>&#10003; (this cell)</td><td></td><td>&#10003;</td><td>&#10003;</td></tr>
+<tr><td>two cells touch or part</td><td>&#10003; (these two, expressed on the new bins)</td><td>&#10003; (these two)</td><td>&#10003;</td><td>&#10003;</td></tr>
+</table>
+<div class="widget" data-widget="flat-redo" id="w-flat-redo"><noscript>In the flat room, move the camera, the lamp or the glass ball, or put a film on the ball, and compare item by item which data change. Moving the camera needs only a new read; when the ball moves, its own response is kept.</noscript></div>
+<p>When the camera moves, the solution, the visibility maps of the lamps, the reconstruction on surfaces and the complement are all kept; the camera's raster, the visible samples and the calibration are made again. The table states how the data depend on each other. How much a program saves depends on whether it can update only the affected part; Section <a class="ref" href="#res-cost"></a> gives the measured share of each stage.</p>

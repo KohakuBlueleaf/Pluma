@@ -205,13 +205,13 @@ z
 " clip-path="url(#pe03a21c477)" style="fill: #6250d6"/>
    </g>
    <g id="text_1">
-    <text style="font-weight: 700; font-size: 12.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="16" y="28.731445" transform="rotate(-0 16 28.731445)">側視:兩層</text>
+    <text style="font-weight: 700; font-size: 12.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="16" y="28.731445" transform="rotate(-0 16 28.731445)">側視：兩層</text>
    </g>
    <g id="text_2">
-    <text style="font-weight: 700; font-size: 12.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="370" y="28.805664" transform="rotate(-0 370 28.805664)">節點:一個方向方格</text>
+    <text style="font-weight: 700; font-size: 12.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="370" y="28.805664" transform="rotate(-0 370 28.805664)">節點：一個方向方格</text>
    </g>
    <g id="text_3">
-    <text style="font-weight: 700; font-size: 9.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #eb6834" x="190" y="81.643398" transform="rotate(-0 190 81.643398)">另一個 cell 的遮擋物:圖的第一層</text>
+    <text style="font-weight: 700; font-size: 9.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #eb6834" x="190" y="81.643398" transform="rotate(-0 190 81.643398)" letter-spacing="-0.026em">另一個 cell 的遮擋物：圖的第一層</text>
    </g>
    <g id="text_4">
     <text style="font-weight: 700; font-size: 9.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #6250d6" x="232" y="163.600352" transform="rotate(-0 232 163.600352)">接收 cell 自己的不透明</text>
@@ -248,13 +248,13 @@ z
     <text style="font-weight: 700; font-size: 9.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="614" y="173.614453" transform="rotate(-0 614 173.614453)">剩下的開口</text>
    </g>
    <g id="text_11">
-    <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="16" y="315.454336" transform="rotate(-0 16 315.454336)">圖只記每條線第一個碰到的表面,所以看不見第二層:接收 cell 自己裡面</text>
+    <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="16" y="315.454336" transform="rotate(-0 16 315.454336)" letter-spacing="-0.028em">圖只記每條線第一個碰到的表面，所以看不見第二層：接收 cell 自己裡面</text>
    </g>
    <g id="text_12">
     <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="16" y="331.236328" transform="rotate(-0 16 331.236328)">的那一層。</text>
    </g>
    <g id="text_13">
-    <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="370" y="315.444492" transform="rotate(-0 370 315.444492)">受光的條被這些錐的聯集切掉(重疊只減一次)。圖的第一層若就是接收 cell,份額</text>
+    <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="370" y="315.444492" transform="rotate(-0 370 315.444492)" letter-spacing="-0.037em">受光的條被這些錐的聯集切掉（重疊只減一次）。圖的第一層若就是接收 cell，份額</text>
    </g>
    <g id="text_14">
     <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="370" y="331.225664" transform="rotate(-0 370 331.225664)">取圖給的與那個 cell 留下的開口比例兩者的較小者。</text>

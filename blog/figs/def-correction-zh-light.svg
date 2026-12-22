@@ -70,19 +70,19 @@ L 700 95
 " clip-path="url(#p2d7a2740b9)" style="fill: none; stroke-dasharray: 4.44,1.92; stroke-dashoffset: 0; stroke: #eb6834; stroke-width: 1.2; stroke-linecap: round"/>
    </g>
    <g id="text_1">
-    <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: middle; fill: #2a78d6" x="210" y="162.985156" transform="rotate(-0 210 162.985156)">entry 裡的光 u:斜率 g = 0.2</text>
+    <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: middle; fill: #2a78d6" x="210" y="162.985156" transform="rotate(-0 210 162.985156)" letter-spacing="-0.023em">entry 裡的光 u：斜率 g = 0.2</text>
    </g>
    <g id="text_2">
-    <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: middle; fill: #eb6834" x="550" y="163.129687" transform="rotate(-0 550 163.129687)">響應 k_t:在 entry 的尺度上變化</text>
+    <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: middle; fill: #eb6834" x="550" y="163.129687" transform="rotate(-0 550 163.129687)" letter-spacing="-0.024em">響應 k_t：在 entry 的尺度上變化</text>
    </g>
    <g id="text_3">
-    <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: middle; fill: #5d6670" x="380" y="199.381328" transform="rotate(-0 380 199.381328)">只用平均:mean(k) mean(u)</text>
+    <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: middle; fill: #5d6670" x="380" y="199.381328" transform="rotate(-0 380 199.381328)" letter-spacing="-0.025em">只用平均：mean(k) mean(u)</text>
    </g>
    <g id="text_4">
     <text style="font-weight: 700; font-size: 11px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: middle; fill: #6250d6" x="380" y="219.398828" transform="rotate(-0 380 219.398828)">校正 c = M . g = 0.1 x 0.2 = 0.02</text>
    </g>
    <g id="text_5">
-    <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: middle; fill: #5d6670" x="380" y="241.05" transform="rotate(-0 380 241.05)">一個 entry 所有目標的矩加起來是 0:只移動光</text>
+    <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: middle; fill: #5d6670" x="380" y="241.05" transform="rotate(-0 380 241.05)" letter-spacing="-0.019em">一個 entry 所有目標的矩加起來是 0：只移動光</text>
    </g>
   </g>
  </g>

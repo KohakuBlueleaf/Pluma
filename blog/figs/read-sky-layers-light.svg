@@ -251,7 +251,7 @@ z
     <text style="font-weight: 700; font-size: 9.5px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="614" y="172.67707" transform="rotate(-0 614 172.67707)">what remains open</text>
    </g>
    <g id="text_12">
-    <text style="font-size: 10.5px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="16" y="314.866172" transform="rotate(-0 16 314.866172)">The map records the first surface along each line, so it cannot</text>
+    <text style="font-size: 10.5px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="16" y="314.866172" transform="rotate(-0 16 314.866172)">The map records the first surface along each ray, so it cannot</text>
    </g>
    <g id="text_13">
     <text style="font-size: 10.5px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="16" y="330.078047" transform="rotate(-0 16 330.078047)">see the second layer, inside the receiver's own cell.</text>

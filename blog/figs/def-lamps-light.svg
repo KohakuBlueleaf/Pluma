@@ -128,37 +128,37 @@ z
    <g id="line2d_1">
     <path d="M 250 150 
 L 324.280205 183.878548 
-" clip-path="url(#p816d9f9876)" style="fill: none; stroke: #2a78d6; stroke-width: 1.2; stroke-linecap: round"/>
+" clip-path="url(#p816d9f9876)" style="fill: none; stroke: #b8650a; stroke-width: 1.2; stroke-linecap: round"/>
    </g>
    <g id="line2d_2">
     <path d="M 250 150 
 L 304.762191 197.614668 
-" clip-path="url(#p816d9f9876)" style="fill: none; stroke: #2a78d6; stroke-width: 1.2; stroke-linecap: round"/>
+" clip-path="url(#p816d9f9876)" style="fill: none; stroke: #b8650a; stroke-width: 1.2; stroke-linecap: round"/>
    </g>
    <g id="line2d_3">
     <path d="M 250 150 
 L 279.798482 206.615861 
-" clip-path="url(#p816d9f9876)" style="fill: none; stroke: #2a78d6; stroke-width: 1.2; stroke-linecap: round"/>
+" clip-path="url(#p816d9f9876)" style="fill: none; stroke: #b8650a; stroke-width: 1.2; stroke-linecap: round"/>
    </g>
    <g id="line2d_4">
     <path d="M 250 150 
 L 251.871535 209.987026 
-" clip-path="url(#p816d9f9876)" style="fill: none; stroke: #2a78d6; stroke-width: 1.2; stroke-linecap: round"/>
+" clip-path="url(#p816d9f9876)" style="fill: none; stroke: #b8650a; stroke-width: 1.2; stroke-linecap: round"/>
    </g>
    <g id="line2d_5">
     <path d="M 250 150 
 L 223.758477 207.392924 
-" clip-path="url(#p816d9f9876)" style="fill: none; stroke: #2a78d6; stroke-width: 1.2; stroke-linecap: round"/>
+" clip-path="url(#p816d9f9876)" style="fill: none; stroke: #b8650a; stroke-width: 1.2; stroke-linecap: round"/>
    </g>
    <g id="line2d_6">
     <path d="M 250 150 
 L 198.254944 199.091521 
-" clip-path="url(#p816d9f9876)" style="fill: none; stroke: #2a78d6; stroke-width: 1.2; stroke-linecap: round"/>
+" clip-path="url(#p816d9f9876)" style="fill: none; stroke: #b8650a; stroke-width: 1.2; stroke-linecap: round"/>
    </g>
    <g id="line2d_7">
     <path d="M 250 150 
 L 177.897075 185.908329 
-" clip-path="url(#p816d9f9876)" style="fill: none; stroke: #2a78d6; stroke-width: 1.2; stroke-linecap: round"/>
+" clip-path="url(#p816d9f9876)" style="fill: none; stroke: #b8650a; stroke-width: 1.2; stroke-linecap: round"/>
    </g>
    <g id="patch_13">
     <path d="M 60 42 
@@ -280,13 +280,13 @@ z
     <text style="font-size: 10px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: middle; fill: #5d6670" x="380" y="233.578906" transform="rotate(-0 380 233.578906)">the cells</text>
    </g>
    <g id="text_3">
-    <text style="font-size: 9.5px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: middle; fill: #2a78d6" x="250" y="126.593203" transform="rotate(-0 250 126.593203)">point / spot / directional light: one pencil of regular lines</text>
+    <text style="font-size: 9.5px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: middle; fill: #b8650a" x="250" y="126.593203" transform="rotate(-0 250 126.593203)">point, spot, directional: regular rays</text>
    </g>
    <g id="text_4">
-    <text style="font-size: 9.5px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: middle; fill: #1f2328" x="470" y="120.648867" transform="rotate(-0 470 120.648867)">area lamp: field form on its own out-entries</text>
+    <text style="font-size: 9.5px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: middle; fill: #1f2328" x="470" y="120.648867" transform="rotate(-0 470 120.648867)">area lamp: field form on its own exits</text>
    </g>
    <g id="text_5">
-    <text style="font-size: 10.5px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: middle; fill: #6250d6" x="380" y="258.961328" transform="rotate(-0 380 258.961328)">flux into in-entry i  =  L(q) nu(i) sink(rev(i))</text>
+    <text style="font-size: 10.5px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: middle; fill: #6250d6" x="380" y="258.961328" transform="rotate(-0 380 258.961328)">flux into entry i  =  L(q) nu(i) sink(rev(i))</text>
    </g>
   </g>
  </g>

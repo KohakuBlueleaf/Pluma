@@ -336,7 +336,7 @@ z
     <text style="font-weight: 700; font-size: 11px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #6250d6" x="24" y="165.191172" transform="rotate(-0 24 165.191172)">場的部分</text>
    </g>
    <g id="text_12">
-    <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="140" y="164.825" transform="rotate(-0 140 164.825)">進入口→離開口或私有未知量的區塊:稀疏、低秩、稠密、由 cell 乘</text>
+    <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="140" y="164.825" transform="rotate(-0 140 164.825)" letter-spacing="-0.015em">進入口→離開口或私有未知量的區塊：稀疏、低秩、稠密、由 cell 乘</text>
    </g>
    <g id="text_13">
     <text style="font-weight: 700; font-size: 11px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #6250d6" x="24" y="201.191172" transform="rotate(-0 24 201.191172)">光線的部分</text>
@@ -348,7 +348,7 @@ z
     <text style="font-weight: 700; font-size: 11px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #6250d6" x="24" y="237.136172" transform="rotate(-0 24 237.136172)">源</text>
    </g>
    <g id="text_16">
-    <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="140" y="236.240625" transform="rotate(-0 140 236.240625)">場的形式 + 線的形式(emit、toward)</text>
+    <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="140" y="236.240625" transform="rotate(-0 140 236.240625)" letter-spacing="-0.042em">場的形式 + 線的形式（emit、toward）</text>
    </g>
    <g id="text_17">
     <text style="font-weight: 700; font-size: 11px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #6250d6" x="24" y="273.141328" transform="rotate(-0 24 273.141328)">私有的項目</text>
@@ -366,7 +366,7 @@ z
     <text style="font-weight: 700; font-size: 11px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #6250d6" x="24" y="345.147344" transform="rotate(-0 24 345.147344)">能力</text>
    </g>
    <g id="text_22">
-    <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="140" y="344.289844" transform="rotate(-0 140 344.289844)">跨過邊界的捷徑,只在等價時存在</text>
+    <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="140" y="344.289844" transform="rotate(-0 140 344.289844)" letter-spacing="-0.033em">跨過邊界的捷徑，只在等價時存在</text>
    </g>
   </g>
  </g>

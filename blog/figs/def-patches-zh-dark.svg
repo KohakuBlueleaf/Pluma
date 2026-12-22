@@ -151,7 +151,7 @@ z
     <text style="font-size: 11px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: middle; fill: #e6e8eb" x="220" y="114.158516" transform="rotate(-0 220 114.158516)">片 2</text>
    </g>
    <g id="text_3">
-    <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: middle; fill: #e6e8eb" x="330" y="113.240625" transform="rotate(-0 330 113.240625)">片 3(併入的碎片)</text>
+    <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: middle; fill: #e6e8eb" x="330" y="113.240625" transform="rotate(-0 330 113.240625)">片 3（併入的碎片）</text>
    </g>
    <g id="text_4">
     <text style="font-size: 9.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: middle; fill: #9aa4af" x="164" y="199.605547" transform="rotate(-0 164 199.605547)">碎片</text>
@@ -160,10 +160,10 @@ z
     <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #3987e5" x="40" y="223.815625" transform="rotate(-0 40 223.815625)">cell 的面的網格平面</text>
    </g>
    <g id="text_6">
-    <text style="font-size: 9.8px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: middle; fill: #9aa4af" x="586" y="189.728594" transform="rotate(-0 586 189.728594)">比一個方向格張的角更尖的折:兩片</text>
+    <text style="font-size: 9.8px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: middle; fill: #9aa4af" x="586" y="189.728594" transform="rotate(-0 586 189.728594)" letter-spacing="-0.031em">比一個方向格張的角更尖的折：兩片</text>
    </g>
    <g id="text_7">
-    <text style="font-size: 9.8px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: middle; fill: #9aa4af" x="586" y="43.704859" transform="rotate(-0 586 43.704859)">平滑的表面:一片</text>
+    <text style="font-size: 9.8px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: middle; fill: #9aa4af" x="586" y="43.704859" transform="rotate(-0 586 43.704859)">平滑的表面：一片</text>
    </g>
   </g>
  </g>

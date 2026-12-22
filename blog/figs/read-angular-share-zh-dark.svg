@@ -255,10 +255,10 @@ z
 " clip-path="url(#p24e23f70e3)" style="fill: #9aa4af; opacity: 0.5"/>
    </g>
    <g id="text_1">
-    <text style="font-weight: 700; font-size: 12.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="16" y="28.106445" transform="rotate(-0 16 28.106445)">漫射點 x 的半球(俯視)</text>
+    <text style="font-weight: 700; font-size: 12.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="16" y="28.106445" transform="rotate(-0 16 28.106445)" letter-spacing="-0.077em">漫射點 x 的半球（俯視）</text>
    </g>
    <g id="text_2">
-    <text style="font-weight: 700; font-size: 12.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="370" y="28.049805" transform="rotate(-0 370 28.049805)">份額與值(玩具數值)</text>
+    <text style="font-weight: 700; font-size: 12.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="370" y="28.049805" transform="rotate(-0 370 28.049805)">份額與值（玩具數值）</text>
    </g>
    <g id="patch_16">
     <path d="M 181 151.5 
@@ -304,7 +304,7 @@ z
     <text style="font-weight: 700; font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="400" y="235.312422" transform="rotate(-0 400 235.312422)">J = ρ Σ mᵢ Bᵢ = ρ (0.30×1 + 0.12×0.5 + 0.08×2) = 0.52 ρ</text>
    </g>
    <g id="text_13">
-    <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="16" y="295.255469" transform="rotate(-0 16 295.255469)">每個可見的支撐裁到正半球,投影到以 x 為中心的單位球上;它的份額是投影立體角(整個半球是 1)。支撐重疊的地方取聯集。</text>
+    <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="16" y="295.255469" transform="rotate(-0 16 295.255469)" letter-spacing="-0.033em">每個可見的支撐裁到正半球，投影到以 x 為中心的單位球上；它的份額是投影立體角（整個半球是 1）。支撐重疊的地方取聯集。</text>
    </g>
   </g>
  </g>

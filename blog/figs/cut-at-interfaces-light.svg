@@ -67,6 +67,6 @@
 <text x="617.0" y="384" font-size="13" font-weight="700" fill="#1baf7a" text-anchor="middle">π<tspan font-size="80%" dy="3.5">3</tspan><tspan dy="-3.5"></tspan></text>
 <text x="106.0" y="448" font-size="11.5" fill="#5d6670" text-anchor="start">source of the first cell</text>
 <text x="301.0" y="448" font-size="11.5" fill="#5d6670" text-anchor="middle">response of a cell</text>
-<text x="222.0" y="468" font-size="11.5" fill="#5d6670" text-anchor="middle">hand-over (identity)</text>
+<text x="222.0" y="468" font-size="11.5" fill="#5d6670" text-anchor="middle">handover (identity)</text>
 <text x="380" y="506" font-size="13" font-weight="600" fill="#1f2328" text-anchor="middle">the j-th term of the series = the paths with j crossings</text>
 </svg>

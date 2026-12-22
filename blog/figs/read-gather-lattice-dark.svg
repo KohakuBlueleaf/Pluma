@@ -1306,7 +1306,7 @@ z
     <text style="font-size: 10.5px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="524" y="282.853047" transform="rotate(-0 524 282.853047)">every pixel uses the same nodes, so all</text>
    </g>
    <g id="text_13">
-    <text style="font-size: 10.5px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="524" y="298.152695" transform="rotate(-0 524 298.152695)">lines of one node are parallel: one raster</text>
+    <text style="font-size: 10.5px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="524" y="298.152695" transform="rotate(-0 524 298.152695)">rays of one node are parallel: one raster</text>
    </g>
    <g id="text_14">
     <text style="font-size: 10.5px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="524" y="313.262031" transform="rotate(-0 524 313.262031)">along each node's direction</text>

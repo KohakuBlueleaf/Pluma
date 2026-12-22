@@ -346,7 +346,7 @@ L 700 206
     <text style="font-size: 11px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #eb6834" x="99.375" y="106.365854" transform="rotate(-0 99.375 106.365854)">稠密  D² = 4096</text>
    </g>
    <g id="text_17">
-    <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #5d6670" x="409.375" y="85.512195" transform="rotate(-0 409.375 85.512195)">r = D/2 = 32:比它小,拆成因子才划算</text>
+    <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #5d6670" x="409.375" y="85.512195" transform="rotate(-0 409.375 85.512195)" letter-spacing="-0.042em">r = D/2 = 32：比它小，拆成因子才划算</text>
    </g>
   </g>
  </g>

@@ -1,11 +1,11 @@
 /* split: splitting a non-negative lobe into field + lines by the scale rule. 1D toy: g(t) = a normalised GGX-like lobe on t in [-1, 1], width ~ alpha; K direction bins of width 2/K;
    kappa = c / b with b = 2/K and c = 1; field part min(g, kappa), line part max(g - kappa, 0); both non-negative, their sum is g. Toy. */
 BOLT_W.define('split', function (root, W) {
-  var T = W.T, KS = [2, 3, 4, 6, 8], thr = false, tent = false;
-  var F = W.frame(root, T('Splitting a lobe into field and lines (1D toy)', '把一個波瓣拆給場與線(一維的玩具)'));
+  var T = W.T, KS = [2, 3, 4, 6, 8], thr = true, tent = false;
+  var F = W.frame(root, T('Dividing a lobe between field and rays (1D example)', '把一個波瓣拆給場與線（一維的玩具）'));
   var al = W.slider(T('roughness α', '粗糙度 α'), 0.02, 1, 0.01, 0.3, function (v) { return v.toFixed(2); }, draw);
   var kk = W.slider('K', 0, 4, 1, 2, function (v) { return KS[v]; }, draw);
-  var th = W.check(T('threshold instead (all or nothing)', '改用門檻(全有全無)'), false, function () { thr = th.get(); draw(); });
+  var th = W.check(T('the program\'s threshold (all or nothing)', '程式的門檻（整個波瓣歸一邊）'), true, function () { thr = th.get(); draw(); });
   var te = W.check(T('tent read of the field', '場用帳篷函數讀'), false, function () { tent = te.get(); draw(); });
   [al, kk, th, te].forEach(function (c) { F.controls.appendChild(c.el); });
   var svg = W.svg(760, 300); F.view.appendChild(svg);
@@ -32,11 +32,11 @@ BOLT_W.define('split', function (root, W) {
     svg.appendChild(W.s('path', { d: pg, class: 'wln wk', 'stroke-width': 1.6 }));
     svg.appendChild(W.s('path', { d: pl, class: 'wln wa', 'stroke-width': 2.2 }));
     if (!thr) { svg.appendChild(W.s('line', { x1: X0, x2: X0 + XW, y1: gy(kappa), y2: gy(kappa), class: 'wmark' })); svg.appendChild(W.text(X0 + XW - 4, gy(kappa) - 4, 'κ', 'wt-m', 'end')); }
-    var lg = [[T('the lobe g', '波瓣 g'), 'wk'], [T('field part (bin means)', '場的部分(面格的平均)'), 'wb'], [T('line part', '線的部分'), 'wa']];
+    var lg = [[T('the lobe g', '波瓣 g'), 'wk'], [T('field part (bin means)', '場的部分（面格的平均）'), 'wb'], [T('ray part', '線的部分'), 'wa']];
     lg.forEach(function (e, q) { svg.appendChild(W.s('rect', { x: X0 + q * 200, y: 10, width: 10, height: 10, class: 'wf ' + e[1] })); svg.appendChild(W.text(X0 + q * 200 + 15, 19, e[0], 'wt')); });
-    var verdict = lm < 1e-6 ? T('wide: field', '寬:場') : (fm < 1e-6 ? T('narrow: lines', '窄:線') : T('in between: split', '在中間:拆開'));
-    svg.appendChild(W.text(X0, 278, T('width W = 1 / ∫ p² = ' + Wd.toFixed(2) + ' against the direction bin 2/K = ' + b.toFixed(2) + '   →   ' + verdict, '寬度 W = 1 / ∫ p² = ' + Wd.toFixed(2) + ',方向格 2/K = ' + b.toFixed(2) + '   →   ' + verdict), 'wt-b'));
-    F.read.textContent = T('Field mass ' + fm.toFixed(3) + ' + line mass ' + lm.toFixed(3) + ' = ' + (fm + lm).toFixed(3) + ' = the lobe\'s mass. Both parts are non-negative, so the split creates no light and loses none; ' + (thr ? 'with the threshold the whole lobe jumps from one side to the other at W = 2/K.' : 'the share of the lines varies continuously with the roughness.'), '場的質量 ' + fm.toFixed(3) + ' + 線的質量 ' + lm.toFixed(3) + ' = ' + (fm + lm).toFixed(3) + ' = 波瓣的質量。兩部分都不是負的,所以拆分不造光也不失光;' + (thr ? '用門檻時,整個波瓣在 W = 2/K 處從一邊跳到另一邊。' : '線的份額隨粗糙度連續地變。'));
+    var verdict = lm < 1e-6 ? T('wide: field', '寬：場') : (fm < 1e-6 ? T('narrow: rays', '窄：線') : T('in between: split', '在中間：拆開'));
+    svg.appendChild(W.text(X0, 278, T('width W = 1 / ∫ p² = ' + Wd.toFixed(2) + ' against the direction bin 2/K = ' + b.toFixed(2) + '   →   ' + verdict, '寬度 W = 1 / ∫ p² = ' + Wd.toFixed(2) + '，方向格 2/K = ' + b.toFixed(2) + '   →   ' + verdict), 'wt-b'));
+    F.read.textContent = T('Field mass ' + fm.toFixed(3) + ' + line mass ' + lm.toFixed(3) + ' = ' + (fm + lm).toFixed(3) + ' = the lobe\'s mass. Both parts are non-negative, so the split creates no light and loses none; ' + (thr ? 'with the threshold the whole lobe jumps from one side to the other at W = 2/K.' : 'the share of the lines varies continuously with the roughness.'), '場的質量 ' + fm.toFixed(3) + ' + 線的質量 ' + lm.toFixed(3) + ' = ' + (fm + lm).toFixed(3) + ' = 波瓣的質量。兩部分都不是負的，所以拆分不造光也不失光；' + (thr ? '用門檻時，整個波瓣在 W = 2/K 處從一邊跳到另一邊。' : '線的份額隨粗糙度連續地變。'));
   }
   draw();
 });

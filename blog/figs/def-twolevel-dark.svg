@@ -163,7 +163,7 @@ z
 " clip-path="url(#pf842391b26)" style="fill: #e6e8eb; stroke: #e6e8eb; stroke-width: 1.6; stroke-linecap: round"/>
    </g>
    <g id="text_1">
-    <text style="font-size: 10px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: start; fill: #9aa4af" x="40" y="31.407813" transform="rotate(-0 40 31.407813)">fine unknowns u (8 out-entries)</text>
+    <text style="font-size: 10px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: start; fill: #9aa4af" x="40" y="31.407813" transform="rotate(-0 40 31.407813)">fine unknowns u (8 exits)</text>
    </g>
    <g id="text_2">
     <text style="font-size: 10px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: middle; fill: #e6e8eb" x="116" y="168.28125" transform="rotate(-0 116 168.28125)">r_c = 0.2</text>

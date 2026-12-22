@@ -134,7 +134,7 @@ z
     <text style="font-weight: 700; font-size: 10px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: middle; fill: #eb6834" x="334" y="95.689844" transform="rotate(-0 334 95.689844)">y</text>
    </g>
    <g id="text_5">
-    <text style="font-weight: 700; font-size: 9.5px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: start; fill: #6250d6" x="600" y="62.952422" transform="rotate(-0 600 62.952422)">terminal rows bᵢ (the retained solution)</text>
+    <text style="font-weight: 700; font-size: 9.5px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: start; fill: #6250d6" x="600" y="62.952422" transform="rotate(-0 600 62.952422)">terminal rows bᵢ</text>
    </g>
    <g id="text_6">
     <text style="font-size: 9.5px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: start; fill: #5d6670" x="150" y="216.438086" transform="rotate(-0 150 216.438086)">mⱼ(x): share of sub-domain j seen from x</text>

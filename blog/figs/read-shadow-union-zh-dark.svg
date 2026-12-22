@@ -2212,16 +2212,16 @@ z
     <text style="font-weight: 700; font-size: 12.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="390" y="28.724609" transform="rotate(-0 390 28.724609)">剩下的多邊形</text>
    </g>
    <g id="text_3">
-    <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="26" y="295.240625" transform="rotate(-0 26 295.240625)">面格(燈的一個三角形)</text>
+    <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="26" y="295.240625" transform="rotate(-0 26 295.240625)">面格（燈的一個三角形）</text>
    </g>
    <g id="text_4">
-    <text style="font-weight: 700; font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #d95926" x="26" y="311.209375" transform="rotate(-0 26 311.209375)">遮擋物的影子(從 x 的錐,在面格上截出)</text>
+    <text style="font-weight: 700; font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #d95926" x="26" y="311.209375" transform="rotate(-0 26 311.209375)" letter-spacing="-0.071em">遮擋物的影子（從 x 的錐，在面格上截出）</text>
    </g>
    <g id="text_5">
-    <text style="font-weight: 700; font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #199e70" x="390" y="295.775" transform="rotate(-0 390 295.775)">剩下的:矩全部加起來</text>
+    <text style="font-weight: 700; font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #199e70" x="390" y="295.775" transform="rotate(-0 390 295.775)">剩下的：矩全部加起來</text>
    </g>
    <g id="text_6">
-    <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #9aa4af" x="390" y="311.785156" transform="rotate(-0 390 311.785156)">重疊:只減一次</text>
+    <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #9aa4af" x="390" y="311.785156" transform="rotate(-0 390 311.785156)">重疊：只減一次</text>
    </g>
   </g>
  </g>

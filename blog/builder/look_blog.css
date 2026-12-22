@@ -17,3 +17,6 @@
 .look-blog .refs-h { margin-top: 2em }
 .look-blog ol.refs { font-size: .84em }
 @media (max-width: 560px) { .look-blog { --fs: 16.5px } .look-blog .titleblock h1 { font-size: 1.85em } .look-blog h2 { font-size: 1.45em } }
+/* the sizes of the tutorial: text 17 px in a column of 1040 px, beside a contents list of 15.5 px where the two fit; the same on every desktop */
+@media (min-width: 1001px) { .look-blog { --fs: 17px; max-width: 1040px; padding-inline: 0 } }
+@media (min-width: 1420px) { .look-blog { max-width: 1380px } .look-blog .shell { grid-template-columns: 292px minmax(0, 1040px); column-gap: 44px; justify-content: center } .look-blog .shell > .side { font-size: 15.5px } }

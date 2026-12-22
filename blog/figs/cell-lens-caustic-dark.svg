@@ -59,12 +59,12 @@ L 302.163772 136.08341
    <g id="line2d_2">
     <path d="M 509.482116 258 
 L 480 272 
-" clip-path="url(#pc0d717328f)" style="fill: none; stroke-dasharray: 2,2; stroke-dashoffset: 0; stroke: #3987e5; stroke-opacity: 0.9; stroke-linecap: round"/>
+" clip-path="url(#pc0d717328f)" style="fill: none; stroke-dasharray: 2,2; stroke-dashoffset: 0; stroke: #e0a040; stroke-opacity: 0.9; stroke-linecap: round"/>
    </g>
    <g id="line2d_3">
     <path d="M 550 46 
 L 685 92.624394 
-" clip-path="url(#pc0d717328f)" style="fill: none; stroke-dasharray: 2,2; stroke-dashoffset: 0; stroke: #d95926; stroke-opacity: 0.9; stroke-linecap: round"/>
+" clip-path="url(#pc0d717328f)" style="fill: none; stroke-dasharray: 2,2; stroke-dashoffset: 0; stroke: #8fb4ff; stroke-opacity: 0.9; stroke-linecap: round"/>
    </g>
    <g id="patch_4">
     <path d="M 30 234 
@@ -647,7 +647,7 @@ L 301.556372 108.881356
 L 301.057955 107.254237 
 L 300.539238 105.627119 
 z
-" clip-path="url(#pc0d717328f)" style="fill: #1d3149; stroke: #e6e8eb; stroke-width: 1.6; stroke-linejoin: miter"/>
+" clip-path="url(#pc0d717328f)" style="fill: #3f3627; stroke: #e6e8eb; stroke-width: 1.6; stroke-linejoin: miter"/>
    </g>
    <g id="line2d_32">
     <path d="M 513.897017 234 
@@ -657,12 +657,12 @@ L 70 62
    <g id="line2d_33">
     <path d="M 30 334 
 L 56 334 
-" clip-path="url(#pc0d717328f)" style="fill: none; stroke: #3987e5; stroke-width: 2.6; stroke-linecap: round"/>
+" clip-path="url(#pc0d717328f)" style="fill: none; stroke: #e0a040; stroke-width: 2.6; stroke-linecap: round"/>
    </g>
    <g id="line2d_34">
     <path d="M 207.828125 334 
 L 233.828125 334 
-" clip-path="url(#pc0d717328f)" style="fill: none; stroke: #d95926; stroke-width: 2.6; stroke-linecap: round"/>
+" clip-path="url(#pc0d717328f)" style="fill: none; stroke: #8fb4ff; stroke-width: 2.6; stroke-linecap: round"/>
    </g>
    <g id="line2d_35">
     <path d="M 349.09375 334 
@@ -692,45 +692,45 @@ z
 L 295.382699 120.849927 
 L 305.102161 123.228401 
 L 513.897017 234 
-" clip-path="url(#pc0d717328f)" style="fill: none; stroke: #3987e5; stroke-width: 2.6; stroke-linecap: round"/>
+" clip-path="url(#pc0d717328f)" style="fill: none; stroke: #e0a040; stroke-width: 2.6; stroke-linecap: round"/>
    </g>
    <g id="line2d_37">
     <path d="M 70 62 
 L 292.600634 139.910222 
 L 307.660902 143.760545 
 L 513.753146 234 
-" clip-path="url(#pc0d717328f)" style="fill: none; stroke: #3987e5; stroke-opacity: 0.5; stroke-width: 1.2; stroke-linecap: round"/>
+" clip-path="url(#pc0d717328f)" style="fill: none; stroke: #e0a040; stroke-opacity: 0.5; stroke-width: 1.2; stroke-linecap: round"/>
    </g>
    <g id="line2d_38">
     <path d="M 70 62 
 L 292.303597 159.566579 
 L 307.447858 163.474324 
 L 505.397431 234 
-" clip-path="url(#pc0d717328f)" style="fill: none; stroke: #3987e5; stroke-opacity: 0.5; stroke-width: 1.2; stroke-linecap: round"/>
+" clip-path="url(#pc0d717328f)" style="fill: none; stroke: #e0a040; stroke-opacity: 0.5; stroke-width: 1.2; stroke-linecap: round"/>
    </g>
    <g id="line2d_39">
     <path d="M 70 62 
 L 294.88141 180.687411 
 L 304.635503 183.064209 
 L 500.655461 234 
-" clip-path="url(#pc0d717328f)" style="fill: none; stroke: #3987e5; stroke-opacity: 0.5; stroke-width: 1.2; stroke-linecap: round"/>
+" clip-path="url(#pc0d717328f)" style="fill: none; stroke: #e0a040; stroke-opacity: 0.5; stroke-width: 1.2; stroke-linecap: round"/>
    </g>
    <g id="line2d_40">
     <path d="M 44 196 
 L 296.760424 114.94955 
 L 303.056692 114.239339 
 L 690 98.624394 
-" clip-path="url(#pc0d717328f)" style="fill: none; stroke: #d95926; stroke-width: 2.4; stroke-linecap: round"/>
+" clip-path="url(#pc0d717328f)" style="fill: none; stroke: #8fb4ff; stroke-width: 2.4; stroke-linecap: round"/>
    </g>
    <g id="patch_47">
     <path d="M 303.056692 114.239339 
 Q 409.466102 109.945229 513.194412 105.759314 
-" clip-path="url(#pc0d717328f)" style="fill: none; stroke: #d95926; stroke-width: 2.4; stroke-linecap: round"/>
+" clip-path="url(#pc0d717328f)" style="fill: none; stroke: #8fb4ff; stroke-width: 2.4; stroke-linecap: round"/>
     <path d="M 508.709282 103.738519 
 L 513.194412 105.759314 
 L 508.886698 108.134941 
 z
-" clip-path="url(#pc0d717328f)" style="fill: #d95926; stroke: #d95926; stroke-width: 2.4; stroke-linecap: round"/>
+" clip-path="url(#pc0d717328f)" style="fill: #8fb4ff; stroke: #8fb4ff; stroke-width: 2.4; stroke-linecap: round"/>
    </g>
    <g id="line2d_41">
     <path d="M 30 234 
@@ -774,7 +774,7 @@ L 708 102.2
 L 690 102.2 
 L 690 80.8 
 z
-" clip-path="url(#pc0d717328f)" style="fill: none; stroke: #d95926; stroke-width: 1.8; stroke-linejoin: miter"/>
+" clip-path="url(#pc0d717328f)" style="fill: none; stroke: #8fb4ff; stroke-width: 1.8; stroke-linejoin: miter"/>
    </g>
    <g id="patch_50">
     <path d="M 23 186 
@@ -810,37 +810,37 @@ z
     <text style="font-size: 10.5px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: middle; fill: #e6e8eb" x="235" y="54.812031" transform="rotate(-0 235 54.812031)">the light does not come this way</text>
    </g>
    <g id="text_9">
-    <text style="font-weight: 700; font-size: 10.5px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: middle; fill: #3987e5" x="420" y="288.897344" transform="rotate(-0 420 288.897344)">the light comes along the bent line and lands in the</text>
+    <text style="font-weight: 700; font-size: 10.5px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: middle; fill: #e0a040" x="420" y="288.897344" transform="rotate(-0 420 288.897344)">the light comes along the bent ray and lands in the</text>
    </g>
    <g id="text_10">
-    <text style="font-weight: 700; font-size: 10.5px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: middle; fill: #3987e5" x="420" y="304.973594" transform="rotate(-0 420 304.973594)">floor cell's field: a caustic</text>
+    <text style="font-weight: 700; font-size: 10.5px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: middle; fill: #e0a040" x="420" y="304.973594" transform="rotate(-0 420 304.973594)">floor cell's field: a caustic</text>
    </g>
    <g id="text_11">
-    <text style="font-weight: 700; font-size: 10.5px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: middle; fill: #d95926" x="520" y="25.973594" transform="rotate(-0 520 25.973594)">the camera's line bends in the lens and reads the wall's field:</text>
+    <text style="font-weight: 700; font-size: 10.5px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: middle; fill: #8fb4ff" x="520" y="25.973594" transform="rotate(-0 520 25.973594)">the camera's ray bends in the lens and reads the wall's field:</text>
    </g>
    <g id="text_12">
-    <text style="font-weight: 700; font-size: 10.5px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: middle; fill: #d95926" x="520" y="39.920313" transform="rotate(-0 520 39.920313)">the image is sharp (rays), its brightness is the field's</text>
+    <text style="font-weight: 700; font-size: 10.5px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: middle; fill: #8fb4ff" x="520" y="39.920313" transform="rotate(-0 520 39.920313)">the image is sharp (rays), its brightness is the field's</text>
    </g>
    <g id="text_13">
-    <text style="font-size: 10.5px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="62" y="336.927695" transform="rotate(-0 62 336.927695)">a line from the lamp side</text>
+    <text style="font-size: 10.5px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="62" y="336.927695" transform="rotate(-0 62 336.927695)">a ray from the lamp side</text>
    </g>
    <g id="text_14">
-    <text style="font-size: 10.5px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="239.828125" y="337.878438" transform="rotate(-0 239.828125 337.878438)">the camera's line</text>
+    <text style="font-size: 10.5px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="239.828125" y="337.878438" transform="rotate(-0 239.828125 337.878438)">the camera's ray</text>
    </g>
    <g id="text_15">
     <text style="font-size: 10.5px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="381.09375" y="336.920313" transform="rotate(-0 381.09375 336.920313)">a straight segment (transmittance 0 through the glass)</text>
    </g>
    <g id="text_16">
-    <text style="font-weight: 700; font-size: 11.5px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="14" y="383.173281" transform="rotate(-0 14 383.173281)">The lens cell answers lines. A straight segment through it carries nothing; the light that reaches the floor goes along</text>
+    <text style="font-weight: 700; font-size: 11.5px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="14" y="383.173281" transform="rotate(-0 14 383.173281)">The lens cell answers rays. A straight segment through it carries nothing; the light that reaches the floor goes along</text>
    </g>
    <g id="text_17">
-    <text style="font-size: 11.5px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="14" y="400.139141" transform="rotate(-0 14 400.139141)">bent lines that land in the floor cell's face bins and are held there as field. The camera reads the wall's field through</text>
+    <text style="font-size: 11.5px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="14" y="400.139141" transform="rotate(-0 14 400.139141)">bent rays that land in the floor cell's face bins and are held there as field. The camera reads the wall's field through</text>
    </g>
    <g id="text_18">
-    <text style="font-size: 11.5px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="14" y="417.079844" transform="rotate(-0 14 417.079844)">the lens along a line that bends the same way.</text>
+    <text style="font-size: 11.5px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="14" y="417.079844" transform="rotate(-0 14 417.079844)">the lens along a ray that bends the same way.</text>
    </g>
    <g id="text_19">
-    <text style="font-size: 10.5px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: start; fill: #9aa4af" x="14" y="446.160664" transform="rotate(-0 14 446.160664)">Schematic side view. Lines traced with Snell's law (index 1.5); the floor is placed at the narrowest part of the traced fan; brightness</text>
+    <text style="font-size: 10.5px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: start; fill: #9aa4af" x="14" y="446.160664" transform="rotate(-0 14 446.160664)">Schematic side view. Rays traced with Snell's law (index 1.5); the floor is placed at the narrowest part of the traced fan; brightness</text>
    </g>
    <g id="text_20">
     <text style="font-size: 10.5px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: start; fill: #9aa4af" x="14" y="460.873555" transform="rotate(-0 14 460.873555)">strips are illustrative.</text>
@@ -856,7 +856,7 @@ C 510.139555 236.182235 509.697017 235.113853 509.697017 234
 C 509.697017 232.886147 510.139555 231.817765 510.927168 231.030152 
 C 511.714781 230.242538 512.783164 229.8 513.897017 229.8 
 z
-" clip-path="url(#pc0d717328f)" style="fill: #d95926; stroke: #0d1117; stroke-linejoin: miter"/>
+" clip-path="url(#pc0d717328f)" style="fill: #8fb4ff; stroke: #0d1117; stroke-linejoin: miter"/>
    </g>
    <g id="patch_53">
     <path d="M 690 94.624394 
@@ -869,7 +869,7 @@ C 686.421465 100.702714 686 99.685207 686 98.624394
 C 686 97.563582 686.421465 96.546075 687.171573 95.795967 
 C 687.921681 95.04586 688.939188 94.624394 690 94.624394 
 z
-" clip-path="url(#pc0d717328f)" style="fill: #d95926; stroke: #0d1117; stroke-linejoin: miter"/>
+" clip-path="url(#pc0d717328f)" style="fill: #8fb4ff; stroke: #0d1117; stroke-linejoin: miter"/>
    </g>
    <g id="line2d_43">
     <path d="M 286.163772 142.08341 

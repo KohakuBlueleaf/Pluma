@@ -2,10 +2,10 @@
    I_k = sum_{j<k} <(T*)^j W, L_e> + <(T*)^k W, U>, with T* W = (0.5 W_2, 0.5 W_1). Second mode: a fixed lattice with a defect delta in the second component. Toy values. */
 BOLT_W.define('read-expansion', function (root, W) {
   var T = W.T;
-  var F = W.frame(root, T('The expansion count k on a two-surface toy', '兩個表面的玩具上的展開次數 k'));
+  var F = W.frame(root, T('The expansion count k with two walls', '兩個表面的玩具上的展開次數 k'));
   var kc = W.slider(T('expansion count k', '展開次數 k'), 0, 6, 1, 1, null, draw);
-  var e1 = W.slider(T('error of the solution, surface 1', '解的誤差,表面 1'), -0.3, 0.3, 0.001, -0.133, function (v) { return v.toFixed(3); }, draw);
-  var e2 = W.slider(T('error of the solution, surface 2', '解的誤差,表面 2'), -0.3, 0.3, 0.001, 0.033, function (v) { return v.toFixed(3); }, draw);
+  var e1 = W.slider(T('error of the solution, surface 1', '解的誤差，表面 1'), -0.3, 0.3, 0.001, -0.133, function (v) { return v.toFixed(3); }, draw);
+  var e2 = W.slider(T('error of the solution, surface 2', '解的誤差，表面 2'), -0.3, 0.3, 0.001, 0.033, function (v) { return v.toFixed(3); }, draw);
   var fx = W.check(T('fixed lattice', '固定的格點'), false, function () { dsl.el.style.display = fx.get() ? '' : 'none'; draw(); });
   var dsl = W.slider(T('defect', '缺口'), 0, 0.2, 0.01, 0.1, function (v) { return v.toFixed(2); }, draw); dsl.el.style.display = 'none';
   [kc, e1, e2, fx, dsl].forEach(function (c) { F.controls.appendChild(c.el); });
@@ -31,9 +31,9 @@ BOLT_W.define('read-expansion', function (root, W) {
         svg.appendChild(W.text(bx + 22, 248, 'k = ' + j, 'wt-m', 'middle'));
         svg.appendChild(W.text(bx + 22, gy(vals[j]) - 5, vals[j].toFixed(3), 'wt', 'middle'));
       }
-      svg.appendChild(W.text(X0, 276, T('the weight pushed j times (T*)^j W:  ', '推 j 次的權重 (T*)^j W:  ') + vecs.slice(0, k + 1).map(function (v, i) { return '(' + v[0].toFixed(2) + ', ' + v[1].toFixed(2) + ')'; }).join('  '), 'wt-m'));
+      svg.appendChild(W.text(X0, 276, T('the weight pushed j times (T*)^j W:  ', '推 j 次的權重 (T*)^j W：') + vecs.slice(0, k + 1).map(function (v, i) { return '(' + v[0].toFixed(2) + ', ' + v[1].toFixed(2) + ')'; }).join('  '), 'wt-m'));
       var err = vals[k] - I;
-      F.read.textContent = T('At k = ' + k + ' the pixel is ' + vals[k].toFixed(3) + ', its error ' + (err >= 0 ? '+' : '') + err.toFixed(3) + ' = <(T*)^k W, U - L>. Each push multiplies the error of the solution by the albedo: the error of the terminal value falls with k, and the first k terms use the exact emission.', 'k = ' + k + ' 時像素是 ' + vals[k].toFixed(3) + ',誤差 ' + (err >= 0 ? '+' : '') + err.toFixed(3) + ' = <(T*)^k W, U - L>。每推一次,解的誤差乘上一次反照率:終值的誤差隨 k 下降,前 k 項用的是精確的發光。');
+      F.read.textContent = T('At k = ' + k + ' the pixel is ' + vals[k].toFixed(3) + ', its error ' + (err >= 0 ? '+' : '') + err.toFixed(3) + ' = <(T*)^k W, U - L>. Each push multiplies the error of the solution by the albedo: the error of the terminal value falls with k, and the first k terms use the exact emission.', 'k = ' + k + ' 時像素是 ' + vals[k].toFixed(3) + '，誤差 ' + (err >= 0 ? '+' : '') + err.toFixed(3) + ' = <(T*)^k W, U - L>。每推一次，解的誤差乘上一次反照率：終值的誤差隨 k 下降，前 k 項用的是精確的發光。');
     } else {
       var d = dsl.get(), dq = [0, -d], lim = [(4 / 3) * (0 * 1 + 0.5 * dq[1]), (4 / 3) * (0.5 * dq[0] + dq[1])];
       var T1 = function (v) { return [0.5 * v[1], 0.5 * v[0]]; }, out;
@@ -44,11 +44,11 @@ BOLT_W.define('read-expansion', function (root, W) {
       svg.appendChild(W.s('line', { x1: X1, x2: X1 + XW1, y1: gy2(0), y2: gy2(0), class: 'wmark' }));
       svg.appendChild(W.s('line', { x1: X1, x2: X1 + XW1, y1: gy2(lim[1]), y2: gy2(lim[1]), class: 'wln wa', 'stroke-dasharray': '5 4' }));
       svg.appendChild(W.text(X1 + XW1 + 6, gy2(lim[1]) + 4, T('limit', '極限'), 'wt-m'));
-      svg.appendChild(W.text(X1 - 6, 24, T('L_k - L, surface 2', 'L_k - L,表面 2'), 'wt-m', 'end'));
+      svg.appendChild(W.text(X1 - 6, 24, T('L_k - L, surface 2', 'L_k - L，表面 2'), 'wt-m', 'end'));
       var pts = out.map(function (o, i) { return (i ? 'L' : 'M') + (X1 + 30 + i * 90) + ',' + gy2(o[1]); }).join('');
       svg.appendChild(W.s('path', { d: pts, class: 'wln wb' }));
       out.forEach(function (o, i) { svg.appendChild(W.s('circle', { cx: X1 + 30 + i * 90, cy: gy2(o[1]), r: i === k ? 6 : 3.5, class: 'wf ' + (i === k ? 'wa' : 'wb') })); svg.appendChild(W.text(X1 + 30 + i * 90, 290, 'k = ' + i, 'wt-m', 'middle')); });
-      F.read.textContent = T('With a fixed lattice the nodes carry a defect δ = (0, -' + d.toFixed(2) + ') on the true light. L_k - L = T^k (U - L) + Σ_{j<k} T^j δ: the first term dies out, the second tends to (I - T)^-1 δ = (' + lim[0].toFixed(3) + ', ' + lim[1].toFixed(3) + '), not to 0: a small bright spot that falls between the nodes is not recovered however large k is.', '固定的格點在真實的光上有一個缺口 δ = (0, -' + d.toFixed(2) + ')。L_k - L = T^k (U - L) + Σ_{j<k} T^j δ:第一項消失,第二項趨近 (I - T)^-1 δ = (' + lim[0].toFixed(3) + ', ' + lim[1].toFixed(3) + '),不是 0:一個落在格點之間的小亮點,k 再大也讀不回來。');
+      F.read.textContent = T('With a fixed lattice the nodes carry a defect δ = (0, -' + d.toFixed(2) + ') on the true light. L_k - L = T^k (U - L) + Σ_{j<k} T^j δ: the first term dies out, the second tends to (I - T)^-1 δ = (' + lim[0].toFixed(3) + ', ' + lim[1].toFixed(3) + '), not to 0: a small bright spot that falls between the nodes is not recovered however large k is.', '固定的格點在真實的光上有一個缺口 δ = (0, -' + d.toFixed(2) + ')。L_k - L = T^k (U - L) + Σ_{j<k} T^j δ：第一項消失，第二項趨近 (I - T)^-1 δ = (' + lim[0].toFixed(3) + ', ' + lim[1].toFixed(3) + ')，不是 0：一個落在格點之間的小亮點，k 再大也讀不回來。');
     }
   }
   draw();

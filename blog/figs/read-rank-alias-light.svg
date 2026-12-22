@@ -2473,10 +2473,10 @@ z
     <text style="font-weight: 700; font-size: 12.5px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="16" y="27.522461" transform="rotate(-0 16 27.522461)">the 16 points, a = 3</text>
    </g>
    <g id="text_2">
-    <text style="font-weight: 700; font-size: 12.5px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="370" y="27.549805" transform="rotate(-0 370 27.549805)">frequencies (h₁, h₂): cancelled and aliased</text>
+    <text style="font-weight: 700; font-size: 12.5px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="370" y="27.549805" transform="rotate(-0 370 27.549805)">frequencies (q₁, q₂): cancelled and aliased</text>
    </g>
    <g id="text_3">
-    <text style="font-weight: 700; font-size: 10px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: start; fill: #c8412b" x="380" y="290.817969" transform="rotate(-0 380 290.817969)">aliased: h₁ + a h₂ is a multiple of N</text>
+    <text style="font-weight: 700; font-size: 10px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: start; fill: #c8412b" x="380" y="290.817969" transform="rotate(-0 380 290.817969)">aliased: q₁ + a q₂ is a multiple of N</text>
    </g>
    <g id="text_4">
     <text style="font-weight: 700; font-size: 10px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: start; fill: #0b7a56" x="380" y="306.798437" transform="rotate(-0 380 306.798437)">cancelled: the sum is exactly 0</text>

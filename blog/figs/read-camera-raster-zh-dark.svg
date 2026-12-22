@@ -5191,28 +5191,28 @@ z
 " clip-path="url(#p5b99eb64c0)" style="fill: none; stroke: #d95926; stroke-width: 2; stroke-linejoin: miter"/>
    </g>
    <g id="text_1">
-    <text style="font-weight: 700; font-size: 12px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="16" y="27.977813" transform="rotate(-0 16 27.977813)">每個像素 lat × lat 條線(這裡 lat = 2)</text>
+    <text style="font-weight: 700; font-size: 12px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="16" y="27.977813" transform="rotate(-0 16 27.977813)" letter-spacing="-0.034em">每個像素 lat × lat 條線（這裡 lat = 2）</text>
    </g>
    <g id="text_2">
-    <text style="font-weight: 700; font-size: 12px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="270" y="28.542188" transform="rotate(-0 270 28.542188)">一個三角形:三個邊函數</text>
+    <text style="font-weight: 700; font-size: 12px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="270" y="28.542188" transform="rotate(-0 270 28.542188)">一個三角形：三個邊函數</text>
    </g>
    <g id="text_3">
-    <text style="font-weight: 700; font-size: 12px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="524" y="28.602188" transform="rotate(-0 524 28.602188)">圖:每個格點第一個碰到什麼</text>
+    <text style="font-weight: 700; font-size: 12px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="524" y="28.602188" transform="rotate(-0 524 28.602188)" letter-spacing="-0.038em">圖：每個格點第一個碰到什麼</text>
    </g>
    <g id="text_4">
     <text style="font-size: 9.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: middle; fill: #9aa4af" x="84" y="61.628555" transform="rotate(-0 84 61.628555)">像素</text>
    </g>
    <g id="text_5">
-    <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="16" y="287.449414" transform="rotate(-0 16 287.449414)">固定的位置,沒有亂數;lat = 1 就是像素中心</text>
+    <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="16" y="287.449414" transform="rotate(-0 16 287.449414)" letter-spacing="-0.040em">固定的位置，沒有亂數；lat = 1 就是像素中心</text>
    </g>
    <g id="text_6">
-    <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="270" y="287.433828" transform="rotate(-0 270 287.433828)">E₀、E₁、E₂ 都與 V 同號,格點就被蓋住;距離是</text>
+    <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="270" y="287.433828" transform="rotate(-0 270 287.433828)" letter-spacing="-0.037em">E₀、E₁、E₂ 都與 V 同號，格點就被蓋住；距離是</text>
    </g>
    <g id="text_7">
     <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="270" y="302.159258" transform="rotate(-0 270 302.159258)">|D|V/S</text>
    </g>
    <g id="text_8">
-    <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="524" y="287.443672" transform="rotate(-0 524 287.443672)">cell、鍵、哪一側、距離;與逐線走訪相同,恰在</text>
+    <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="524" y="287.443672" transform="rotate(-0 524 287.443672)" letter-spacing="-0.042em">cell、鍵、哪一側、距離；與逐線走訪相同，恰在</text>
    </g>
    <g id="text_9">
     <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="524" y="303.246992" transform="rotate(-0 524 303.246992)">邊上的格點除外</text>

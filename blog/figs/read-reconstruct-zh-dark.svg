@@ -393,13 +393,13 @@ L 729.945667 239.230769
     <text style="font-size: 9.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="232" y="310.605547" transform="rotate(-0 232 310.605547)">只用凸組合的權重</text>
    </g>
    <g id="text_6">
-    <text style="font-size: 9.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="354" y="310.083047" transform="rotate(-0 354 310.083047)">節點形式,線性精確(預設)</text>
+    <text style="font-size: 9.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="354" y="310.083047" transform="rotate(-0 354 310.083047)" letter-spacing="-0.115em">節點形式，線性精確（預設）</text>
    </g>
    <g id="text_7">
-    <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="16" y="335.275" transform="rotate(-0 16 335.275)">凸組合讀一個線性的光,會留下跟著面格重複的波紋;節點形式是精確的。</text>
+    <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="16" y="335.275" transform="rotate(-0 16 335.275)" letter-spacing="-0.030em">凸組合讀一個線性的光，會留下跟著面格重複的波紋；節點形式是精確的。</text>
    </g>
    <g id="text_8">
-    <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="390" y="335.295313" transform="rotate(-0 390 335.295313)">限制器讓平台的邊上斜率為 0:沒有過衝,也不會是負的。</text>
+    <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="390" y="335.295313" transform="rotate(-0 390 335.295313)" letter-spacing="-0.037em">限制器讓平台的邊上斜率為 0：沒有過衝，也不會是負的。</text>
    </g>
   </g>
  </g>

@@ -344,6 +344,7 @@ def build(lang, files=None):
     # ---- headings: numbered, in order; ids registered
     registry = {}  # id -> ("sec", number text) | ("fig", n) | ("tab", n) | ("card", number)
     counters = [0, 0, 0]
+    appendix = 0
     heads = []
     for h in body.find_all(["h2", "h3", "h4"]):
         if h.find_parent(class_=["card", "idea", "abstract", "titleblock"]) or "unnumbered" in (h.get("class") or []):
@@ -352,7 +353,10 @@ def build(lang, files=None):
         counters[lv] += 1
         for j in range(lv + 1, 3):
             counters[j] = 0
-        number = ".".join(str(c) for c in counters[: lv + 1])
+        if lv == 0 and "appendix" in (h.get("class") or []):  # the appendices, last in the text, are lettered: A, A.1
+            appendix += 1
+        top = chr(64 + appendix) if appendix else str(counters[0])
+        number = ".".join([top] + [str(c) for c in counters[1 : lv + 1]])
         n = new(master, "span", "n")
         n.string = number
         t = new(master, "span", "t")
@@ -626,7 +630,14 @@ def build(lang, files=None):
     shell_el.append(side)
     shell_el.append(flow)
     body.append(shell_el)
-    widget_js = "".join((HERE / "widgets" / n).read_text() + "\n" for n in (["_lib.js"] + [f"{u}.js" for u in used_widgets]) if used_widgets)
+    # a piece may ask for a shared file in its first line, /* needs: _A.js _B.js. ... */: it is put once, before the pieces
+    needed = []
+    for u in used_widgets:
+        first = (HERE / "widgets" / f"{u}.js").read_text().split("\n", 1)[0]
+        for n in re.findall(r"_[a-z0-9-]+\.js", first.split("needs:", 1)[1]) if "needs:" in first else []:
+            if n not in needed:
+                needed.append(n)
+    widget_js = "".join((HERE / "widgets" / n).read_text() + "\n" for n in (["_lib.js"] + needed + [f"{u}.js" for u in used_widgets]) if used_widgets)
     css = "\n".join((HERE / n).read_text() for n in ("theme.css", f"look_{artifact}.css") + (("teaser.css",) if uses_teaser else ()))
     name = NAMES[(artifact, lang)]
     page = (

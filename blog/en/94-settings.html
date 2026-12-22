@@ -1,0 +1,42 @@
+<h2 id="app-settings" class="appendix">Settings and the count of work</h2>
+
+<h3 id="r-combine">Settings</h3>
+<table id="r-tab-settings"><caption>The settings of the reference implementation and their defaults (version 62ddfcdd).</caption>
+<tr><th>Setting</th><th>Default</th><th>Effect</th></tr>
+<tr><td><code>reader</code></td><td><code>flight</code></td><td>the read; also <code>ray</code>, <code>field</code>, <code>hybrid</code>, <code>rank</code></td></tr>
+<tr><td><code>g</code></td><td>2</td><td>\(g^2\) continuations at each receiving point</td></tr>
+<tr><td><code>reps</code></td><td>1</td><td>how often the whole read of one solution is repeated and averaged</td></tr>
+<tr><td><code>lat</code></td><td>1</td><td>\(\mathrm{lat}^2\) camera rays a pixel</td></tr>
+<tr><td><code>skyn</code>, <code>skyd</code></td><td>16, 0</td><td>directions drawn from the sky; number of bands when parallel beams are used instead</td></tr>
+<tr><td><code>me</code></td><td>8</td><td>the most events on one path of the read</td></tr>
+<tr><td><code>n</code>, <code>K</code></td><td>8, 4</td><td>numbers of position and direction bins on a face</td></tr>
+<tr><td><code>ld</code></td><td>1</td><td>rays per side in direction for each entry when operators are built</td></tr>
+<tr><td><code>solve</code></td><td><code>standard</code></td><td>the form of the solve; <code>compressed</code> is the other option</td></tr>
+</table>
+<p id="r-quality"><b>Which one to raise for a better picture.</b> The first six belong to the read, the last three to the field. For grain, add rays to the read: <code>g</code> for grain in arcs and in reflections of mirrors, <code>reps</code> for grain in penumbrae. For large patches of light and dark more rays in the read do not help; raise <code>ld</code>, or cut finer bins. In scenes with only diffuse surfaces, where every lamp has a visibility map, there is nothing to sample, and no setting of the read changes the picture. Section <a class="ref" href="#res-read-knobs-fl"></a> shows examples.</p>
+<table id="r-tab-quality">
+<caption>Which error each setting reduces.</caption>
+<tr><th>Setting</th><th>Additional work</th><th>Reduces</th></tr>
+<tr><td><code>g</code></td><td>continuations</td><td>grain in the turned light</td></tr>
+<tr><td><code>reps</code></td><td>continuations and connections to lamps</td><td>all sampling grain, penumbrae included</td></tr>
+<tr><td><code>n</code>, <code>K</code>, <code>ld</code></td><td>build and solve, independent of the number of pixels</td><td>bias of the field</td></tr>
+</table>
+<p>A branch of very small weight is not worth following for ever. One whose weight \(w\) is below a threshold \(\tau\) is kept with probability \(w/\tau\) and then given the weight \(\tau\), so the expectation does not change.</p>
+<figure id="r-fig-thin" data-fig="read-thin-branches"><figcaption>With a threshold of 0.1, a branch of weight 0.02 is kept one time in five and then carries the weight 0.1.</figcaption></figure>
+
+<h3 id="frame-count">How work is counted</h3>
+<p>Work is a number of operations and does not depend on the speed of a machine. Each class is counted by itself, and none is hidden in another. Where one total is needed, the weights below convert everything to one unit, a multiply-add on a three-component vector.</p>
+<table id="res-tab-price">
+<caption>The classes of operation and their weights.</caption>
+<tr><th>Class</th><th>What is counted</th><th>Weight</th></tr>
+<tr><td>raster</td><td>raster cells tested</td><td>2</td></tr>
+<tr><td>geometry</td><td>a primitive test, an intersection or a clip</td><td>3</td></tr>
+<tr><td>event</td><td>a ray meeting the content of a cell</td><td>33</td></tr>
+<tr><td>sample</td><td>one sample drawn at an event</td><td>17</td></tr>
+<tr><td>multiply-add</td><td>rows of the solve and of the read</td><td>1</td></tr>
+<tr><td>segment</td><td>crossing a cell, crossing empty space, or one connection</td><td>170</td></tr>
+<tr><td>look-up</td><td>one read of the field or of a map</td><td>1</td></tr>
+</table>
+<p>The weights are the reference implementation's estimates and would differ on other hardware, so Section <a class="ref" href="#res-cost"></a> also gives the share of each class. Comparisons with path tracing use segments only, and every one of its rays counts as a segment, including shadow rays to the sun and the sky.</p>
+<p>Work can also be divided by how often it is paid for. Building and solving are paid once per scene, the read once per pixel. The larger the picture, the less of the former falls on each pixel, while path tracing has nothing that can be spread in this way. The figure below shows this with the measured numbers of four scenes.</p>
+<div class="widget" data-widget="cost-frame" id="w-cost-frame"><noscript>The measured work of four scenes: change the number of pixels and the samples of path tracing, and see how the work per pixel changes.</noscript></div>

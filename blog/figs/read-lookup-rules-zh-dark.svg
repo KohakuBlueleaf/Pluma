@@ -263,22 +263,22 @@ z
 " clip-path="url(#pd47ae2c7d3)" style="fill: #ff9c8a; stroke: #0d1117; stroke-width: 1.4; stroke-linejoin: miter"/>
    </g>
    <g id="text_10">
-    <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="16" y="285.270312" transform="rotate(-0 16 285.270312)">x 自己的表面只碰一次、沒有切斷的邊橫過格子,</text>
+    <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="16" y="285.270312" transform="rotate(-0 16 285.270312)" letter-spacing="-0.022em">x 自己的表面只碰一次、沒有切斷的邊橫過格子，</text>
    </g>
    <g id="text_11">
     <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="16" y="300.325" transform="rotate(-0 16 300.325)">而且每個其他的表面都在 x 之外</text>
    </g>
    <g id="text_12">
-    <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="270" y="285.810156" transform="rotate(-0 270 285.810156)">另一個沒有切斷邊橫過格子的表面整個比 x 近:它</text>
+    <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="270" y="285.810156" transform="rotate(-0 270 285.810156)" letter-spacing="-0.021em">另一個沒有切斷邊橫過格子的表面整個比 x 近：它</text>
    </g>
    <g id="text_13">
     <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="270" y="300.325" transform="rotate(-0 270 300.325)">蓋住格子裡的每一條線</text>
    </g>
    <g id="text_14">
-    <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="524" y="285.255469" transform="rotate(-0 524 285.255469)">邊界或輪廓(切斷的邊)橫過格子、或表面多過格子</text>
+    <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="524" y="285.255469" transform="rotate(-0 524 285.255469)" letter-spacing="-0.043em">邊界或輪廓（切斷的邊）橫過格子、或表面多過格子</text>
    </g>
    <g id="text_15">
-    <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="524" y="300.310156" transform="rotate(-0 524 300.310156)">能記的、或有摺疊:由一條一般路徑的線決定</text>
+    <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="524" y="300.310156" transform="rotate(-0 524 300.310156)" letter-spacing="-0.025em">能記的、或有摺疊：由一條一般路徑的線決定</text>
    </g>
   </g>
  </g>

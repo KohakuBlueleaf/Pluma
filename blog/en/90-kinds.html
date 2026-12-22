@@ -1,0 +1,98 @@
+<h2 id="s-frontend" class="appendix">Kinds of cell</h2>
+<p>Section <a class="ref" href="#s-8"></a> says what a cell must be able to answer and leaves open how it does so. This appendix lists the kinds that the reference implementation has, and shows how the most common one computes its tables.</p>
+
+<h3 id="f-kinds">Front end and back end</h3>
+<p id="f-split">The program has two halves. The front end turns content into cells, each kind in its own way. The back end joins the cells, solves and reads, and deals with them only through the unified interface. It does not know whether there are triangles, fog or a table inside, so a new kind of cell needs no change to it. A scene gives only regions and what is in them; the front end chooses the kind from the content.</p>
+<figure id="d-fig-frontback" data-fig="def-frontback">
+<figcaption>Each kind of cell in the front end realizes its operator privately and turns into a unified cell of one type. The back end (joining faces, lamps, solve, read) knows only this type. A new kind of cell adds one folder to the front end. Schematic.</figcaption>
+</figure>
+<table id="f-tab-kinds">
+<caption>The kinds of cell in the reference implementation.</caption>
+<tr><th>Kind</th><th>Content</th><th>Supplies</th><th>Where the response comes from</th></tr>
+<tr><td>formula (default)</td><td>triangles with any supported material</td><td>field and rays</td><td>the light of patches is kept as internal unknowns; the geometric tables come from regular rays (Section <a class="ref" href="#f-formula"></a>)</td></tr>
+<tr><td>line-built</td><td>triangles and materials</td><td>rays</td><td>rays are traced to the first event; for the field form, the framework sends rays and averages over bins</td></tr>
+<tr><td>analytic</td><td>one plane or one sphere</td><td>rays</td><td>intersection by formula</td></tr>
+<tr><td>emitter</td><td>a surface or volume that emits and does not scatter</td><td>field and rays</td><td>the response is zero; there is only a source</td></tr>
+<tr><td>medium</td><td>a region filled with a homogeneous medium</td><td>field and rays</td><td>see Section <a class="ref" href="#f-medium"></a></td></tr>
+<tr><td>table</td><td>a matrix from bins to bins</td><td>field</td><td>given directly</td></tr>
+<tr><td>empty space</td><td>everything outside the regions</td><td>field and rays</td><td>free flight, computed from geometry (Appendix <a class="ref" href="#a-empty-table"></a>); lamps without geometry are its sources</td></tr>
+</table>
+<table id="d-tab-forms">
+<caption>A cell may supply only one form. The other is filled in by the framework or does not exist.</caption>
+<tr><th>Supplied</th><th>Field form</th><th>Ray form</th><th>Lost</th></tr>
+<tr><td>rays only</td><td>the framework sends rays and averages</td><td>complete</td><td>nothing; accuracy is limited by the bins</td></tr>
+<tr><td>field only</td><td>as given</td><td>none; a ray that reaches the face falls into a bin</td><td>variation finer than a bin, for good</td></tr>
+<tr><td>both</td><td>as given, and equal to the average of the ray form</td><td>as given</td><td>nothing</td></tr>
+</table>
+<p id="r-field-cell"><b>A field alone also makes a picture.</b> When a camera ray reaches the face of such a cell, it reads the bin at that position facing the camera, and stops. If the whole scene is field only, all four reads draw the same picture, as detailed as the bins are fine. A shadow ray that meets such a cell gets no answer about how much light passes, so the whole region counts as opaque; as far as shadows are concerned, the shape of the region is the shape of the occluder.</p>
+<figure id="r-fig-field-cell" data-fig="read-field-cell"><figcaption>Left: every cell is a table, and each camera ray reads one bin on the first face. Right: the wall is a table and the floor answers with rays; the floor connects to the lamp itself, and its continuations read the field on the wall.</figcaption></figure>
+<p id="f-add">The easiest kind to write is a table: a region, a matrix, and a declaration that there is only a field. Whatever kind is written, first check that it is a legal operator, then compare it with an answer computed independently.</p>
+
+<h3 id="f-unified">The unified interface</h3>
+<p>The back end sees eight things of a cell.</p>
+<table id="f-tab-unified">
+<caption>The unified cell.</caption>
+<tr><th>Item</th><th>Content</th><th>Used by</th></tr>
+<tr><td>placement</td><td>position and orientation of the cell's own coordinates in the world</td><td>assembly</td></tr>
+<tr><td>geometry</td><td>the faces of the region, its numbers of position and direction bins, and the parts of the faces covered by opaque content</td><td>assembly</td></tr>
+<tr><td>field part</td><td>a few matrices between entries, exits and internal unknowns</td><td>solve, read</td></tr>
+<tr><td>ray part</td><td>four questions: what happens to an incoming ray, where the i-th continuation goes, how strong the response is toward a direction, and how much a straight segment lets through</td><td>lamps, read</td></tr>
+<tr><td>source</td><td>emission in both forms, field and rays, as one and the same light</td><td>lamps, read</td></tr>
+<tr><td>private steps</td><td>work that runs once before or after the solve</td><td>solve</td></tr>
+<tr><td>declaration</td><td>which parts are supplied, on what premise and at what cost</td><td>assembly</td></tr>
+<tr><td id="f-abilities">abilities</td><td>shortcuts others may use, such as “my content is these triangles”; may be empty</td><td>Appendix <a class="ref" href="#r-shortcuts"></a></td></tr>
+</table>
+<p>Abilities affect only speed. Every shortcut must give the same quantity as the general procedure, and where a cell declares nothing the general procedure is always available.</p>
+<p id="f-services"><b>What the framework provides.</b> The author of a cell need not write five things: tracing rays inside the cell, random numbers and regular point sets, the light that a lamp sends straight to a point, the reporting of counts, and the treatment of short distances. The last works like this. If a ray that is about to read the field has travelled less than \(c\) times the width of the bin, one average cannot represent what it sees, so it does not read the field and goes on as a ray. With \(c=0\) the field is always read, and \(c\to\infty\) is path tracing. Random numbers depend on who is asking and what, not on the thread, so every run draws the same rays. The order of parallel sums is not fixed, and results differ by the size of rounding.</p>
+
+<h3 id="f-medium">Media</h3>
+<p>Fog is a kind of cell too. What differs is that events happen along a ray. Let \(\sigma_t\) be the extinction and \(\varpi\) the fraction scattered at a collision. The cell divides its space into small boxes, and each box, like a patch of surface, stores the light that comes in and the light scattered out. When a ray of weight \(w\) crosses a box between \([t_1,t_2]\) and leaves after a length \(L\), the shares received by the box and passed through are</p>
+\[ w\,(e^{-\sigma_tt_1}-e^{-\sigma_tt_2}),\qquad w\,e^{-\sigma_tL} \]
+<p>What all boxes receive and what passes through add up to exactly \(w\). The share without a collision goes on as a ray; the colliding share, times \(\varpi\) and the phase function, is written into the field of the boxes. This is an expectation, and nothing is sampled.</p>
+<figure id="d-fig-medium" data-fig="def-medium">
+<figcaption>A medium as a cell. A ray of weight \(w\) crosses two boxes. The part without a collision, \(e^{-\sigma_tL}\), goes on as a ray; the collisions in each box, \(e^{-\sigma_tt_1}-e^{-\sigma_tt_2}\), are written on the spot as a row on the states of the boxes. Example: with \(\sigma_t=1\) and boxes 0.5 long, the boxes receive \(0.39\,w\) and \(0.24\,w\), and \(0.37\,w\) passes through; together \(w\).</figcaption>
+</figure>
+
+<h3 id="a-lamps">Lamps without geometry</h3>
+<p>An emitting surface belongs to the cell that holds it. Point, spot and directional lights and the sky have no surface of their own, and empty space acts as their source. They enter in one of two ways (Section <a class="ref" href="#v-lamp"></a>): the sky is broad and is written straight into the field on the exposed faces, while point, spot and directional lights are narrower than a direction bin and are sent out as a bundle of regular rays.</p>
+<table id="f-tab-lamps">
+<caption>Lamps without geometry. The last column says whether a continuation can meet the lamp, and so whether double counting has to be prevented.</caption>
+<tr><th>Lamp</th><th>Power sent out</th><th>Connecting from a point</th><th>Met by a continuation?</th></tr>
+<tr><td>point light, intensity \(I\)</td><td>\(4\pi I\)</td><td>the position of the lamp, \(I/r^2\)</td><td>no</td></tr>
+<tr><td>spot light</td><td>a point light times its angular distribution</td><td>the same, times the angular distribution</td><td>no</td></tr>
+<tr><td>directional light, irradiance \(E\)</td><td>\(E\pi R^2\)</td><td>the direction of the light, \(E\)</td><td>no</td></tr>
+<tr><td>sun of finite size, solid angle \(\Omega\)</td><td>\(E\pi R^2\)</td><td>a direction in the cone, \(E/\Omega\)</td><td>yes</td></tr>
+<tr><td>sky \(L(\omega)\)</td><td>\(\pi R^2\int L\,d\omega\)</td><td>a sampled direction, \(L(\omega)\)</td><td>yes</td></tr>
+</table>
+<p>\(R\) is the radius of a sphere around the scene. The flux from the sky into an exposed entry \(i\) is \(L_q\,\nu(i)\,\mathrm{sink}(\bar\imath)\), where \(L_q\) is the mean of the sky over that direction bin, \(\nu(i)\) the measure of the entry, and \(\mathrm{sink}(\bar\imath)\) the fraction that would fly out of the scene in the reversed direction, a number already in the table of empty space.</p>
+<figure id="d-fig-lamps" data-fig="def-lamps">
+<figcaption>A lamp is the source of a cell. A lamp with geometry is the emission of the cell that holds it. A lamp without geometry is a source of empty space: point and directional lights, narrower than a direction bin, are bundles of regular rays; the sky is a boundary value at infinity, written straight into the field at the entries of the exposed faces. Schematic.</figcaption>
+</figure>
+
+<h3 id="f-formula">Formula cells: how the tables are computed</h3>
+<p>The formula of Section <a class="ref" href="#b-11-cell"></a> needs four geometric tables \(S_x,S_z,E_x,E_z\) and a material matrix \(B\).</p>
+<p><b>Patches.</b> Surfaces are first cut by the planes that extend the grid lines of the faces. Within one grid cell, connected fragments on the same side, of the same material and with similar normals are merged into a patch. A diffuse patch stores one number, other materials one number per direction bin.</p>
+<figure id="d-fig-patches" data-fig="def-patches">
+<figcaption>How patches arise. The grid planes of the cell's faces (dashed) run through the cell and cut a piece of floor into fragments. Fragments in the same grid cell, on the same side and of the same material are merged if they share an edge and their normals differ by less than the angle of a direction bin. A fragment much smaller than its neighbour is merged into it. A sharper fold is a real fold of the surface and stays as two patches. The geometry is an example.</figcaption>
+</figure>
+<p><b>One set of rays for all four tables.</b> Regular rays start from every entry and from every patch. Each crosses the whole cell, and every two neighbouring intersections along it form a segment, whose weight is added to the entries of both the forward and the reverse direction. One straight line serves both directions, so the resulting table \(G\) is symmetric. What lies at the two ends of a segment decides which table it belongs to: entry to patch is \(S_x\), patch to patch \(S_z\), entry to exit \(E_x\), and patch to exit \(E_z\).</p>
+<p><b>Making the sums agree.</b> The number of rays is finite, so the sum \(r_a\) of a row does not come out equal to the true measure \(e_a\) of its element. The program repeatedly multiplies every entry by the corrections of its two ends,</p>
+\[ G_{ab}\leftarrow G_{ab}\sqrt{\frac{e_a}{r_a}}\sqrt{\frac{e_b}{r_b}} \]
+<p>which keeps the table symmetric and brings the sums closer. When it stops, the smaller value of the forward and reverse direction is taken for each pair and what is missing is recorded as a loss. The fractions an element sends everywhere, plus its loss, are then exactly 1, reciprocity holds exactly, and no element receives more than it should. However coarse the table, it creates no light.</p>
+<div class="widget" data-widget="balance" id="w-balance"><noscript>An example with three elements of measure 1, 1 and 2: after eight corrections the row sums go from 0.90, 0.95 and 1.50 to 1.013, 1.018 and 1.963.</noscript></div>
+<p><b>The material matrix.</b> Where a ray meets a surface it asks the material for its response on the spot, and the answers accumulate into \(B\). Textures and normal maps are therefore sampled where rays actually land. When entering light meets a mirror or a narrow lobe, that share has already left with the chains of rays (Section <a class="ref" href="#v-relation"></a>) and must not enter \(B\) as well, or it would be counted twice.</p>
+
+<h3 id="f-laws">Materials</h3>
+<p>A material is a set of functions: given two directions, it says how strong the response is, how to sample it and with what density. It does not know which cell it is in.</p>
+<table id="f-tab-laws">
+<caption>The supported materials, and the carrier each hands its light to.</caption>
+<tr><th>Material</th><th>Response</th><th>Handed to</th></tr>
+<tr><td>diffuse</td><td>\(\rho/\pi\)</td><td>field</td></tr>
+<tr><td>mirror</td><td>one reflected ray</td><td>rays</td></tr>
+<tr><td>smooth glass</td><td>a reflected and a refracted ray, divided by Fresnel</td><td>rays</td></tr>
+<tr><td>frosted glass</td><td>a reflected and a transmitted lobe</td><td>by width</td></tr>
+<tr><td>metallic-roughness</td><td>a GGX lobe, compensation for multiple scattering, and a diffuse base</td><td>the lobe by width, the diffuse part to the field</td></tr>
+<tr><td>clear coat</td><td>the attenuated response of the base plus one more lobe</td><td>the lobe by width</td></tr>
+<tr><td>mask and blend</td><td>a surface of coverage \(a\) plus \(1-a\) passing straight through</td><td>the straight part to rays</td></tr>
+</table>
+<p>A cell requires that a response create no light. The mixing formula in the appendix of glTF exceeds 1 at grazing angles: for a plastic of roughness 0.15, with a cosine of 0.1 between view and normal, one colour channel reaches an albedo of 1.31. The reference implementation instead lets each layer take away from the next, so that every channel is at most 1 and the law is reciprocal. This form needs the total albedo of a lobe, which is computed once into a 48 × 48 table shared by all materials; against an accurate integral, interpolation is off by at most 0.0021.</p>

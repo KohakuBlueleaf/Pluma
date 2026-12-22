@@ -341,10 +341,10 @@ z
     <text style="font-size: 13px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="282.5" y="287.242891" transform="rotate(-0 282.5 287.242891)">y_c = M_c x_c + s_c</text>
    </g>
    <g id="text_9">
-    <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: middle; fill: #5d6670" x="340" y="311.279688" transform="rotate(-0 340 311.279688)">合法:裡面只有 s_c 會造光;M_c 每一欄的和是 0.5 ≤ 1</text>
+    <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: middle; fill: #5d6670" x="340" y="311.279688" transform="rotate(-0 340 311.279688)" letter-spacing="-0.029em">合法：裡面只有 s_c 會造光；M_c 每一欄的和是 0.5 ≤ 1</text>
    </g>
    <g id="text_10">
-    <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: middle; fill: #5d6670" x="340" y="329.85" transform="rotate(-0 340 329.85)">交接 H:鄰居的離開光就是這個 cell 的進入光</text>
+    <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: middle; fill: #5d6670" x="340" y="329.85" transform="rotate(-0 340 329.85)" letter-spacing="-0.020em">交接 H：鄰居的離開光就是這個 cell 的進入光</text>
    </g>
    <g id="text_11">
     <text style="font-size: 9.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: end; fill: #1baf7a" x="174" y="247.63375" transform="rotate(-0 174 247.63375)">位置格 × 方向格</text>

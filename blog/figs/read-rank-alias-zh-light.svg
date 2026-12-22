@@ -2470,16 +2470,16 @@ z
 " clip-path="url(#p062a40a877)" style="fill: #1baf7a; stroke: #ffffff; stroke-width: 1.4; stroke-linejoin: miter"/>
    </g>
    <g id="text_1">
-    <text style="font-weight: 700; font-size: 12.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="16" y="27.961914" transform="rotate(-0 16 27.961914)">16 個點,a = 3</text>
+    <text style="font-weight: 700; font-size: 12.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="16" y="27.961914" transform="rotate(-0 16 27.961914)">16 個點，a = 3</text>
    </g>
    <g id="text_2">
-    <text style="font-weight: 700; font-size: 12.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="370" y="28.005859" transform="rotate(-0 370 28.005859)">頻率 (h₁, h₂):被消掉的與被混進來的</text>
+    <text style="font-weight: 700; font-size: 12.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="370" y="28.005859" transform="rotate(-0 370 28.005859)" letter-spacing="-0.023em">頻率 (q₁, q₂)：被消掉的與被混進來的</text>
    </g>
    <g id="text_3">
-    <text style="font-weight: 700; font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #c8412b" x="380" y="291.552344" transform="rotate(-0 380 291.552344)">被混進來:h₁ + a h₂ 是 N 的倍數</text>
+    <text style="font-weight: 700; font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #c8412b" x="380" y="291.552344" transform="rotate(-0 380 291.552344)" letter-spacing="-0.023em">被混進來：q₁ + a q₂ 是 N 的倍數</text>
    </g>
    <g id="text_4">
-    <text style="font-weight: 700; font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #0b7a56" x="380" y="307.779688" transform="rotate(-0 380 307.779688)">被消掉:和恰好是 0</text>
+    <text style="font-weight: 700; font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #0b7a56" x="380" y="307.779688" transform="rotate(-0 380 307.779688)">被消掉：和恰好是 0</text>
    </g>
   </g>
  </g>

@@ -1288,22 +1288,22 @@ z
     <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: middle; fill: #5d6670" x="634" y="237.814844" transform="rotate(-0 634 237.814844)">方向立方體的一個面</text>
    </g>
    <g id="text_7">
-    <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="16" y="283.994922" transform="rotate(-0 16 283.994922)">16 個點:每一列、每一行恰好一個。每個事件有</text>
+    <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="16" y="283.994922" transform="rotate(-0 16 283.994922)" letter-spacing="-0.022em">16 個點：每一列、每一行恰好一個。每個事件有</text>
    </g>
    <g id="text_8">
     <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="16" y="299.236328" transform="rotate(-0 16 299.236328)">一個由鍵決定的位移。</text>
    </g>
    <g id="text_9">
-    <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="270" y="283.444492" transform="rotate(-0 270 283.444492)">這些點變成方向(這裡是餘弦法則):在半球上均</text>
+    <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="270" y="283.444492" transform="rotate(-0 270 283.444492)" letter-spacing="-0.068em">這些點變成方向（這裡是餘弦法則）：在半球上均</text>
    </g>
    <g id="text_10">
     <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="270" y="299.173164" transform="rotate(-0 270 299.173164)">勻地散開</text>
    </g>
    <g id="text_11">
-    <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="524" y="283.443672" transform="rotate(-0 524 283.443672)">每個像素用同樣的節點,所以同一個節點的線互</text>
+    <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="524" y="283.443672" transform="rotate(-0 524 283.443672)" letter-spacing="-0.024em">每個像素用同樣的節點，所以同一個節點的線互</text>
    </g>
    <g id="text_12">
-    <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="524" y="299.230586" transform="rotate(-0 524 299.230586)">相平行:沿每個節點的方向做一次 raster</text>
+    <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="524" y="299.230586" transform="rotate(-0 524 299.230586)" letter-spacing="-0.023em">相平行：沿每個節點的方向做一次 raster</text>
    </g>
   </g>
  </g>

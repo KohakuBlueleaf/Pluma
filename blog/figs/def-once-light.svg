@@ -102,12 +102,12 @@ L 334 62
 L 334 96 
 L 250 96 
 z
-" clip-path="url(#p25eb6bf459)" style="fill: #669cdc"/>
+" clip-path="url(#p25eb6bf459)" style="fill: #ca8f4d"/>
    </g>
    <g id="line2d_1">
     <path d="M 412 84 
 L 700 84 
-" clip-path="url(#p25eb6bf459)" style="fill: none; stroke: #2a78d6; stroke-width: 2.4; stroke-linecap: round"/>
+" clip-path="url(#p25eb6bf459)" style="fill: none; stroke: #b8650a; stroke-width: 2.4; stroke-linecap: round"/>
    </g>
    <g id="patch_10">
     <path d="M 516 80 
@@ -120,7 +120,7 @@ C 512.421465 86.078319 512 85.060812 512 84
 C 512 82.939188 512.421465 81.921681 513.171573 81.171573 
 C 513.921681 80.421465 514.939188 80 516 80 
 z
-" clip-path="url(#p25eb6bf459)" style="fill: #eb6834; stroke: #ffffff; stroke-width: 1.4; stroke-linejoin: miter"/>
+" clip-path="url(#p25eb6bf459)" style="fill: #5d6670; stroke: #ffffff; stroke-width: 1.4; stroke-linejoin: miter"/>
    </g>
    <g id="text_1">
     <text style="font-weight: 700; font-size: 11.5px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: middle; fill: #1f2328" x="194" y="33.240664" transform="rotate(-0 194 33.240664)">one output, split into two shares</text>
@@ -132,7 +132,7 @@ z
     <text style="font-size: 11px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: middle; fill: #1f2328" x="152" y="83.125" transform="rotate(-0 152 83.125)">field 0.7</text>
    </g>
    <g id="text_4">
-    <text style="font-size: 11px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: middle; fill: #1f2328" x="292" y="83.068281" transform="rotate(-0 292 83.068281)">lines 0.3</text>
+    <text style="font-size: 11px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: middle; fill: #1f2328" x="292" y="83.068281" transform="rotate(-0 292 83.068281)">rays 0.3</text>
    </g>
    <g id="text_5">
     <text style="font-size: 10.5px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: middle; fill: #5d6670" x="194" y="120.812031" transform="rotate(-0 194 120.812031)">total 1.0 = the whole light</text>

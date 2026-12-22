@@ -142,10 +142,10 @@ z
 " clip-path="url(#paa08246b49)" style="fill: none; stroke-dasharray: 4.2,2.8; stroke-dashoffset: 0; stroke: #d95926; stroke-width: 1.4; stroke-linejoin: miter"/>
    </g>
    <g id="text_1">
-    <text style="font-weight: 700; font-size: 12.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="16" y="28.049805" transform="rotate(-0 16 28.049805)">一個事件的分支(通量 w)</text>
+    <text style="font-weight: 700; font-size: 12.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="16" y="28.049805" transform="rotate(-0 16 28.049805)" letter-spacing="-0.077em">一個事件的分支（通量 w）</text>
    </g>
    <g id="text_2">
-    <text style="font-weight: 700; font-size: 12.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="390" y="28.049805" transform="rotate(-0 390 28.049805)">用規則之後,τ = 0.1</text>
+    <text style="font-weight: 700; font-size: 12.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="390" y="28.049805" transform="rotate(-0 390 28.049805)" letter-spacing="-0.038em">用規則之後，τ = 0.1</text>
    </g>
    <g id="text_3">
     <text style="font-size: 9.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: middle; fill: #9aa4af" x="60" y="257.386602" transform="rotate(-0 60 257.386602)">w=0.6</text>
@@ -202,7 +202,7 @@ z
     <text style="font-size: 9.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #d95926" x="406" y="77.643398" transform="rotate(-0 406 77.643398)">這一次沒有留下</text>
    </g>
    <g id="text_21">
-    <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="16" y="293.238594" transform="rotate(-0 16 293.238594)">每條分支的期望不變:w = 0.02 的分支以 p = 0.2 留下,留下時權重是 0.1;0.2 × 0.1 = 0.02。</text>
+    <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="16" y="293.238594" transform="rotate(-0 16 293.238594)" letter-spacing="-0.016em">每條分支的期望不變：w = 0.02 的分支以 p = 0.2 留下，留下時權重是 0.1;0.2 × 0.1 = 0.02。</text>
    </g>
   </g>
  </g>

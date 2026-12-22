@@ -113,7 +113,7 @@ z
 " clip-path="url(#pc4b87da4bd)" style="fill: #5d6670; stroke: #5d6670; stroke-width: 1.8; stroke-linecap: round"/>
    </g>
    <g id="text_1">
-    <text style="font-weight: 700; font-size: 12px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: middle; fill: #1f2328" x="380" y="40.577812" transform="rotate(-0 380 40.577812)">一條推導:從解好的場到像素</text>
+    <text style="font-weight: 700; font-size: 12px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: middle; fill: #1f2328" x="380" y="40.577812" transform="rotate(-0 380 40.577812)" letter-spacing="-0.038em">一條推導：從解好的場到像素</text>
    </g>
    <g id="text_2">
     <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: middle; fill: #5d6670" x="380" y="59.795313" transform="rotate(-0 380 59.795313)">一條相機分支在積分事件 h 的共同被積函數</text>
@@ -122,7 +122,7 @@ z
     <text style="font-weight: 700; font-size: 12px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: middle; fill: #1f2328" x="380" y="122.043438" transform="rotate(-0 380 122.043438)">Jₖ(h) = ∫ wₕ(u) Bₖ₋₁(ℓₕ(u)) du,u ∈ [0,1)²</text>
    </g>
    <g id="text_4">
-    <text style="font-weight: 700; font-size: 12.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="30" y="215.84375" transform="rotate(-0 30 215.84375)">算法一:rank gather</text>
+    <text style="font-weight: 700; font-size: 12.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="30" y="215.84375" transform="rotate(-0 30 215.84375)" letter-spacing="-0.033em">算法一：rank gather</text>
    </g>
    <g id="text_5">
     <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="30" y="247.96375" transform="rotate(-0 30 247.96375)">1. 先選積分點</text>
@@ -131,10 +131,10 @@ z
     <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="30" y="270.084336" transform="rotate(-0 30 270.084336)">2. 再問每個點的響應</text>
    </g>
    <g id="text_7">
-    <text style="font-weight: 700; font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #2a78d6" x="30" y="297.805469" transform="rotate(-0 30 297.805469)">程式的預設讀出</text>
+    <text style="font-weight: 700; font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #2a78d6" x="30" y="297.805469" transform="rotate(-0 30 297.805469)">對照用的讀法</text>
    </g>
    <g id="text_8">
-    <text style="font-weight: 700; font-size: 12.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="404" y="216.755859" transform="rotate(-0 404 216.755859)">算法二:有限角域</text>
+    <text style="font-weight: 700; font-size: 12.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="404" y="216.755859" transform="rotate(-0 404 216.755859)">算法二：有限角域</text>
    </g>
    <g id="text_9">
     <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="404" y="247.985078" transform="rotate(-0 404 247.985078)">1. 先按可見支撐分解積分</text>
@@ -143,7 +143,7 @@ z
     <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="404" y="269.994922" transform="rotate(-0 404 269.994922)">2. 再算每一塊的份額</text>
    </g>
    <g id="text_11">
-    <text style="font-weight: 700; font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #6250d6" x="404" y="297.244531" transform="rotate(-0 404 297.244531)">可選的讀出,實驗中</text>
+    <text style="font-weight: 700; font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #6250d6" x="404" y="297.244531" transform="rotate(-0 404 297.244531)">對照用的讀法，實驗中</text>
    </g>
   </g>
  </g>

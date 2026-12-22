@@ -154,7 +154,7 @@ z
     <text style="font-weight: 700; font-size: 12.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="16" y="28.731445" transform="rotate(-0 16 28.731445)">從一個螢幕點往外問</text>
    </g>
    <g id="text_2">
-    <text style="font-weight: 700; font-size: 12.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="390" y="28.037109" transform="rotate(-0 390 28.037109)">固定一個受光格,對每一塊支撐算貢獻</text>
+    <text style="font-weight: 700; font-size: 12.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="390" y="28.037109" transform="rotate(-0 390 28.037109)" letter-spacing="-0.029em">固定一個受光格，對每一塊支撐算貢獻</text>
    </g>
    <g id="patch_9">
     <path d="M 60 150 
@@ -247,13 +247,13 @@ z
     <text style="font-weight: 700; font-size: 9.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #eb6834" x="412" y="207.786914" transform="rotate(-0 412 207.786914)">像素 Aₚ</text>
    </g>
    <g id="text_7">
-    <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="16" y="299.255469" transform="rotate(-0 16 299.255469)">每條視線都通過 O;保留方向,再把方向編成螢幕座標 (s, t):I(s, t) = L(O, −v)</text>
+    <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="16" y="299.255469" transform="rotate(-0 16 299.255469)" letter-spacing="-0.029em">每條視線都通過 O；保留方向，再把方向編成螢幕座標 (s, t)：I(s, t) = L(O, −v)</text>
    </g>
    <g id="text_8">
-    <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="390" y="299.310156" transform="rotate(-0 390 299.310156)">像素是相機這個 cell 的一個面格;每一塊能把光送進它的立體角的支撐各貢獻一</text>
+    <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="390" y="299.310156" transform="rotate(-0 390 299.310156)" letter-spacing="-0.013em">像素是相機這個 cell 的一個面格；每一塊能把光送進它的立體角的支撐各貢獻一</text>
    </g>
    <g id="text_9">
-    <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="390" y="313.401563" transform="rotate(-0 390 313.401563)">份;配對 ⟨Wₚ, L⟩ 是同一個</text>
+    <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="390" y="313.401563" transform="rotate(-0 390 313.401563)" letter-spacing="-0.029em">份；配對 ⟨Wₚ, L⟩ 是同一個</text>
    </g>
   </g>
  </g>

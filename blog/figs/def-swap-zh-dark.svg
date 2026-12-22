@@ -189,7 +189,7 @@ z
     <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: middle; fill: #9085e9" x="629" y="127.825" transform="rotate(-0 629 127.825)">同一個介面</text>
    </g>
    <g id="text_7">
-    <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: middle; fill: #9aa4af" x="380" y="194.026914" transform="rotate(-0 380 194.026914)">其餘的 cell、交接與求解:完全相同</text>
+    <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: middle; fill: #9aa4af" x="380" y="194.026914" transform="rotate(-0 380 194.026914)" letter-spacing="-0.026em">其餘的 cell、交接與求解：完全相同</text>
    </g>
    <g id="text_8">
     <text style="font-weight: 700; font-size: 11px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: middle; fill: #7fd6a6" x="380" y="216.229844" transform="rotate(-0 380 216.229844)">畫面只改變這個 cell 自己的誤差</text>

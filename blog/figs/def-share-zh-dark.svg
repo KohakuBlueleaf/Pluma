@@ -385,7 +385,7 @@ L 0 2
      </g>
     </g>
     <g id="text_6">
-     <text style="font-size: 12px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: middle; fill: #9aa4af" x="390" y="273.25" transform="rotate(-0 390 273.25)">A(偏差對雜訊的比的平方)</text>
+     <text style="font-size: 12px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: middle; fill: #9aa4af" x="390" y="273.25" transform="rotate(-0 390 273.25)" letter-spacing="-0.077em">A（偏差對雜訊的比的平方）</text>
     </g>
    </g>
    <g id="matplotlib.axis_2">

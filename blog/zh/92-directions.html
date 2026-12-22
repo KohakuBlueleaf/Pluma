@@ -1,0 +1,57 @@
+<h2 id="app-directions" class="appendix">兩種方向積分：Rank 與有限角域</h2>
+<p>第 <a class="ref" href="#s-readout"></a> 節的讀法把平滑的光留給場，每個像素只走幾條線。另一種想法是每個像素都把整個半球好好積分一次。參考實作留著兩種這樣的讀法作為對照。</p>
+
+<h3 id="r-gather">要積分的是什麼</h3>
+<p id="r-integrand">像素看見表面上的一點 \(h\)。光照格用自己的取樣法則，把單位方格上的一點 \(v\) 變成一條續線 \(\ell_h(v)\) 與權重 \(w_h(v)\)。這一點反射的光就是</p>
+\[ J(h)=\int_{[0,1)^2}w_h(v)\,B(\ell_h(v))\,dv \]
+<p>\(B\) 是續線落地處的光，可以直接讀場，也可以再展開一次。問題是有限的幾條線該怎麼用。</p>
+<figure id="r-fig-miss" data-fig="read-lattice-miss"><figcaption>窄小的亮區落在固定格點之間。移動格點處理求積的漏失；展開到下一個事件處理的是終端表示的殘差。</figcaption></figure>
+<p><b>Rank</b> 先選方向，再看每條線碰到什麼。<b>有限角域</b>先算出看得見的東西各占多大的角度，再估計每一塊有多亮。</p>
+<figure id="r-fig-branch" data-fig="read-branch"><figcaption>沿著圖中的一條相機分支走到積分事件。分岔處只換連續項的求積次序：Rank 先選方向，有限角域先找可見支撐。</figcaption></figure>
+
+<h3 id="r-alg-rank">Rank</h3>
+<p id="r-def-rank-gather">把 \(N=g^2\) 個點排成方陣時，每一軸只有 \(g\) 個不同的位置。Rank 讓每一軸都有 \(N\) 個：</p>
+\[ v_j=\operatorname{frac}\left(\left(\frac{j+1/2}{N},\ \frac{(ja\bmod N)+1/2}{N}\right)+\Delta\right),\qquad j=0,\dots,N-1 \]
+<p>\(a\) 與 \(N\) 互質時，第二軸的 \(N\) 個格子也各用一次。\(\Delta\) 是整組共用的隨機平移，在方格上均勻，所以每個點的分布也均勻，平均值沒有偏差。每個像素有自己的 \(\Delta\)。</p>
+<figure id="r-fig-rank" data-fig="read-gather-lattice">
+<figcaption>左圖的十六點在每軸各占十六個不同位置。中圖經餘弦法則轉成方向，靠近法線的方向較密。右圖換成所有像素共用的固定方向，讓同一方向的線平行。</figcaption>
+</figure>
+<div class="widget" data-widget="read-knobs" id="w-read-knobs"><noscript><p>\(g\) 控制一組方向的點數，reps 控制重複，lat 控制像素內的相機線。</p></noscript></div>
+<p id="r-def-rank-spectrum"><b>什麼時候會看錯。</b>考慮方格上的一個波 \(e^{2\pi i\,q\cdot v}\)，頻率 \(q=(q_1,q_2)\) 是不全為零的整數。它真正的平均是零，這組點給出的平均卻是</p>
+\[ \frac1N\sum_{j}e^{2\pi i\,j(q_1+aq_2)/N}=\begin{cases}1,&amp;q_1+aq_2\equiv0\pmod N\\0,&amp;\text{其他}\end{cases} \]
+<p>（再乘上只和平移有關的相位。）取 \(N=16\)、\(a=3\)，頻率 \((3,-1)\) 滿足第一列，十六個點全落在同一個相位上，分不出波峰與波谷。取 \(N=64\)、\(a=27\)，\(|q_1|,|q_2|\le6\) 的頻率全部抵消，第一個漏掉的在更高的頻率，例如 \((3,7)\)。步長 \(a\) 的好壞，就看它把漏掉的頻率推到多高。</p>
+<figure id="r-fig-alias" data-fig="read-rank-alias">
+<figcaption>左圖是十六個格點。右圖的紅點是滿足 \(q_1+3q_2\equiv0\pmod{16}\) 的整數頻率。以 \((3,-1)\) 為例，沿格點走一步，波的相位恰好不變。</figcaption>
+</figure>
+
+<h3 id="r-alg-angular">有限角域</h3>
+<p id="r-def-angular-decomp">從 \(h\) 看出去，把半球依「第一個看到的是哪一片」分成幾塊。漫射的表面上，第 \(i\) 塊的份額 \(m_i\) 是它的投影立體角除以 \(\pi\)，可以沿著邊界直接算出來；\(a,b\) 是相鄰頂點的方向：</p>
+\[ m=\frac1{2\pi}\left|\sum_{(a,b)}\frac{n\cdot(a\times b)}{|a\times b|}\,\angle(a,b)\right|,\qquad J(h)=\rho_h\sum_i m_iB_i \]
+<figure id="r-fig-ashare" data-fig="read-angular-share">
+<figcaption>從漫射點看見的各片支撐。圖中每塊的 \(m_i\) 是正半球上的餘弦加權份額；若片內輻亮度為常數 \(B_i\)，這塊貢獻 \(\rho_x m_i B_i\)。</figcaption>
+</figure>
+<p id="r-def-angular-vector-area">重疊的遮擋物要先合成一塊，影子才不會扣兩次。份額是精確的，近似只在於用一個值 \(B_i\) 代表整塊的亮度。</p>
+<p id="r-def-angular-hops">要多展開一次，就反過來算：先算出中間每一片反射多亮，再用它們從 \(h\) 看去的份額加起來。中間的那一步與相機無關，一份解只做一次。</p>
+<figure id="r-fig-hops" data-fig="read-two-hop">
+<figcaption>沿兩跳的相反次序算。先由終端反射列與直接光求中間片的反射，再用各片從 \(x\) 看去的份額加權。不同子域能保留同一面牆的明暗差。</figcaption>
+</figure>
+<p id="r-def-angular-subdivide">一片的亮度不均勻時要切開。面積 \(A_1,A_2\) 的兩半分別是 \(b_1,b_2\)，合用一個平均的平方誤差是 \(\frac{A_1A_2}{A_1+A_2}|b_1-b_2|^2\)，程式先切這個量最大的一片。</p>
+<p id="r-def-angular-certificate">這個算法需要知道每一片的形狀與材質：不透明、漫射、沒有貼圖，途中也沒有霧。條件不成立時，整個積分改走一般的線。</p>
+
+<h3 id="r-gather-limits">問題出在哪裡</h3>
+<p>兩種算法都讓每個像素從頭積分整個半球。相鄰的像素看向同一面遠處的牆，得到幾乎相同的數，卻各自付了一次錢。而這種平緩的光，正是解好的場本來就存得住的。Flight 因此先問哪一份光需要線，其餘的直接讀場。</p>
+<figure id="r-fig-repeat" data-fig="read-repeat"><figcaption>地板的一條剖面，同樣一排像素。左：每個像素各自把半球積一次，遠牆的反光被重複估計。右：三種來光各有自己的變化寬度，平緩的一份由整排像素合起來估一次，影子的邊與亮斑各留在原來的位置。示意。</figcaption></figure>
+
+<h3 id="res-read-integral">比較</h3>
+<table id="res-tab-directions">
+<caption>五個場景，480 × 270。每一格是逐像素誤差與區塊誤差（%），下面是整幀每像素的線段數與等價向量運算（千次）。Rank 展開一次時用 \(g=8\)，兩次時用 \(g=4\)；有限角域展開兩次。</caption>
+<tr><th>讀法</th><th>兩盞燈</th><th>縫隙</th><th>階梯</th><th>色彩滲染</th><th>四顆球</th></tr>
+<tr><td>Rank，展開一次</td><td>0.9 / 0.5<br>193，38.7 k</td><td>8.1 / 5.0<br>193，38.5 k</td><td>0.8 / 0.3<br>194，38.6 k</td><td>2.4 / 1.6<br>205，41.7 k</td><td>7.5 / 1.9<br>944，178 k</td></tr>
+<tr><td>Rank，展開兩次</td><td>3.1 / 0.4<br>97.4，30.4 k</td><td>21.8 / 4.9<br>97.5，24.0 k</td><td>3.9 / 0.5<br>97.3，24.2 k</td><td>6.3 / 1.2<br>105，28.6 k</td><td>10.8 / 2.9<br>566，131 k</td></tr>
+<tr><td>有限角域</td><td>0.4 / 0.3<br>1.4，32.4 k</td><td>3.3 / 2.9<br>1.5，14.9 k</td><td>0.4 / 0.3<br>1.6，37.4 k</td><td>5.9 / 1.1<br>105，28.6 k</td><td>10.7 / 3.0<br>567，131 k</td></tr>
+<tr><td>Flight，預設</td><td>0.8 / 0.7<br>1.4，1.7 k</td><td>6.3 / 5.5<br>1.5，1.5 k</td><td>1.2 / 1.1<br>1.6，1.6 k</td><td>2.3 / 1.9<br>15.0，4.9 k</td><td>10.4 / 6.1<br>33.5，9.7 k</td></tr>
+<tr><td>Field</td><td>4.6 / 4.4<br>1.4，1.1 k</td><td>20.5 / 18.8<br>1.5，1.2 k</td><td>1.9 / 1.7<br>1.6，1.3 k</td><td>6.8 / 6.4<br>2.1，2.0 k</td><td>8.3 / 7.5<br>15.9，5.9 k</td></tr>
+<tr><td>Ray，g = 8、reps = 16</td><td>0.6 / 0.5<br>2,685，527 k</td><td>5.4 / 4.9<br>2,591，502 k</td><td>0.5 / 0.3<br>2,412，469 k</td><td>1.7 / 1.6<br>2,863，559 k</td><td>3.5 / 1.6<br>4,804，931 k</td></tr>
+</table>
+<p>只有不透明漫射面的三個場景，也就是兩盞燈、縫隙與階梯，有限角域最準，因為份額是精確的，沒有顆粒，線段也幾乎不增加。代價在幾何運算：總運算量是 Flight 的 10 到 23 倍。色彩滲染與四顆球不符合它的條件，整個積分改走一般的線，結果就和展開兩次的 Rank 相同。Rank 展開一次時，區塊誤差比 Flight 略低，四顆球降得最多（6.1% 到 1.9%），運算量則是 Flight 的 9 到 26 倍。</p>
+<p id="res-read-exact-s"><b>縫隙的偏亮。</b>Field、Flight、Rank 展開一次，以及每點 1024 條續線的 Ray，都偏亮 4.4% 到 4.8%。線加得再多也沒有用，所以偏差在解好的場裡。展開兩次的 Rank 降到 3.8%，有限角域降到 2.0%。後者也展開兩次，卻少了更多；其中多少來自多展開一次，多少來自它在中間那一步重新算了反射，還沒有分開量。</p>

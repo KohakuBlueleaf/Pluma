@@ -41,7 +41,7 @@
 <text x="482.0" y="130.0" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="600" fill="#e6edf3" text-anchor="start" xml:space="preserve">field part</text>
 <text x="562.0" y="130.0" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="9.5" fill="#9198a1" text-anchor="start" xml:space="preserve">the operator on the bins</text>
 <text x="677.0" y="130.0" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="600" fill="#e6edf3" text-anchor="start" xml:space="preserve">ray part</text>
-<text x="757.0" y="130.0" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="9.5" fill="#9198a1" text-anchor="start" xml:space="preserve">answers one line</text>
+<text x="757.0" y="130.0" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="9.5" fill="#9198a1" text-anchor="start" xml:space="preserve">answers one ray</text>
 <text x="482.0" y="151.0" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="600" fill="#e6edf3" text-anchor="start" xml:space="preserve">source</text>
 <text x="562.0" y="151.0" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="9.5" fill="#9198a1" text-anchor="start" xml:space="preserve">both forms</text>
 <text x="677.0" y="151.0" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="600" fill="#e6edf3" text-anchor="start" xml:space="preserve">callbacks</text>
@@ -54,7 +54,7 @@
 <text x="96.0" y="266.0" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#6e7681" text-anchor="middle" xml:space="preserve">assembly</text>
 <text x="96.0" y="286.0" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="10" fill="#e6edf3" text-anchor="middle" xml:space="preserve">faces, parts</text>
 <text x="96.0" y="301.0" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="10" fill="#9198a1" text-anchor="middle" xml:space="preserve">one set of pieces</text>
-<text x="96.0" y="316.0" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="10" fill="#9198a1" text-anchor="middle" xml:space="preserve">entries, hand-over</text>
+<text x="96.0" y="316.0" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="10" fill="#9198a1" text-anchor="middle" xml:space="preserve">entries, handover</text>
 <text x="96.0" y="331.0" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="10" fill="#9198a1" text-anchor="middle" xml:space="preserve">empty space's table</text>
 <text x="268.0" y="266.0" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#f0883e" text-anchor="middle" xml:space="preserve">before the loop</text>
 <text x="268.0" y="286.0" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="10" fill="#e6edf3" text-anchor="middle" xml:space="preserve">field part of a</text>
@@ -64,7 +64,7 @@
 <text x="440.0" y="266.0" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#a371f7" text-anchor="middle" xml:space="preserve">the loop</text>
 <text x="440.0" y="286.0" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="10" fill="#e6edf3" text-anchor="middle" xml:space="preserve">only matrices act:</text>
 <text x="440.0" y="301.0" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="10" fill="#9198a1" text-anchor="middle" xml:space="preserve">cells' blocks,</text>
-<text x="440.0" y="316.0" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="10" fill="#9198a1" text-anchor="middle" xml:space="preserve">hand-over, table</text>
+<text x="440.0" y="316.0" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="10" fill="#9198a1" text-anchor="middle" xml:space="preserve">handover, table</text>
 <text x="440.0" y="331.0" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="10" fill="#9198a1" text-anchor="middle" xml:space="preserve">until it stops changing</text>
 <text x="612.0" y="266.0" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#39c5cf" text-anchor="middle" xml:space="preserve">after the loop</text>
 <text x="612.0" y="286.0" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="10" fill="#e6edf3" text-anchor="middle" xml:space="preserve">what an entry</text>
@@ -72,7 +72,7 @@
 <text x="612.0" y="316.0" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="10" fill="#9198a1" text-anchor="middle" xml:space="preserve">cells' own products</text>
 <text x="612.0" y="331.0" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="10" fill="#9198a1" text-anchor="middle" xml:space="preserve">first-moment correction</text>
 <text x="784.0" y="266.0" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#3fb950" text-anchor="middle" xml:space="preserve">the read</text>
-<text x="784.0" y="286.0" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="10" fill="#e6edf3" text-anchor="middle" xml:space="preserve">the camera's lines</text>
+<text x="784.0" y="286.0" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="10" fill="#e6edf3" text-anchor="middle" xml:space="preserve">the camera's rays</text>
 <text x="784.0" y="301.0" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="10" fill="#9198a1" text-anchor="middle" xml:space="preserve">ask the cells</text>
 <text x="784.0" y="316.0" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="10" fill="#9198a1" text-anchor="middle" xml:space="preserve">a row on the field,</text>
 <text x="784.0" y="331.0" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="10" fill="#9198a1" text-anchor="middle" xml:space="preserve">times the solution</text>

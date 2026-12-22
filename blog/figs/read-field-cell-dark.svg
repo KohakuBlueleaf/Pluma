@@ -478,7 +478,7 @@ z
     <text style="font-size: 11px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="26" y="243.067109" transform="rotate(-0 26 243.067109)">each pixel reads one bin on the first face</text>
    </g>
    <g id="text_5">
-    <text style="font-weight: 700; font-size: 12.2px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="397" y="18.414094" transform="rotate(-0 397 18.414094)">Wall: field only. Floor: can answer with lines</text>
+    <text style="font-weight: 700; font-size: 12.2px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="397" y="18.414094" transform="rotate(-0 397 18.414094)">Wall: field only. Floor: can answer with rays</text>
    </g>
    <g id="text_6">
     <text style="font-size: 10.5px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: start; fill: #9aa4af" x="519" y="46.748047" transform="rotate(-0 519 46.748047)">lamp</text>

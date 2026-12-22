@@ -10,10 +10,10 @@
 <rect x="457.0" y="404.0" width="124.0" height="43.4" rx="0" fill="#0d1117" stroke="#6e7681" stroke-width="1.0"/>
 <rect x="589.0" y="404.0" width="124.0" height="43.4" rx="0" fill="#0d1117" stroke="#6e7681" stroke-width="1.0"/>
 <rect x="721.0" y="404.0" width="124.0" height="43.4" rx="0" fill="#0d1117" stroke="#6e7681" stroke-width="1.0"/>
-<text x="16.0" y="28.0" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif" font-size="17" font-weight="600" fill="#e6edf3" text-anchor="start" xml:space="preserve">烘焙存答案;Pluma 存物件自己的算子</text>
-<text x="24.0" y="68.0" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif" font-size="15" font-weight="600" fill="#f0883e" text-anchor="start" xml:space="preserve">烘焙:存下來的是答案</text>
-<text x="24.0" y="96.0" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif" font-size="12" font-weight="600" fill="#e6edf3" text-anchor="start" xml:space="preserve">存什麼:每一個點的亮度</text>
-<text x="24.0" y="110.0" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif" font-size="11" fill="#9198a1" text-anchor="start" xml:space="preserve">(一個 2D 房間的 radiosity,天花板一盞燈)</text>
+<text x="16.0" y="28.0" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif" font-size="17" font-weight="600" fill="#e6edf3" text-anchor="start" xml:space="preserve" letter-spacing="-0.025em">烘焙存答案；Pluma 存物件自己的算子</text>
+<text x="24.0" y="68.0" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif" font-size="15" font-weight="600" fill="#f0883e" text-anchor="start" xml:space="preserve">烘焙：存下來的是答案</text>
+<text x="24.0" y="96.0" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif" font-size="12" font-weight="600" fill="#e6edf3" text-anchor="start" xml:space="preserve">存什麼：每一個點的亮度</text>
+<text x="24.0" y="110.0" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif" font-size="11" fill="#9198a1" text-anchor="start" xml:space="preserve" letter-spacing="-0.054em">（一個 2D 房間的 radiosity，天花板一盞燈）</text>
 <line x1="21.8" y1="259.2" x2="29.2" y2="259.2" stroke="#a18137" stroke-width="5.5" stroke-opacity="1.00"/>
 <line x1="29.2" y1="124.8" x2="21.8" y2="124.8" stroke="#685c3b" stroke-width="5.5" stroke-opacity="1.00"/>
 <line x1="28.8" y1="259.2" x2="36.2" y2="259.2" stroke="#9d7f37" stroke-width="5.5" stroke-opacity="1.00"/>
@@ -226,9 +226,9 @@
 <line x1="376.8" y1="247.1" x2="376.8" y2="254.9" stroke="#393d3f" stroke-width="5.5" stroke-opacity="1.00"/>
 <line x1="349.2" y1="262.2" x2="349.2" y2="254.5" stroke="#887039" stroke-width="5.5" stroke-opacity="1.00"/>
 <line x1="376.8" y1="254.5" x2="376.8" y2="262.2" stroke="#393d3f" stroke-width="5.5" stroke-opacity="1.00"/>
-<text x="24.0" y="282.0" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif" font-size="11.5" fill="#9198a1" text-anchor="start" xml:space="preserve">每一個 texel 的值,取決於燈與房間裡所有其他的物件</text>
+<text x="24.0" y="282.0" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif" font-size="11.5" fill="#9198a1" text-anchor="start" xml:space="preserve" letter-spacing="-0.018em">每一個 texel 的值，取決於燈與房間裡所有其他的物件</text>
 <text x="24.0" y="330.0" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif" font-size="12" font-weight="600" fill="#e6edf3" text-anchor="start" xml:space="preserve">一個物件移動</text>
-<text x="24.0" y="345.0" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif" font-size="11" fill="#9198a1" text-anchor="start" xml:space="preserve">存下來的值,以及其中現在已經錯的</text>
+<text x="24.0" y="345.0" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif" font-size="11" fill="#9198a1" text-anchor="start" xml:space="preserve" letter-spacing="-0.031em">存下來的值，以及其中現在已經錯的</text>
 <line x1="21.8" y1="495.2" x2="29.2" y2="495.2" stroke="#a18137" stroke-width="5.5" stroke-opacity="0.55"/>
 <line x1="29.2" y1="360.8" x2="21.8" y2="360.8" stroke="#685c3b" stroke-width="5.5" stroke-opacity="0.55"/>
 <line x1="28.8" y1="495.2" x2="36.2" y2="495.2" stroke="#9d7f37" stroke-width="5.5" stroke-opacity="0.55"/>
@@ -442,10 +442,10 @@
 <line x1="349.2" y1="498.2" x2="349.2" y2="490.5" stroke="#887039" stroke-width="5.5" stroke-opacity="0.55"/>
 <line x1="376.8" y1="490.5" x2="376.8" y2="498.2" stroke="#393d3f" stroke-width="5.5" stroke-opacity="0.55"/>
 <text x="42.0" y="518.0" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif" font-size="11.5" font-weight="600" fill="#e6edf3" text-anchor="start" xml:space="preserve">現在已經偏離的存下來的值畫上記號</text>
-<text x="24.0" y="536.0" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif" font-size="11.5" font-weight="600" fill="#f0883e" text-anchor="start" xml:space="preserve">存下來的答案說不出是哪些:整份答案作廢,要為新的房間重算一遍</text>
-<text x="459.0" y="68.0" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif" font-size="15" font-weight="600" fill="#39c5cf" text-anchor="start" xml:space="preserve">Pluma:存下來的是物件自己的算子</text>
-<text x="459.0" y="96.0" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif" font-size="12" font-weight="600" fill="#e6edf3" text-anchor="start" xml:space="preserve">存什麼:每個物件一個算子,進光 → 出光</text>
-<text x="459.0" y="110.0" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif" font-size="11" fill="#9198a1" text-anchor="start" xml:space="preserve">(同一個房間,畫成格子與表)</text>
+<text x="24.0" y="536.0" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif" font-size="11.5" font-weight="600" fill="#f0883e" text-anchor="start" xml:space="preserve" letter-spacing="-0.033em">存下來的答案說不出是哪些：整份答案作廢，要為新的房間重算一遍</text>
+<text x="459.0" y="68.0" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif" font-size="15" font-weight="600" fill="#39c5cf" text-anchor="start" xml:space="preserve" letter-spacing="-0.028em">Pluma：存下來的是物件自己的算子</text>
+<text x="459.0" y="96.0" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif" font-size="12" font-weight="600" fill="#e6edf3" text-anchor="start" xml:space="preserve" letter-spacing="-0.050em">存什麼：每個物件一個算子，進光 → 出光</text>
+<text x="459.0" y="110.0" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif" font-size="11" fill="#9198a1" text-anchor="start" xml:space="preserve" letter-spacing="-0.107em">（同一個房間，畫成格子與表）</text>
 <rect x="499.0" y="212.0" width="56.0" height="50.0" rx="2" fill="#0b2f33" stroke="#39c5cf" stroke-width="1.2"/>
 <rect x="641.0" y="216.0" width="72.0" height="46.0" rx="2" fill="#0b2f33" stroke="#39c5cf" stroke-width="1.2"/>
 <rect x="781.0" y="190.0" width="34.0" height="72.0" rx="2" fill="#0b2f33" stroke="#39c5cf" stroke-width="1.2"/>
@@ -647,7 +647,7 @@
 <rect x="810.0" y="166.0" width="4.0" height="4.0" rx="0" fill="#21777e" stroke="#0d1117" stroke-width="0.4"/>
 <text x="791.7" y="133.0" font-family="Georgia, 'Times New Roman', serif" font-style="italic" font-size="13" fill="#e6edf3">M</text>
 <text x="800.3" y="136.9" font-family="Georgia, 'Times New Roman', serif" font-style="italic" font-size="8.8" fill="#e6edf3">c</text>
-<text x="459.0" y="282.0" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif" font-size="11.5" fill="#9198a1" text-anchor="start" xml:space="preserve">裡面只有物件自己的幾何。裡面沒有:燈、其他物件、物件擺在哪裡、材質。</text>
+<text x="459.0" y="282.0" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif" font-size="11.5" fill="#9198a1" text-anchor="start" xml:space="preserve" letter-spacing="-0.015em">裡面只有物件自己的幾何。裡面沒有：燈、其他物件、物件擺在哪裡、材質。</text>
 <text x="459.0" y="330.0" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif" font-size="12" font-weight="600" fill="#e6edf3" text-anchor="start" xml:space="preserve">一樣東西改變</text>
 <text x="459.0" y="345.0" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif" font-size="11" fill="#9198a1" text-anchor="start" xml:space="preserve">重做什麼</text>
 <text x="457.0" y="362.0" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif" font-size="11" font-weight="600" fill="#e6edf3" text-anchor="start" xml:space="preserve">燈移動</text>
@@ -721,7 +721,7 @@
 <text x="464.4" y="501.4" font-family="Georgia, 'Times New Roman', serif" font-style="italic" font-size="11" fill="#e6edf3">M</text>
 <text x="471.7" y="504.7" font-family="Georgia, 'Times New Roman', serif" font-style="italic" font-size="7.5" fill="#e6edf3">c</text>
 <text x="483.0" y="501.4" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif" font-size="10.5" fill="#9198a1" text-anchor="start" xml:space="preserve">不變</text>
-<text x="457.0" y="523.4" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif" font-size="10.5" font-weight="600" fill="#3fb950" text-anchor="start" xml:space="preserve">只換右手邊;沒有表重建</text>
+<text x="457.0" y="523.4" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif" font-size="10.5" font-weight="600" fill="#3fb950" text-anchor="start" xml:space="preserve">只換右手邊；沒有表重建</text>
 <text x="589.0" y="362.0" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif" font-size="11" font-weight="600" fill="#e6edf3" text-anchor="start" xml:space="preserve">物件平移或旋轉</text>
 <rect x="602.0" y="431.9" width="17.4" height="15.5" rx="2" fill="#0b2f33" stroke="#39c5cf" stroke-width="1.2"/>
 <rect x="667.7" y="433.1" width="22.3" height="14.3" rx="2" fill="#0b2f33" stroke="#39c5cf" stroke-width="1.2"/>
@@ -793,7 +793,7 @@
 <text x="596.4" y="501.4" font-family="Georgia, 'Times New Roman', serif" font-style="italic" font-size="11" fill="#e6edf3">M</text>
 <text x="603.7" y="504.7" font-family="Georgia, 'Times New Roman', serif" font-style="italic" font-size="7.5" fill="#e6edf3">c</text>
 <text x="615.0" y="501.4" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif" font-size="10.5" fill="#9198a1" text-anchor="start" xml:space="preserve">不變</text>
-<text x="589.0" y="523.4" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif" font-size="10.5" font-weight="600" fill="#3fb950" text-anchor="start" xml:space="preserve">格子帶著表走;沒有表重建</text>
+<text x="589.0" y="523.4" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif" font-size="10.5" font-weight="600" fill="#3fb950" text-anchor="start" xml:space="preserve">格子帶著表走；沒有表重建</text>
 <text x="721.0" y="362.0" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif" font-size="11" font-weight="600" fill="#e6edf3" text-anchor="start" xml:space="preserve">材質改變</text>
 <rect x="734.0" y="431.9" width="17.4" height="15.5" rx="2" fill="#0b2f33" stroke="#39c5cf" stroke-width="1.2"/>
 <rect x="778.0" y="433.1" width="22.3" height="14.3" rx="2" fill="#0b2f33" stroke="#39c5cf" stroke-width="1.2"/>
@@ -865,7 +865,7 @@
 <text x="761.7" y="471.4" font-family="Georgia, 'Times New Roman', serif" font-style="italic" font-size="10" fill="#e6edf3">B</text>
 <text x="728.4" y="501.4" font-family="Georgia, 'Times New Roman', serif" font-style="italic" font-size="11" fill="#e6edf3">M</text>
 <text x="735.7" y="504.7" font-family="Georgia, 'Times New Roman', serif" font-style="italic" font-size="7.5" fill="#e6edf3">c</text>
-<text x="721.0" y="523.4" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif" font-size="10.5" font-weight="600" fill="#3fb950" text-anchor="start" xml:space="preserve">只換一個小矩陣 B;沒有表</text>
+<text x="721.0" y="523.4" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif" font-size="10.5" font-weight="600" fill="#3fb950" text-anchor="start" xml:space="preserve" letter-spacing="-0.038em">只換一個小矩陣 B；沒有表</text>
 <text x="721.0" y="535.9" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif" font-size="10.5" font-weight="600" fill="#3fb950" text-anchor="start" xml:space="preserve">重建</text>
 <circle cx="92.0" cy="240.0" r="22.0" fill="#0b2f33" fill-opacity="1.00" stroke="#39c5cf" stroke-width="1.2"/>
 <rect x="212.0" y="222.0" width="60.0" height="40.0" rx="0" fill="#0b2f33" stroke="#39c5cf" stroke-width="1.2"/>

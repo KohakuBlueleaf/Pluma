@@ -40,7 +40,7 @@
 <rect x="200.0" y="195.0" width="24.0" height="62.0" rx="1" fill="#dff5f5" stroke="#1b7c83" stroke-width="1.3"/>
 <circle cx="292.0" cy="248.0" r="15.0" fill="#dff5f5" fill-opacity="1.00" stroke="#1b7c83" stroke-width="1.3"/>
 <rect x="352.0" y="250.0" width="40.0" height="24.0" rx="1" fill="#dff5f5" stroke="#1b7c83" stroke-width="1.3"/>
-<text x="244.0" y="198.0" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#8250df" text-anchor="start" xml:space="preserve">one line joins two surface points</text>
+<text x="244.0" y="198.0" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#8250df" text-anchor="start" xml:space="preserve">one ray joins two surface points</text>
 <rect x="24.0" y="290.0" width="11.0" height="11.0" rx="0" fill="#d8c5fb" stroke="#d1d9e0" stroke-width="0.6"/>
 <rect x="24.0" y="301.0" width="11.0" height="11.0" rx="0" fill="#d8c5fb" stroke="#d1d9e0" stroke-width="0.6"/>
 <rect x="24.0" y="312.0" width="11.0" height="11.0" rx="0" fill="#d8c5fb" stroke="#d1d9e0" stroke-width="0.6"/>

@@ -159,7 +159,7 @@ z
     <text style="font-size: 10.5px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="432" y="126.866172" transform="rotate(-0 432 126.866172)">piece facing neither side</text>
    </g>
    <g id="text_5">
-    <text style="font-size: 10.5px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="432" y="159.160664" transform="rotate(-0 432 159.160664)">cut along the plane of the box's side (M2)</text>
+    <text style="font-size: 10.5px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="432" y="159.160664" transform="rotate(-0 432 159.160664)">cut along the plane of the box's side</text>
    </g>
    <g id="text_6">
     <text style="font-size: 10.5px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="432" y="188.812031" transform="rotate(-0 432 188.812031)">the cell's own grid cell</text>
@@ -168,7 +168,7 @@ z
     <text style="font-size: 10.5px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: start; fill: #9aa4af" x="400" y="232.866172" transform="rotate(-0 400 232.866172)">a piece = one connected component of one grid</text>
    </g>
    <g id="text_8">
-    <text style="font-size: 10.5px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: start; fill: #9aa4af" x="400" y="248.222187" transform="rotate(-0 400 248.222187)">cell, one part, one contact class (M1)</text>
+    <text style="font-size: 10.5px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: start; fill: #9aa4af" x="400" y="248.222187" transform="rotate(-0 400 248.222187)">cell, one part, one contact class</text>
    </g>
   </g>
  </g>

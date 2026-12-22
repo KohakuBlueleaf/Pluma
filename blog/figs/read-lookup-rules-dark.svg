@@ -278,7 +278,7 @@ z
     <text style="font-size: 10px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="270" y="299.217188" transform="rotate(-0 270 299.217188)">the cell is wholly nearer than x: it covers</text>
    </g>
    <g id="text_15">
-    <text style="font-size: 10px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="270" y="313.76875" transform="rotate(-0 270 313.76875)">every line of the cell</text>
+    <text style="font-size: 10px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="270" y="313.76875" transform="rotate(-0 270 313.76875)">every ray of the cell</text>
    </g>
    <g id="text_16">
     <text style="font-size: 10px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="524" y="284.78125" transform="rotate(-0 524 284.78125)">a boundary or silhouette (a cut edge)</text>
@@ -287,7 +287,7 @@ z
     <text style="font-size: 10px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="524" y="299.432031" transform="rotate(-0 524 299.432031)">crosses the cell, or more surfaces than the</text>
    </g>
    <g id="text_18">
-    <text style="font-size: 10px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="524" y="313.729688" transform="rotate(-0 524 313.729688)">cell keeps, or a fold: one line of the general</text>
+    <text style="font-size: 10px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="524" y="313.729688" transform="rotate(-0 524 313.729688)">cell keeps, or a fold: one ray of the general</text>
    </g>
    <g id="text_19">
     <text style="font-size: 10px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="524" y="328.236719" transform="rotate(-0 524 328.236719)">path decides</text>

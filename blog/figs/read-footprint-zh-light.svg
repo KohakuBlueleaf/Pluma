@@ -3242,13 +3242,13 @@ z
     <text style="font-weight: 700; font-size: 12.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="390" y="28.805664" transform="rotate(-0 390 28.805664)">比足跡窄的縫</text>
    </g>
    <g id="text_3">
-    <text style="font-weight: 700; font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #2a78d6" x="36" y="293.495313" transform="rotate(-0 36 293.495313)">足跡:邊長 d_b·Δ = 0.1 m</text>
+    <text style="font-weight: 700; font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #2a78d6" x="36" y="293.495313" transform="rotate(-0 36 293.495313)" letter-spacing="-0.026em">足跡：邊長 d_b·Δ = 0.1 m</text>
    </g>
    <g id="text_4">
     <text style="font-weight: 700; font-size: 11px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="36" y="314.141328" transform="rotate(-0 36 314.141328)">份額 = 0.8</text>
    </g>
    <g id="text_5">
-    <text style="font-weight: 700; font-size: 11px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="410" y="313.607656" transform="rotate(-0 410 313.607656)">份額 = 0.2(半平面的模型會說 0.5 或 0)</text>
+    <text style="font-weight: 700; font-size: 11px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="410" y="313.607656" transform="rotate(-0 410 313.607656)" letter-spacing="-0.038em">份額 = 0.2（半平面的模型會說 0.5 或 0）</text>
    </g>
   </g>
  </g>

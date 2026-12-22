@@ -117,7 +117,7 @@ L 480 60
 L 480 94 
 L 306.75 94 
 z
-" clip-path="url(#pbf629de3e3)" style="fill: #669cdc"/>
+" clip-path="url(#pbf629de3e3)" style="fill: #ca8f4d"/>
    </g>
    <g id="patch_11">
     <path d="M 530 60 
@@ -125,28 +125,28 @@ L 728 60
 L 728 94 
 L 530 94 
 z
-" clip-path="url(#pbf629de3e3)" style="fill: #669cdc"/>
+" clip-path="url(#pbf629de3e3)" style="fill: #ca8f4d"/>
    </g>
    <g id="text_1">
     <text style="font-weight: 700; font-size: 11px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: middle; fill: #1f2328" x="133" y="32.162813" transform="rotate(-0 133 32.162813)">all field   r = 0</text>
    </g>
    <g id="text_2">
-    <text style="font-size: 9.5px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: middle; fill: #5d6670" x="133" y="115.455625" transform="rotate(-0 133 115.455625)">field (1-r) w   |   lines r w</text>
+    <text style="font-size: 9.5px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: middle; fill: #5d6670" x="133" y="115.455625" transform="rotate(-0 133 115.455625)">field (1-r) w   |   rays r w</text>
    </g>
    <g id="text_3">
     <text style="font-weight: 700; font-size: 11px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: middle; fill: #1f2328" x="381" y="31.996094" transform="rotate(-0 381 31.996094)">as needed   0 &lt; r &lt; 1</text>
    </g>
    <g id="text_4">
-    <text style="font-size: 9.5px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: middle; fill: #5d6670" x="381" y="115.455625" transform="rotate(-0 381 115.455625)">field (1-r) w   |   lines r w</text>
+    <text style="font-size: 9.5px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: middle; fill: #5d6670" x="381" y="115.455625" transform="rotate(-0 381 115.455625)">field (1-r) w   |   rays r w</text>
    </g>
    <g id="text_5">
     <text style="font-size: 10px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: middle; fill: #1f2328" x="381" y="138.607812" transform="rotate(-0 381 138.607812)">e.g. r = 0.875</text>
    </g>
    <g id="text_6">
-    <text style="font-weight: 700; font-size: 11px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: middle; fill: #1f2328" x="629" y="32.162813" transform="rotate(-0 629 32.162813)">all lines   r = 1</text>
+    <text style="font-weight: 700; font-size: 11px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: middle; fill: #1f2328" x="629" y="32.162813" transform="rotate(-0 629 32.162813)">all rays   r = 1</text>
    </g>
    <g id="text_7">
-    <text style="font-size: 9.5px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: middle; fill: #5d6670" x="629" y="115.455625" transform="rotate(-0 629 115.455625)">field (1-r) w   |   lines r w</text>
+    <text style="font-size: 9.5px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: middle; fill: #5d6670" x="629" y="115.455625" transform="rotate(-0 629 115.455625)">field (1-r) w   |   rays r w</text>
    </g>
    <g id="text_8">
     <text style="font-size: 10.5px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: middle; fill: #5d6670" x="380" y="212.873555" transform="rotate(-0 380 212.873555)">the same pipeline; a per-cell choice</text>

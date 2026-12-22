@@ -1,0 +1,38 @@
+<h2 id="s-2">前人的工作</h2>
+<p>渲染的方法可以用兩個問題來整理：它以什麼為計算的單位，以及它把哪些光重新算一次。</p>
+
+<h3 id="w-unit">計算的單位是什麼？</h3>
+<p><b>一次查詢。</b>反射查表<cite data-key="blinn1976"></cite>、陰影圖<cite data-key="williams1978"></cite>與螢幕空間遮蔽<cite data-key="mittring2007"></cite>各自讓某一種問題變得便宜，混合渲染再替每件工作選擇光柵化或追線<cite data-key="barre2019"></cite>。困難出現在答案要當成照明繼續使用的時候：鏡子只問地板一個方向，照亮牆壁卻需要整個分布。</p>
+<p><b>一條路徑。</b>遞迴光線追蹤沿著反射與折射走<cite data-key="whitted1980"></cite>，分散式光線追蹤把方向、鏡頭與時間一起取樣<cite data-key="cook1984"></cite>。渲染方程<cite data-key="kajiya1986"></cite>、雙向路徑追蹤<cite data-key="lafortune1993"></cite>與路徑積分<cite data-key="veach1997"></cite>給這一族方法共同的解釋，電影製作的渲染器也以它為基礎<cite data-key="christensen2016,burley2018"></cite>。我們想保留它的彈性，同時容許一個算法先對許多路徑積分，再把結果交出去。</p>
+<p><b>一次交換。</b>輻射度法讓表面的小片共用積分好的照明<cite data-key="goral1984"></cite>。階層細分與分群讓一次互動代表許多對交換<cite data-key="hanrahan1991,smits1994"></cite>；小波在不同尺度上表示傳輸<cite data-key="gortler1993"></cite>，也能處理光澤場景的方向<cite data-key="christensen1996"></cite>，或依光的分布決定細分<cite data-key="lewis1996"></cite>。這些方法有一個重要的發現：即使來光在一片表面內變化劇烈，對某一次交換來說，平均值仍然可能是很好的近似。第 <a class="ref" href="#r-obs"></a> 節把這件事寫成一條恆等式。</p>
+<p><b>空間中的場。</b>光傳播體積把帶方向的光注入巢狀網格再擴散<cite data-key="kaplanyan2010"></cite>，體素錐追蹤對濾波過的體積積分<cite data-key="crassin2011"></cite>，追線的輻照度場更新漫射光的樣本<cite data-key="majercik2019"></cite>。解好的 Pluma 光場用途相近，會隨燈改變；光照格的響應則是另一份資料，燈改變時可以不動。</p>
+<figure id="a-fig-lineage" data-fig="bolt6-lineage">
+<figcaption>渲染的脈絡分成四個階段：特化（一種現象一個技巧）、通用化（Whitted 的 ray tracing、radiosity、rendering equation 與 path tracing）、性能驅動的再特化（即時渲染的各種專門化做法，第 <a class="ref" href="#s-3"></a> 節）、統一表達下的有界特化（Pluma，第 <a class="ref" href="#s-8"></a> 節以後）；每一欄下方寫它統一了或得到了什麼、留下什麼，左下的圖例把 path tracing 那張圖裡的一條路徑切成 Pluma 分配的三段（光源端、中間段、相機端），這是每個事件都在兩端時的樣子；一般的事件兩份都有（第 <a class="ref" href="#s-11"></a> 節）。</figcaption>
+</figure>
+
+<h3 id="w-region">一個區域可以對鄰居公開什麼？</h3>
+<p><b>邊界的響應。</b>反應爐分析的響應矩陣法，用子區域表面上進出的分流量描述一個區域<cite data-key="aoki1965,duderstadt1979"></cite>，區域的響應可以由離散縱標或隨機方法算出<cite data-key="hanebutte1992,mickus2020"></cite>。大氣光學的 doubling 用兩層相同的薄層做出厚層<cite data-key="hansen1969"></cite>，adding 連接性質不同的兩層<cite data-key="dehaan1987"></cite>，兩者都計入共用界面上的反覆來回。輻射傳輸的響應矩陣<cite data-key="ganapol2015"></cite>與 Redheffer 研究的散射合成<cite data-key="redheffer1962"></cite>，用的是同一種消去內部變數的代數。第 <a class="ref" href="#b-11-cell"></a> 節用它來組合渲染的算法。</p>
+<p><b>材質與物體。</b>BSSRDF 把光進入與離開的位置分開<cite data-key="jensen2001"></cite>；層狀材質直接使用 adding 與 doubling<cite data-key="jakob2014"></cite>；顆粒材質把單顆的響應和逐級變粗的模型接在一起<cite data-key="meng2015"></cite>。它們都把「這個區域擁有哪些交互作用」和「用什麼方法算」分開。</p>
+<p><b>可重用的傳輸。</b>預計算輻射傳輸把照明與作用於它的傳輸分開<cite data-key="sloan2002"></cite>。模組化輻射傳輸在變形的代理形狀上組合算子<cite data-key="loos2011"></cite>，後續工作補上局部的細節<cite data-key="loos2012"></cite>。模組化通量傳輸和 Pluma 最接近<cite data-key="zhao2013"></cite>：它預先計算樣本體積內的傳輸，把區塊接起來，再把顯式的低階散射與共用的高階解合在一起。Pluma 的不同在於，每個光照格每次收到光，都可以把對任一種輸入的響應再分成光線與光場，接收者也可以獨立地重新分一次。</p>
+<p><b>學出來的量。</b>學習可以放在不同的位置：神經輻射度學的是解<cite data-key="hadadan2021"></cite>，以物體為中心的傳輸學的是傳輸<cite data-key="deng2025"></cite>，也有從場景表示回答局部光照的嵌入<cite data-key="xu2026"></cite>。要替換一個光照格，模型必須回答「進來的光改變時，出去的光怎麼變」，包括鄰居反射回來的光；只會預測某一種照明下的結果還不夠。</p>
+
+<h3 id="a-degree">矩陣與隨機遊走</h3>
+<p>解這一類方程早有兩種做法。矩陣反覆乘向量時，每一次乘法帶著所有的路徑段前進，沒有雜訊，前提是算子存得下來。隨機遊走每一條估計解的一個分量，不必儲存算子，每個樣本各付一次成本。兩者算的是同一個級數。</p>
+<figure id="a-fig-two-solvers" data-fig="bolt6-two-solvers">
+<figcaption>解 \(L = L_e + \mathcal{K} L\) 的兩種老做法：左，矩陣反覆乘向量，誤差來自格的粗細；右，隨機遊走，一條遊走估計一個分量，要更準就得再付更多條遊走。radiosity 選了左邊，path tracing 選了右邊，Pluma 兩種都用：把算子分成兩項，稠密而低秩的一項存成矩陣，稀疏而高秩的一項用線追，兩項的結果相加。</figcaption>
+</figure>
+
+<h3 id="s-5">什麼時候該按需取樣？</h3>
+<p>按需取樣在三種情況下有天然的優勢：傳輸很難明白地存下來，查詢很少，算出來的東西不會再用。整個場景的傳輸矩陣有 \(n^2\) 項，而且搬動一個物體就會使其中一大片失效，所以路徑追蹤選擇不存，是有道理的。一張畫面有上百萬個像素，每個像素又有多次反彈，查詢其實非常密集。若能找到一種存得下、又活得比一張畫面久的東西，前提就改變了。烘焙存的是光照的答案，場景一動，答案便過期；第 <a class="ref" href="#a-scope"></a> 節要存的是物體自己的響應。</p>
+<figure id="a-fig-bake" data-fig="frame-bake">
+<figcaption>左：烘焙存答案，一個物件移動後，存下來的值有一部分已經偏離，而存下來的答案說不出是哪些（一個 2D 房間的 radiosity，天花板一盞燈）。右：存物件自己的算子（進光變成出光），它不含燈、其他物件與擺放位置；燈移動、物件平移或旋轉，表都不必重建，換材質只換一個小區塊。概念圖。</figcaption>
+</figure>
+
+<h3 id="s-3">即時渲染的再特化</h3>
+<p>即時渲染一幀只有幾毫秒，每個像素只付得起一兩條線，專門的算法因此又回來了。它們可以分成兩類。一類直接近似某種現象，例如只用螢幕上已有的內容算反射；各自的失敗只能在各自的地方修補。另一類保留共同的估計目標，改變的是樣本怎麼產生、重用或濾波。後者的偏差與變異數可以用同一把尺度衡量，也可以和 Pluma 一起使用：在下面說的某一類路徑裡，用什麼方法取樣是另一個獨立的選擇。</p>
+
+<h3 id="w-replace">哪些光應該重新算一次？</h3>
+<p><b>在表示之間移動。</b>兩遍法把光線追蹤與輻射度法接在一起<cite data-key="wallace1987,sillion1989"></cite>。後來的工作把階層輻射度與粒子追蹤耦合起來<cite data-key="granier2000"></cite>，並在最後的重建裡同時使用兩邊的資訊<cite data-key="granier2004"></cite>。動力論傳輸的碰撞混合法把碰撞過與沒有碰撞過的粒子分開處理，還能在時間步之間重新標記<cite data-key="hauck2013,krotz2024"></cite>。這些都是在傳輸途中更換數值方法的先例。Pluma 給出一個可以在局部檢查的條件，也涵蓋積分過的輸入再次送出銳利光線的情形。它的代數和精確的線性聚合有關<cite data-key="rozsa2004"></cite>：幾個狀態變數的和可以自己封閉地演化。</p>
+<p><b>路徑的分類與替換。</b>Heckbert 的記號以事件描述一族路徑<cite data-key="heckbert1990"></cite>。有限狀態的光路表示式可以輸出各類路徑，但是要確保輸出加起來等於整張畫面並不容易<cite data-key="kulla2018"></cite>。光子圖替焦散另外存一張圖<cite data-key="jensen1996"></cite>。Chen 等人的方法是 Flight 最直接的先例<cite data-key="chen1991"></cite>：他們先扣掉粗略的直接光與焦散，再用高頻的細算補上。本文要問的是，什麼條件下這樣的替換在明確的意義下是精確的，以及替換以後還剩下什麼誤差。</p>
+<p><b>估計選定的那一份光。</b>多重重要性取樣結合幾種取樣方法<cite data-key="veach1995"></cite>，路徑引導學習往哪裡取樣<cite data-key="mueller2017"></cite>，蓄水池方法重用直接光與間接光的候選<cite data-key="bitterli2020,ouyang2021"></cite>，並有一般化的重取樣條件<cite data-key="lin2022"></cite>。接收者在選定的一類路徑裡可以使用這些技術，只要權重對準的是它從共用估計裡扣掉的那一份。光怎麼分類，和用什麼分布取樣，是兩個分開的決定。</p>
+<p><b>查詢在哪裡停下。</b>輻照度快取與輻射亮度快取讓查詢共用答案<cite data-key="ward1988,krivanek2005"></cite>，學出來的快取可以結束一條路徑<cite data-key="mueller2021"></cite>，兩層的蒙地卡羅方法則估計近似值與真值的差<cite data-key="dereviannykh2025"></cite>。Flight 保留的那一份停在光場的解析度，所以它的精度受光場限制。自適應重建<cite data-key="zwicker2015"></cite>、時空濾波<cite data-key="schied2017"></cite>與學習式降噪<cite data-key="bako2017"></cite>改變的是畫面的誤差；本文分析濾波之前的量測，並依照 Arvo 等人的精神<cite data-key="arvo1994"></cite>，把傳輸的誤差與讀出的誤差分開。</p>

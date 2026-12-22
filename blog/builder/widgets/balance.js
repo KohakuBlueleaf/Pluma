@@ -3,7 +3,7 @@
    hand-out: D_ab = e_a J_ab / r_a, h_a = e_a sigma_a / r_a, H_ab = min(D_ab, D_ba), loss l_a = sum_b (D_ab - H_ab). */
 BOLT_W.define('balance', function (root, W) {
   var T = W.T, timer = null, NM = ['a', 'b', 'c'];
-  var F = W.frame(root, T('Making a table reciprocal in the exact measure (three elements, toy)', '把表變成對精確測度互易(三個元素;玩具)'));
+  var F = W.frame(root, T('Making a table reciprocal in the exact measure (three elements)', '把表變成對精確測度互易（三個元素；玩具）'));
   var E = [1, 1, 2], G0 = { ab: 0.3, ac: 0.5, bc: 0.6 }, S0 = [0.10, 0.05, 0.40];
   var G = { ab: G0.ab, ac: G0.ac, bc: G0.bc }, S = S0.slice();
   var ps = W.slider(T('scaling passes', '縮放的次數'), 0, 64, 1, 8, null, draw);
@@ -35,7 +35,7 @@ BOLT_W.define('balance', function (root, W) {
     var n = ps.get(), R = run(n), a, b;
     svg.textContent = '';
     var cs = 48, ox = 90, oy = 44, mx = 0.9;
-    svg.appendChild(W.text(ox, 16, T('table J (after the passes) and the sink', '表 J(縮放之後)與沉降'), 'wt-m'));
+    svg.appendChild(W.text(ox, 16, T('table J (after the passes) and the sink', '表 J（縮放之後）與沉降'), 'wt-m'));
     for (a = 0; a < 3; a++) { svg.appendChild(W.text(ox - 10, oy + a * cs + cs / 2 + 4, NM[a], 'wt-b', 'end')); svg.appendChild(W.text(ox + a * cs + cs / 2, oy - 6, NM[a], 'wt-b', 'middle')); }
     svg.appendChild(W.text(ox + 3 * cs + cs / 2 + 6, oy - 6, T('sink', '沉降'), 'wt-b', 'middle'));
     for (a = 0; a < 3; a++) for (b = 0; b < 4; b++) {
@@ -44,7 +44,7 @@ BOLT_W.define('balance', function (root, W) {
       svg.appendChild(W.text(ox + b * cs + (b === 3 ? 12 : 0) + cs / 2 - 1, oy + a * cs + cs / 2 + 4, v.toFixed(2), 'wt', 'middle'));
     }
     var bx = 400, bw = 300;
-    svg.appendChild(W.text(bx, 16, T('row sums r against the targets e (bars; the line is e)', '每列的和 r 對目標 e(長條;線是 e)'), 'wt-m'));
+    svg.appendChild(W.text(bx, 16, T('row sums r against the targets e (bars; the line is e)', '每列的和 r 對目標 e（長條；線是 e）'), 'wt-m'));
     var dev = 0;
     for (a = 0; a < 3; a++) {
       var y = oy + a * cs, sc = bw / 2.4;
@@ -65,7 +65,7 @@ BOLT_W.define('balance', function (root, W) {
       }
       tab.appendChild(W.h('table', null, W.h('tr', null, W.h('th', null, T('element', '元素')), W.h('th', null, T('to the others', '給其他元素')), W.h('th', null, T('to the sink', '給沉降')), W.h('th', null, T('loss', '損失')), W.h('th', null, T('sum', '和'))), rows));
     }
-    F.read.textContent = T('Each pass multiplies J by exp(u_a + u_b) and the sink by exp(u_a), with u_a = ½ log(e_a / r_a): J stays symmetric, so the table is reciprocal in the exact measure, and the row sums approach e. The hand-out then gives each element the shares of what it sends to the others (the smaller of D_ab and D_ba), to the sink and as a small loss; they sum to 1.', '每次縮放把 J 乘上 exp(u_a + u_b)、沉降乘上 exp(u_a),u_a = ½ log(e_a / r_a):J 保持對稱,所以表對精確的測度是互易的,每列的和趨近 e。分配再給每個元素:送給其他元素的份(D_ab 與 D_ba 較小的那一個)、送給沉降的份與一小份損失;三者的和是 1。');
+    F.read.textContent = T('Each pass multiplies J by exp(u_a + u_b) and the sink by exp(u_a), with u_a = ½ log(e_a / r_a): J stays symmetric, so the table is reciprocal in the exact measure, and the row sums approach e. The hand-out then gives each element the shares of what it sends to the others (the smaller of D_ab and D_ba), to the sink and as a small loss; they sum to 1.', '每次縮放把 J 乘上 exp(u_a + u_b)、沉降乘上 exp(u_a)，其中 u_a = ½ log(e_a / r_a)：J 保持對稱，所以表對精確的測度是互易的，每列的和趨近 e。分配再給每個元素：送給其他元素的份（D_ab 與 D_ba 較小的那一個）、送給沉降的份與一小份損失；三者的和是 1。');
   }
   draw();
 });

@@ -1,0 +1,147 @@
+<h2 id="res-results">Results</h2>
+<p>This section answers three questions: how accurate the pictures are, at which stage the errors arise, and where the work goes. Unless stated otherwise, every picture and number comes from one version of the C++ program, 62ddfcdd of 2026-12-18.</p>
+
+<h3 id="res-protocol">Conditions</h3>
+<table id="res-tab-protocol">
+<caption>The conditions of each measurement. spp is the number of samples a pixel in path tracing.</caption>
+<tr><th>Measurement</th><th>Resolution</th><th>Read</th><th>Reference</th></tr>
+<tr><td>pictures, errors and work of eighteen scenes</td><td>1920 × 1080</td><td>the default (\(g=2\), reps = 1), and \(g=4\), reps = 4</td><td>4096 spp</td></tr>
+<tr><td>four reads of one solution</td><td>960 × 540</td><td>all four at the default number of samples, and Flight at \(g=4\), reps = 4</td><td>the same, reduced by half</td></tr>
+<tr><td>quality against cost</td><td>480 × 270</td><td>\((g,\mathrm{reps})\) = (2,1), (4,1), (2,4), (4,4), (8,4), (8,16) in turn</td><td>16384 spp</td></tr>
+</table>
+<p>Every picture is made from nothing, in single precision, without denoising and without filtering. A picture and its reference share one exposure, set by the reference: the brightness at its 99.5th percentile is mapped to 1, and the result is raised to the power \(1/2.2\).</p>
+<p id="res-errors"><b>Three errors.</b> All are divided by the mean brightness of the reference. The <b>mean ratio</b> is the mean of the picture over the mean of the reference, and shows whether it is too bright or too dark overall. The <b>error a pixel</b> is the mean absolute difference over the pixels, grain and bias included. The <b>block error</b> first averages every 8 × 8 pixels and then takes the absolute difference; grain mostly cancels, and bias over an area remains.</p>
+<p id="b-12-reference"><b>The reference.</b> A path tracer that uses no cells and traces the scene's triangles directly, with the same materials and lamps as Pluma. It connects to the lamps at every event and combines this with the continuation according to their densities. From the third event on a roulette decides whether to continue, and the weight of the survivors is raised so that the expectation stays the same.</p>
+
+<h3 id="res-contract">Checking stage by stage</h3>
+<p>When a picture is wrong, the cause may lie in several places. The stages are therefore checked one at a time, each against a relation that must hold and against an answer computed in another way.</p>
+<figure id="frame-fig-checks" data-fig="frame-checks">
+<figcaption>How the reference implementation is checked. Every stage has an identity, which holds up to rounding and says that the bookkeeping is right, and an independent truth, the same quantity by another route, which says that the stage is right. The picture is judged last. Schematic.</figcaption>
+</figure>
+<p><b>Each cell.</b> Every cell of seventeen scenes was checked by itself, 177 of them in the reading room alone. All pass, with more than two orders of magnitude to spare. This says that no cell creates light and that the two directions agree. It does not say that the response is distributed correctly; that is the next check.</p>
+<figure id="res-fig-legal" data-want="res-legal">
+<figcaption>Each cell checked by itself, with the worst cell of each scene shown. Left: the light sent out by any entry may not sum to more than 1; shown is the discrepancy over what is allowed. Right: the response in the two directions must agree; shown is the gap over what is allowed. Anything left of the red line passes. The last column is the number of cells checked.</figcaption>
+</figure>
+<p><b>The solved light.</b> Another program shoots light particles from the lamps, uses no cells, counts what each face receives, and compares this with the solution. In eleven scenes the total light differs by less than 1.6%. The distribution deviates more. Over whole faces, the steps, the ball in a box and the big lamp are within the particles' own error, and the others deviate by 0.9% to 5.3%. Over small pieces of a face, only the two lamps, the slit and the three rooms exceed the error of the particles.</p>
+<p id="res-correction"><b>Whether the first-order correction was used.</b> The correction of Section <a class="ref" href="#v-after"></a> was accepted in twelve of the eighteen pictures. It was refused in the workshop, the reading room, the arcade, both views of the dining room and the four spheres, so those six pictures stand on the uncorrected solution.</p>
+<p>The slit and the three rooms are also the pictures that are too bright and too dark by the most. Their operators and their free flight each agree with the particles, and yet the full solve deviates by 3.0% and 5.3% on the faces. The fault is therefore in neither table but arises once they are joined. This fits the analysis of Section <a class="ref" href="#v-after"></a>, that bias accumulates when averages enter the loop, but it has not been verified directly.</p>
+<figure id="res-fig-solve-truth" data-want="res-solve-truth">
+<figcaption>How far the solved light is from the count of light particles, weighted by the amount of light. The three kinds of dot exercise one part each: only the operators of the cells, only the table of free flight, and the whole solve. The grey bars are the error of the particle count itself. Left, whole faces; right, small pieces of the faces.</figcaption>
+</figure>
+<p><b>Moving the whole scene.</b> Enlarging a scene 10 times, turning it by 37 degrees and shifting it should change nothing. Checked in double precision, the bins of 21 scenes are cut in the same way, with areas and vertices within \(2\times10^{-13}\) of a bin's size, and the pictures of 24 scenes, walked through the cells with the same random numbers, agree to within \(10^{-11}\) of the mean brightness. Both are of the size of rounding.</p>
+<p><b>The read.</b> Section <a class="ref" href="#res-read-three"></a> compares different reads of one solution. If every cell only follows rays and never reads the field, the read must agree with path tracing path by path (Section <a class="ref" href="#s-12"></a>). Comparing these three kinds of picture tells whether an error comes from the handling of cells, from the solved field or from the read.</p>
+<figure id="d-fig-baselines" data-fig="def-baselines">
+<figcaption>Three baselines and the fault each one isolates. 1: path tracing over a list of triangles, without cells. 2: the same estimator walked through the cells, using rays only; with the same random numbers it must match 1 path by path, and if it does not, the handling of cells is at fault. 3: the solved field read with rays only; if it differs from 1 while 2 agrees, the field or the solve is at fault. If 2 and 3 are right and the picture is wrong, the read is at fault. Schematic.</figcaption>
+</figure>
+
+<h3 id="res-pictures">Eighteen scenes</h3>
+<figure id="res-fig-gallery-plain" data-want="res-gallery-plain">
+<figcaption>The six scenes with diffuse surfaces only.</figcaption>
+</figure>
+<figure id="res-fig-gallery-sharp" data-want="res-gallery-sharp">
+<figcaption>The seven scenes where light enters through a narrow opening or meets mirrors and glass.</figcaption>
+</figure>
+<figure id="res-fig-gallery-large" data-want="res-gallery-large">
+<figcaption>The larger scenes: two views of the dining room, the workshop, the arcade and the reading room.</figcaption>
+</figure>
+<table id="res-tab-eighteen">
+<caption>Eighteen scenes at 1920 × 1080. The two numbers in each cell are the default and \(g=4\), reps = 4. The last column is the number of segments path tracing walks for one sample, shadow rays to the sun and the sky included.</caption>
+<tr><th>scene</th><th>mean ratio</th><th>error a pixel, %</th><th>block error, %</th><th>segments a pixel</th><th>path tracing, 1 spp</th></tr>
+<tr><td>two boxes</td><td>0.995 / 0.995</td><td>1.1 / 1.1</td><td>0.9 / 0.9</td><td>1.0 / 1.0</td><td>11.1</td></tr>
+<tr><td>two lamps</td><td>0.995 / 0.995</td><td>1.0 / 1.0</td><td>0.7 / 0.7</td><td>1.0 / 1.0</td><td>9.4</td></tr>
+<tr><td>steps</td><td>0.999 / 0.999</td><td>1.3 / 1.3</td><td>1.2 / 1.2</td><td>1.0 / 1.0</td><td>13.5</td></tr>
+<tr><td>ball in a box</td><td>0.998 / 0.998</td><td>1.0 / 1.0</td><td>0.8 / 0.8</td><td>1.1 / 1.1</td><td>10.5</td></tr>
+<tr><td>big lamp</td><td>1.002 / 1.002</td><td>1.3 / 1.3</td><td>1.0 / 1.0</td><td>1.4 / 2.5</td><td>7.8</td></tr>
+<tr><td>small lamp</td><td>1.001 / 1.001</td><td>1.9 / 1.9</td><td>1.8 / 1.8</td><td>1.2 / 1.8</td><td>12.3</td></tr>
+<tr><td>slit</td><td>1.045 / 1.045</td><td>7.0 / 7.0</td><td>6.1 / 6.1</td><td>1.0 / 1.0</td><td>12.1</td></tr>
+<tr><td>three rooms</td><td>0.975 / 0.975</td><td>4.2 / 4.2</td><td>3.8 / 3.8</td><td>1.0 / 1.0</td><td>12.8</td></tr>
+<tr><td>next room</td><td>0.992 / 0.992</td><td>3.2 / 3.2</td><td>2.3 / 2.2</td><td>13.5 / 199</td><td>11.8</td></tr>
+<tr><td>colour bleeding</td><td>0.986 / 0.986</td><td>2.3 / 2.1</td><td>1.9 / 1.9</td><td>14.0 / 205</td><td>11.6</td></tr>
+<tr><td>mirror ball</td><td>0.997 / 0.996</td><td>5.2 / 4.9</td><td>4.1 / 1.7</td><td>15.9 / 225</td><td>10.0</td></tr>
+<tr><td>four spheres</td><td>0.977 / 0.978</td><td>10.7 / 8.4</td><td>6.0 / 3.1</td><td>23.3 / 330</td><td>9.4</td></tr>
+<tr><td>row of mirror balls</td><td>0.987 / 0.987</td><td>10.5 / 8.5</td><td>5.9 / 2.5</td><td>18.1 / 236</td><td>9.4</td></tr>
+<tr><td>dining room, overview</td><td>1.002 / 1.002</td><td>3.7 / 2.7</td><td>1.9 / 1.9</td><td>1.7 / 4.9</td><td>2.3</td></tr>
+<tr><td>dining room, close</td><td>0.992 / 0.992</td><td>10.8 / 7.4</td><td>4.9 / 4.5</td><td>2.2 / 6.2</td><td>3.1</td></tr>
+<tr><td>workshop</td><td>0.987 / 0.986</td><td>8.8 / 6.3</td><td>4.6 / 3.7</td><td>27.2 / 247</td><td>9.1</td></tr>
+<tr><td>arcade</td><td>0.987 / 0.987</td><td>11.3 / 7.3</td><td>4.7 / 4.4</td><td>22.7 / 224</td><td>6.9</td></tr>
+<tr><td>reading room</td><td>1.002 / 1.000</td><td>14.6 / 9.3</td><td>4.5 / 3.8</td><td>27.1 / 243</td><td>12.3</td></tr>
+</table>
+<figure id="res-fig-accuracy" data-want="res-accuracy">
+<figcaption>The same numbers as a plot. Solid dots are the default, open ones use more samples. Where the two coincide, more rays do not help.</figcaption>
+</figure>
+<p><b>Diffuse scenes are finished at the lowest number of samples.</b> Shadows are computed from the visibility of the lamps and the field answers for the rest, so nothing is sampled and more rays leave the picture as it is. Except for the slit and the three rooms, the block error is below 2%.</p>
+<p><b>The overall brightness is set by the solution.</b> The mean ratio is almost the same for both numbers of samples. Fifteen of the eighteen scenes are within 1.5%. The exceptions are the slit, 4.5% too bright, and the three rooms and the four spheres, about 2.5% and 2.3% too dark.</p>
+<p><b>Scenes with focused light improve the most.</b> The block error of the mirror ball, the four spheres and the row of mirror balls falls to about half or less, because the arcs and spots are now sampled well enough. The workshop and the reading room gain less, and the arcade hardly anything: most of their remaining error is in the field.</p>
+<figure id="res-fig-gallery-crops" data-want="res-gallery-crops">
+<figcaption>Enlarged to single pixels. The ball in the colour-bleeding scene is smooth throughout. The pegboard of the workshop, the penumbra of the dining room, the arc of the four spheres and the reflections in the mirror ball become clean with more rays. The last row is a failure: in the reference there is a soft shadow on the wall to the right of the vase, and neither setting shows it.</figcaption>
+</figure>
+<p>The soft shadow in the last row is narrower than the nodes of the reconstruction, and since it is not a direct shadow of a lamp it belongs to the complement, where it is smoothed away. More rays in the read do not bring it back.</p>
+
+<h3 id="res-readout">The read</h3>
+<h4 id="res-read-three">One solution, four reads</h4>
+<div class="widget" data-widget="read-pairs" id="w-read-pairs"><noscript><p>With JavaScript enabled, scenes and reads can be switched and compared side by side.</p></noscript></div>
+<figure id="res-fig-read-four" data-want="res-read-four">
+<figcaption>One solution and the same camera rays, with each read at its default number of samples. Crops of 960 × 540, one exposure per row.</figcaption>
+</figure>
+<table id="res-tab-read-four">
+<caption>The error a pixel and the block error (%) of the four reads, and the segments a pixel for the whole frame. 960 × 540.</caption>
+<tr><th>read</th><th>ball in a box</th><th>four spheres</th><th>workshop</th><th>arcade</th><th>reading room</th></tr>
+<tr><td>Ray</td><td>7.5 / 1.0<br>11.7 segments</td><td>13.2 / 5.4<br>23.8 segments</td><td>22.2 / 6.5<br>42.5 segments</td><td>19.0 / 4.3<br>25.2 segments</td><td>31.6 / 6.6<br>39.7 segments</td></tr>
+<tr><td>Field</td><td>3.8 / 3.7<br>1.3 segments</td><td>8.5 / 7.8<br>7.8 segments</td><td>31.1 / 24.0<br>24.4 segments</td><td>29.2 / 27.7<br>15.1 segments</td><td>14.3 / 11.9<br>21.4 segments</td></tr>
+<tr><td>Hybrid</td><td>0.7 / 0.6<br>4.3 segments</td><td>10.6 / 6.7<br>14.2 segments</td><td>20.8 / 6.4<br>42.4 segments</td><td>19.0 / 4.3<br>25.2 segments</td><td>23.2 / 5.6<br>38.2 segments</td></tr>
+<tr><td>Flight</td><td>0.9 / 0.8<br>1.3 segments</td><td>10.8 / 6.0<br>25.4 segments</td><td>11.2 / 5.4<br>43.7 segments</td><td>11.7 / 4.8<br>26.8 segments</td><td>15.2 / 4.8<br>41.0 segments</td></tr>
+<tr><td>Flight, g = 4, reps = 4</td><td>0.9 / 0.8<br>1.3 segments</td><td>8.6 / 3.1<br>332 segments</td><td>8.8 / 4.6<br>263 segments</td><td>8.0 / 4.4<br>228 segments</td><td>9.8 / 4.1<br>257 segments</td></tr>
+</table>
+<p><b>Field</b> has no grain, and what it gets wrong is shape: light and shadow in the workshop and the arcade are smeared over large areas, with block errors above 20%. <b>Ray</b> has its shadows in place and the most grain, with an error a pixel of 32% in the reading room. <b>Hybrid</b> is the most accurate for the ball in a box; the rough walls of the workshop and the arcade are outside the range it can blend, so it reads them as Ray and the results are almost those of Ray. In these three large scenes the block error of <b>Flight</b> is close to that of Ray or lower, and its error a pixel is lower by roughly 40 to 50 percent, for about the same number of segments.</p>
+<p>Flight is not the best in every respect. At the default number of samples, Field has the lower error a pixel for the four spheres (8.5% against 10.8%), because this measure counts the grain of Flight while Field has none; the reading room is a similar case. By block error, Flight is lower in both. In the arcade the block error of Ray is slightly lower (4.3% against 4.8%): one more expansion averages away part of the field's bias.</p>
+
+<h4 id="res-read-curve">Quality against cost</h4>
+<p>The two figures below take the segments of the whole frame as the cost, including the rays used to build and solve. Along each curve, the number of samples grows from left to right.</p>
+<figure id="res-fig-read-curve" data-want="res-curve">
+<figcaption>The error a pixel against segments a pixel, 480 × 270. Lower is more accurate, further left is cheaper.</figcaption>
+</figure>
+<figure id="res-fig-read-curve-block" data-want="res-curve-block">
+<figcaption>The block error of the same pictures.</figcaption>
+</figure>
+<table id="res-tab-equal">
+<caption>How many segments path tracing needs to reach the error of Pluma's default picture. 480 × 270, in segments a pixel. Values marked * lie beyond the 256 samples that were measured and assume that the error falls with the square root of the number of samples.</caption>
+<tr><th>scene</th><th>Pluma</th><th>error a pixel</th><th>path tracing needs</th><th>ratio</th><th>block error</th><th>path tracing needs</th><th>ratio</th></tr>
+<tr><td>two lamps</td><td>1.4</td><td>0.8%</td><td>26,000 *</td><td>18,000</td><td>0.7%</td><td>490</td><td>350</td></tr>
+<tr><td>mirror ball</td><td>18.2</td><td>4.7%</td><td>6,000 *</td><td>330</td><td>3.9%</td><td>160</td><td>8.8</td></tr>
+<tr><td>reading room</td><td>96.5</td><td>14.9%</td><td>1,400</td><td>15</td><td>5.0%</td><td>280</td><td>2.9</td></tr>
+<tr><td>workshop</td><td>109</td><td>8.5%</td><td>2,400 *</td><td>22</td><td>4.5%</td><td>130</td><td>1.2</td></tr>
+<tr><td>four spheres</td><td>33.5</td><td>10.4%</td><td>770</td><td>23</td><td>6.1%</td><td>56</td><td>1.7</td></tr>
+<tr><td>arcade</td><td>43.2</td><td>11.3%</td><td>120</td><td>2.9</td><td>4.6%</td><td>13</td><td>0.31</td></tr>
+</table>
+<p><b>By error a pixel, Flight starts lowest.</b> In all six scenes the default Flight is more accurate than Ray and path tracing at a similar number of segments. The two lamps leave nothing to sample, so more rays change nothing. In the other five scenes Ray gradually catches up and ends slightly lower at the largest number of samples, because its additional expansion makes it less sensitive to the bias of the field. In the arcade, path tracing falls below both at around 400 segments a pixel.</p>
+<p><b>By block error the gap is much smaller, and it can reverse.</b> Flight soon levels off at the accuracy of the field, and Ray levels off lower. Path tracing has no such floor, and within 256 samples it matches or beats Flight in all six scenes. The arcade is the clearest case: path tracing reaches with 13 segments a pixel the block error for which Pluma uses 43. By this measure Pluma loses there. In the workshop it has hardly any advantage either.</p>
+<p>The curves do not fall everywhere. In the workshop the block error rises again at large numbers of samples, for path tracing as well, because now and then an extremely bright sample is drawn, and one is enough to lift a whole block.</p>
+<p>Segments are not the whole cost. Pluma also has the multiply-adds of the solve and its rasterization, of which path tracing has almost none; Section <a class="ref" href="#res-cost"></a> gives the shares.</p>
+
+<h4 id="res-read-knobs-fl">Which kind of ray to add</h4>
+<figure id="res-fig-read-budget" data-want="res-read-budget">
+<figcaption>Raising only \(g\), only reps, and both. Crops of 960 × 540, enlarged twice.</figcaption>
+</figure>
+<p>\(g\) raises the continuations of each point from \(g^2=4\) to 16 and leaves the connections to lamps as they are. The pegboard and the arc become clean, and the edges of shadows stay the same. reps repeats the whole read, so there are more continuations and more connections, and shadow edges converge too. For grain in the arc, raise \(g\) first; for grain in a penumbra, raise reps.</p>
+
+<h4 id="res-read-builder-s">More rays in the read, or in the build</h4>
+<figure id="res-fig-read-builder" data-want="res-read-builder">
+<figcaption>The yellow block beside the mirror ball. From left to right, the number of directions per entry when the operators are built; the upper row is Field, the lower row Flight.</figcaption>
+</figure>
+<p>The large patches of light and dark on the block are stored in the field, and raising \(g\) or reps does not remove them. Take the median of every 8 × 8 block on its front face, which ignores isolated bright points, and compare with the reference: for Flight the variation falls from 3.6% to 1.8% with 2 × 2 directions, and 4 × 4 brings no further gain. The cost is about 1 more segment a pixel for the whole frame. Field varies far more, from 12.3% down to 9.0%, because it also reads from the bins the light that the mirror ball focuses on the block, a share that Flight measures anew.</p>
+<p>So for grain, add rays to the read first. For large patches, add rays to the build first; 2 × 2 directions are usually enough to see whether it helps.</p>
+
+<h3 id="res-cost">Where the work goes</h3>
+<figure id="res-fig-cost-classes" data-want="res-cost-classes">
+<figcaption>The work of one frame from nothing, 1920 × 1080, default number of samples. Left: the whole frame, the part before the read, and path tracing at 1 sample a pixel, all converted to equivalent vector operations (the weights are in Appendix <a class="ref" href="#frame-count"></a>). Right: the share of each class.</figcaption>
+</figure>
+<p>In scenes with diffuse surfaces only, a frame costs as much as 0.4 to 1.1 samples a pixel of path tracing, and about half of that is rasterization and geometry. The other scenes need continuations and cost as much as 1.7 to 6 samples, with the arcade at the top; except in the dining room, segments make up more than half. The reading room has the most unknowns, and the multiply-adds of its solve are 19% of the frame.</p>
+<figure id="res-fig-cost-stages" data-want="res-cost-stages">
+<figcaption>The same work by stage. Left 480 × 270, right 1920 × 1080.</figcaption>
+</figure>
+<p>The work before the read is independent of the number of pixels and is done once per scene. The larger the picture, the larger the share of the read: its median is 93% of the frame at 1920 × 1080 and 47% at 480 × 270. In a small picture of the reading room almost everything happens before the read, and the solve alone takes 40%.</p>
+<figure id="res-fig-redone" data-want="res-redone">
+<figcaption>The stages that must be run again after one change, as a share of the frame. Dots are the median of the eighteen scenes, lines run from the smallest to the largest. An affected stage is counted in full, so these are upper bounds.</figcaption>
+</figure>
+<p>When the camera moves, only the read is repeated. In a small picture this saves a great deal: a new view of the reading room at 480 × 270 costs 7% of the frame. In a large picture the read is most of the work, with a median of 93% at 1920 × 1080, so keeping the solution saves almost nothing. When a lamp changes, the lamp stage and the solve are added. Moving a cell or changing its inside amounts to nearly everything in the present program, because each affected stage is run again as a whole. Saving that work for real would take updates of only the affected parts, which have not been built (Section <a class="ref" href="#r-research"></a>).</p>
+<p id="res-sky"><b>Some numbers are worse than in the previous version.</b> The segments of the reading room rose from 20 a pixel in the version of 2026-12-16 to 27. The reason is that the sky is now sampled at the receiver: with that setting turned back, the count returns to 20 and the error a pixel falls from 14.6% to 10.7%, while the block error does not change. What the new setting gains is that the shadows of the sky no longer have fixed streaks (Appendix <a class="ref" href="#r-sky"></a>). In the workshop at 480 × 270, the segments of the whole frame also rose, from 83 to 109, 75 of them in the entry relation; why has not been looked into.</p>

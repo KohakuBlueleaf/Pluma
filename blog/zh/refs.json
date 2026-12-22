@@ -224,5 +224,188 @@
   "title": "A general two-pass method integrating specular and diffuse reflection",
   "venue": "Computer Graphics (SIGGRAPH '89 Proceedings) 23(3)",
   "pages": "335-344"
+ },
+ "chen1991": {
+  "authors": "S. E. Chen, H. E. Rushmeier, G. Miller, D. Turner",
+  "year": 1991,
+  "title": "A progressive multi-pass method for global illumination",
+  "venue": "SIGGRAPH",
+  "pages": "165-174"
+ },
+ "granier2000": {
+  "authors": "X. Granier, G. Drettakis, B. Walter",
+  "year": 2000,
+  "title": "Fast global illumination including specular effects",
+  "venue": "Rendering Techniques 2000"
+ },
+ "granier2004": {
+  "authors": "X. Granier, G. Drettakis",
+  "year": 2004,
+  "title": "A final reconstruction approach for a unified global illumination algorithm",
+  "venue": "ACM Transactions on Graphics 23(2)",
+  "pages": "163-189"
+ },
+ "duderstadt1979": {
+  "authors": "J. J. Duderstadt, W. R. Martin",
+  "year": 1979,
+  "title": "Transport Theory",
+  "venue": "Wiley"
+ },
+ "dehaan1987": {
+  "authors": "J. F. de Haan, P. B. Bosma, J. W. Hovenier",
+  "year": 1987,
+  "title": "The adding method for multiple scattering calculations of polarized light",
+  "venue": "Astronomy and Astrophysics 183",
+  "pages": "371-391"
+ },
+ "smits1994": {
+  "authors": "B. Smits, J. Arvo, D. Greenberg",
+  "year": 1994,
+  "title": "A clustering algorithm for radiosity in complex environments",
+  "venue": "SIGGRAPH",
+  "pages": "435-442"
+ },
+ "gortler1993": {
+  "authors": "S. J. Gortler, P. Schröder, M. F. Cohen, P. Hanrahan",
+  "year": 1993,
+  "title": "Wavelet radiosity",
+  "venue": "SIGGRAPH",
+  "pages": "221-230"
+ },
+ "christensen1996": {
+  "authors": "P. H. Christensen, E. J. Stollnitz, D. H. Salesin, T. D. DeRose",
+  "year": 1996,
+  "title": "Global illumination of glossy environments using wavelets and importance",
+  "venue": "ACM Transactions on Graphics 15(1)"
+ },
+ "aoki1965": {
+  "authors": "K. Aoki, A. Shimizu",
+  "year": 1965,
+  "title": "Application of the response matrix method to criticality calculations of two-dimensional reactors",
+  "venue": "Journal of Nuclear Science and Technology 2(4)",
+  "pages": "149-159"
+ },
+ "hanebutte1992": {
+  "authors": "U. R. Hanebutte, E. E. Lewis",
+  "year": 1992,
+  "title": "A massively parallel discrete ordinates response matrix method for neutron transport",
+  "venue": "Nuclear Science and Engineering 111(1)",
+  "pages": "46-56"
+ },
+ "mickus2020": {
+  "authors": "I. Mickus, J. A. Roberts, J. Dufek",
+  "year": 2020,
+  "title": "Stochastic-deterministic response matrix method for reactor transients",
+  "venue": "Annals of Nuclear Energy 140, article 107103"
+ },
+ "hansen1969": {
+  "authors": "J. E. Hansen",
+  "year": 1969,
+  "title": "Radiative transfer by doubling very thin layers",
+  "venue": "Astrophysical Journal 155",
+  "pages": "565-573"
+ },
+ "ganapol2015": {
+  "authors": "B. D. Ganapol",
+  "year": 2015,
+  "title": "The response matrix discrete ordinates solution to the 1D radiative transfer equation",
+  "venue": "Journal of Quantitative Spectroscopy and Radiative Transfer 154",
+  "pages": "72-90"
+ },
+ "redheffer1962": {
+  "authors": "R. Redheffer",
+  "year": 1962,
+  "title": "On the relation of transmission-line theory to scattering and transfer",
+  "venue": "Journal of Mathematics and Physics 41"
+ },
+ "jensen2001": {
+  "authors": "H. W. Jensen, S. R. Marschner, M. Levoy, P. Hanrahan",
+  "year": 2001,
+  "title": "A practical model for subsurface light transport",
+  "venue": "SIGGRAPH",
+  "pages": "511-518"
+ },
+ "jakob2014": {
+  "authors": "W. Jakob, E. d'Eon, O. Jakob, S. Marschner",
+  "year": 2014,
+  "title": "A comprehensive framework for rendering layered materials",
+  "venue": "ACM Transactions on Graphics 33(4)"
+ },
+ "meng2015": {
+  "authors": "J. Meng et al.",
+  "year": 2015,
+  "title": "Multi-scale modeling and rendering of granular materials",
+  "venue": "ACM Transactions on Graphics 34(4)"
+ },
+ "hadadan2021": {
+  "authors": "S. Hadadan, S. Chen, M. Zwicker",
+  "year": 2021,
+  "title": "Neural radiosity",
+  "venue": "ACM Transactions on Graphics 40(6)"
+ },
+ "deng2025": {
+  "authors": "Y. Deng, L. Han, L. Fang",
+  "year": 2025,
+  "title": "TransGI: Real-time dynamic global illumination with object-centric neural transfer model",
+  "venue": "IEEE Transactions on Visualization and Computer Graphics 31(12)",
+  "pages": "10457-10472"
+ },
+ "xu2026": {
+  "authors": "B. Xu et al.",
+  "year": 2026,
+  "title": "A generalizable light transport 3D embedding for global illumination",
+  "venue": "ACM SIGGRAPH Conference Papers"
+ },
+ "hauck2013": {
+  "authors": "C. D. Hauck, R. G. McClarren",
+  "year": 2013,
+  "title": "A collision-based hybrid method for time-dependent, linear, kinetic transport equations",
+  "venue": "Multiscale Modeling & Simulation 11(4)"
+ },
+ "krotz2024": {
+  "authors": "J. Krotz, C. D. Hauck, R. G. McClarren",
+  "year": 2024,
+  "title": "A hybrid Monte Carlo, discontinuous Galerkin method for linear kinetic transport equations",
+  "venue": "Journal of Computational Physics 514, article 113253"
+ },
+ "rozsa2004": {
+  "authors": "Z. Rózsa, J. Tóth",
+  "year": 2004,
+  "title": "Exact linear lumping in abstract spaces",
+  "venue": "Electronic Journal of Qualitative Theory of Differential Equations, Proc. 7th Colloquium, No. 21",
+  "pages": "1-20"
+ },
+ "heckbert1990": {
+  "authors": "P. S. Heckbert",
+  "year": 1990,
+  "title": "Adaptive radiosity textures for bidirectional ray tracing",
+  "venue": "Computer Graphics 24(4)",
+  "pages": "145-154"
+ },
+ "kulla2018": {
+  "authors": "C. Kulla, A. Conty, C. Stein, L. Gritz",
+  "year": 2018,
+  "title": "Sony Pictures Imageworks Arnold",
+  "venue": "ACM Transactions on Graphics 37(3), article 39"
+ },
+ "veach1995": {
+  "authors": "E. Veach, L. J. Guibas",
+  "year": 1995,
+  "title": "Optimally combining sampling techniques for Monte Carlo rendering",
+  "venue": "SIGGRAPH",
+  "pages": "419-428"
+ },
+ "dereviannykh2025": {
+  "authors": "M. Dereviannykh, D. Klepikov, J. Hanika, C. Dachsbacher",
+  "year": 2025,
+  "title": "Neural two-level Monte Carlo real-time rendering",
+  "venue": "Computer Graphics Forum 44(2), article e70050"
+ },
+ "arvo1994": {
+  "authors": "J. Arvo, K. E. Torrance, B. E. Smits",
+  "year": 1994,
+  "title": "A framework for the analysis of error in global illumination algorithms",
+  "venue": "SIGGRAPH",
+  "pages": "75-84"
  }
 }

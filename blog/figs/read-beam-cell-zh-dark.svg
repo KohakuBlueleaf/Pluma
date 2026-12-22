@@ -384,7 +384,7 @@ z
     <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="624" y="235.805469" transform="rotate(-0 624 235.805469)">對解好的光的一列</text>
    </g>
    <g id="text_13">
-    <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="16" y="279.465" transform="rotate(-0 16 279.465)">它的面是感光面,</text>
+    <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="16" y="279.465" transform="rotate(-0 16 279.465)">它的面是感光面，</text>
    </g>
    <g id="text_14">
     <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="16" y="295.215" transform="rotate(-0 16 295.215)">面格是像素</text>
@@ -393,10 +393,10 @@ z
     <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="270" y="279.433828" transform="rotate(-0 270 279.433828)">對 cell 借出的三角形做一次 raster,</text>
    </g>
    <g id="text_16">
-    <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="270" y="294.685078" transform="rotate(-0 270 294.685078)">找到第一個碰到什麼;穿越是權重 1 的交接</text>
+    <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="270" y="294.685078" transform="rotate(-0 270 294.685078)" letter-spacing="-0.024em">找到第一個碰到什麼；穿越是權重 1 的交接</text>
    </g>
    <g id="text_17">
-    <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="524" y="279.43875" transform="rotate(-0 524 279.43875)">框架照回答做事,</text>
+    <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="524" y="279.43875" transform="rotate(-0 524 279.43875)">框架照回答做事，</text>
    </g>
    <g id="text_18">
     <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="524" y="295.220742" transform="rotate(-0 524 295.220742)">除此之外什麼也不做</text>

@@ -1,0 +1,63 @@
+<h2 id="s-10">Field and rays: what is divided is the response</h2>
+<p>How can one response be divided between two carriers so that the outside still sees the same response? This section first says what each discretization loses, then how to divide and which condition keeps the result unchanged, and only at the end which carrier is cheaper.</p>
+
+<h3 id="a-two-forms">What each discretization loses</h3>
+<p>The light on a face is a function \(f\) of position and direction, four-dimensional on a real face. A computer stores finitely many numbers, and there are two ways to choose them.</p>
+<p><b>The field</b> cuts the face into bins \(b\) and keeps one average in each:</p>
+\[ P_hf=\sum_b\bar f_b\,\chi_b,\qquad \bar f_b=\frac1{\nu(b)}\int_b f\,d\nu \]
+<p>\(P_h\) is an orthogonal projection and preserves the total of every bin. If \(f\) changes at a rate of at most \(K\) within a bin of diameter \(h\), the error inside is at most \(Kh\). Where light is smooth at the scale of a bin, a few numbers are enough. Structure narrower than a bin is flattened, and no amount of further work on the averages brings it back.</p>
+<p><b>Rays</b> record \(n\) lines, each with an exact position, direction and weight. For any measurement \(\psi\),</p>
+\[ \langle\psi,f\rangle\approx\frac1n\sum_{i=1}^n\frac{\psi(r_i)f(r_i)}{p(r_i)},\qquad \text{standard deviation}=\sigma/\sqrt n \]
+<p>where \(p\) is the density the rays are drawn from and \(\sigma\) the standard deviation of one sample. Narrow structure stays where it is, and there is no bias on average. With few rays the result jumps from run to run, and however smooth the light, the error falls only as \(1/\sqrt n\).</p>
+<div class="widget" data-widget="flat-facelight" id="w-flat-facelight"><noscript>The light arriving on a floor drawn as an image, position across and direction up, beside its bin averages and a sample of rays. The bins have the right totals and flatten the narrow bright band; the rays have exact positions and a total that jumps with the sample.</noscript></div>
+<p><b>Neither completes the other.</b> Writing \(f\) as \(P_hf+(I-P_h)f\) is a tool for analysing error. The second term integrates to zero in every bin, so unless it vanishes it takes both signs, and a ray cannot carry a negative weight. The detail lost by the field is lost; one cannot say that “rays carry the rest”. The work has to be shared out before any average is taken, and what is shared out is the response.</p>
+
+<h3 id="b-10-split">Dividing the response</h3>
+<p>Let \(m_c(dr'|r)\) be the cell's response kernel: how one unit of flux arriving along \(r\) is distributed over the outgoing rays. For each input carrier \(j\in\{F,R\}\) choose a fraction \(0\le\alpha_j(r',r)\le1\):</p>
+\[ m_{Rj}=\alpha_j\,m_c,\qquad m_{Fj}=(1-\alpha_j)\,m_c \]
+<p>Both shares are nonnegative and add up to \(m_c\) exactly. The fraction may differ with the input and with the branch of scattering, but must be fixed during one linear solve. The whole response of a diffuse surface suits the field. A mirror or a glass branch has a single direction and suits a ray. On varnished wood, the base colour goes to the field and the reflection to rays.</p>
+<figure id="a-fig-split" data-fig="cell-split-by-content">
+<figcaption>One ray enters four cells with different content. The diffuse block returns only field (bins light up, no ray). The mirror ball returns a single ray. The rough metal ball returns both: the part of the lobe that bins can hold as field, and the narrow peak as a ray. The glass lens returns two rays, refracted and reflected. Directions follow the laws of reflection and refraction; the sizes of the shares are schematic.</figcaption>
+</figure>
+<p>Rough reflection lies in between, and scale decides. A lobe of density \(q\) has an effective solid angle \(\Omega=1/\int q^2\,d\omega\). Let \(\bar c\) be the mean cosine over the lobe. With \(K\times K\) direction bins, each has the projected measure \(\pi/K^2\). The reference implementation uses one threshold:</p>
+\[ \Omega\,\bar c\ge\frac{\pi}{K^2}:\ \text{the whole lobe to the field},\qquad \Omega\,\bar c&lt;\frac{\pi}{K^2}:\ \text{the whole lobe to rays} \]
+<p>At the threshold a share jumps from one side to the other; what does not change is the sum. The general form also allows one lobe to be cut in two, for example by capping its density at \(\kappa\), with the part under the cap going to the field and the excess to rays, so that the shares vary continuously with roughness. Which is more accurate depends on the number of samples and has not been measured.</p>
+<div class="widget" data-widget="split" id="w-split"><noscript>A lobe, whose width is set by the roughness, against the projected measure \(\pi/K^2\) of a direction bin. Sliders set the roughness and \(K\). A wide lobe goes to the field as a whole, a narrow one to rays as a whole.</noscript></div>
+<figure id="b-fig-material" data-fig="material-entry">
+<figcaption>How a material enters Pluma. At a surface a ray divides into lobes. A sharp lobe goes to rays, a lobe wider than a direction bin and the diffuse base go to the field. Each side has one Fresnel value, and the shares sum to at most 1. Schematic.</figcaption>
+</figure>
+
+<h3 id="b-11-own">Four blocks, and counting light once</h3>
+<p>The light on a face now has two components, \(u=(u_F,u_R)\), with the sum \(Su=u_F+u_R=y\). Send in one carrier at a time and the columns of the response appear:</p>
+\[ \widetilde M_c=\begin{pmatrix}M_{FF}&M_{FR}\\ M_{RF}&M_{RR}\end{pmatrix},\qquad M_{FF}+M_{RF}=M_c=M_{FR}+M_{RR},\qquad s_{F}+s_{R}=s_c \]
+<p>The first index is the output, the second the input. A diffuse floor uses \(M_{FR}\) to collect rays into the field. A glass ball coated with a film uses \(M_{FF}\) to scatter part of the field and \(M_{RF}\) to focus the rest into rays.</p>
+<div class="widget" data-widget="flat-blocks" id="w-flat-blocks"><noscript>A glass ball coated with a film that scatters 40%. Of 10 units of field sent in, 3.0 leave as field and 7.0 as rays; of 6 units of rays, 2.4 leave as field and 3.6 as rays.</noscript></div>
+<p><b>Proposition 1 (consistency under labelling).</b> Let \(\Lambda\) be a finite set of labels and let \(S\) add the labelled components. Suppose every cell has nonnegative response blocks with, for each input label \(j\), \(\sum_i M_c^{ij}=M_c\), the emission is divided so that \(S\tilde s=s\), and the handover satisfies \(S\widetilde H=HS\). Then adding the labels recovers the original light at every order of handover.</p>
+<p>Proof. Let \(\mathcal A=\widetilde M\widetilde H\). The column condition gives \(S\widetilde M=MS\), hence \(S\mathcal A=MHS\). By induction and summation,</p>
+\[ S\mathcal A^n\tilde s=(MH)^ns,\qquad S\sum_{n\ge0}\mathcal A^n\tilde s=y \]
+<p>All terms are nonnegative, so the original series guarantees that the labelled components converge, and the solution is unique.</p>
+<p>This is what <b>counting light once</b> means: one physical path may have many histories of carriers, and their weights still add up to one. The condition is local and can be checked cell by cell. Send in nothing to measure the emission, then light one label at a time and measure the output over every part of the boundary. It is the whole distribution that must match; the right total flux in the wrong place fails.</p>
+<figure id="d-fig-once" data-fig="def-once">
+<figcaption>The light sent out by an event is counted once. Left: the two components divide one output (here 1 = 0.7 of field + 0.3 of rays) and add up to all of it. Right: if the record “has been in the field” were tied to a cell and restarted at every boundary, some light would have no carrier (too dark) or two (too bright). Schematic.</figcaption>
+</figure>
+<p>The proposition also holds for fixed discrete operators, so labels can be refined further. Section <a class="ref" href="#r-reader-flight"></a> uses “what has happened to this light since it left the lamp” as a second label, on the strength of the same proposition. It does not say that two different discretizations agree: change how much light is written into coarse bins, and the discrete solution may change.</p>
+<p><b>The lens as an example.</b> A ray meets a glass lens. There is no broad scattering, so the row for the field is empty, and there are two rays: one reflected with the Fresnel reflectance \(F\) as its weight, one refracted through with a weight of about \(1-F\). Ask instead how much light passes along the original straight line, and the answer is zero, because light does not take that line. A shadow ray toward the lamp therefore finds darkness behind a lens. The light there has to be brought by refracted rays, and becomes field only when it lands on the diffuse floor. That is a caustic.</p>
+<figure id="a-fig-lens" data-fig="cell-lens-caustic">
+<figcaption>The dashed line runs straight from a point on the floor to the lamp and lets nothing through. Amber is a ray from the lamp that bends in the lens and lands in a bin of the floor's cell, where it is stored as field: the caustic. Blue is the camera's ray, which bends in the lens and then reads the field of the wall's cell. Rays draw the image, so it is sharp, and the field supplies the brightness. The bars at the bottom are schematic.</figcaption>
+</figure>
+
+<h3 id="a-linalg">Which is cheaper</h3>
+<p>The two carriers correspond to two kinds of matrix. A diffuse response is dense and of low rank: every incoming direction affects every outgoing one, but it is enough to add the incoming light into one number and hand it out again, so the rank is 1. A mirror's response is sparse and of full rank: one direction maps to one direction, it cannot be squeezed into a few modes, and following the ray is the cheapest thing to do.</p>
+<figure id="a-fig-lowrank" data-fig="cell-low-rank-sparse">
+<figcaption>A small matrix over 8 bins. Diffuse surface: every incoming bin affects every outgoing one (64 nonzeros), yet it is a column times a row, rank 1: gather first, then hand out. Mirror: each incoming bin goes to one outgoing bin (8 nonzeros), a permutation of rank 8, best followed as rays. The operator of the cell is their sum and stores 16 + 8 numbers, fewer than 64. Schematic.</figcaption>
+</figure>
+<p>The effective rank \(r\) is the smallest rank that approximates the matrix to a relative error \(\varepsilon\). With \(D\) direction bins, one application costs about \(2rD\) multiply-adds in low-rank form and \(D^2\) in dense form, so factoring pays only for \(r&lt;D/2\). Full rank does not mean expensive: the table of a plane mirror has one entry per column.</p>
+<figure id="d-fig-rankcost" data-fig="def-rankcost">
+<figcaption>Multiply-adds of one application. For \(D=64\), dense storage takes \(D^2=4096\) and rank \(r\) takes \(2rD\). They cross at \(r=D/2=32\), and factoring pays only below that. Drawn from the formulas.</figcaption>
+</figure>
+<p>Rank is only one consideration. When a lobe is narrower than a direction bin the issue is accuracy, and rays are right however cheap the table. The number of reuses decides whether building pays: a matrix is built once and serves every pixel and every round, while for a cell whose content changes each frame evaluation on demand remains reasonable. The figure below compares three ways to store a small matrix. The reference implementation stores sparse tables by default; dense and low-rank storage are optional modes (Section <a class="ref" href="#m-storage"></a>).</p>
+<div class="widget" data-widget="layout" id="w-layout"><noscript>An 8 × 8 operator, a diffuse surface plus a mirror. Choose sparse, dense or low-rank storage and see how many values are stored, how many multiply-adds one application takes, and the sum of each column, which does not change with the storage.</noscript></div>
+
+<h3 id="b-10-integration">How the two forms agree</h3>
+<p>Integrate the answer for rays over the bins and you have the field form. The reverse is impossible, because the structure within a bin is gone. An author may therefore write only the answer for rays and let the framework compute the table. Supplying only a table is also allowed; the table then defines an operator that is uniform within each bin and looks like a frosted box with the resolution of its bins.</p>
+<p>One mistake must be avoided: handing over only a field when rays carry a large part. A diffuse block may do so. A glass ball, a reflective ball or a rough metal ball may not. The light of an exit can also be divided once more, so that part of it flies to the next cell as rays; Appendix <a class="ref" href="#b-10-needed"></a> derives how much is needed.</p>

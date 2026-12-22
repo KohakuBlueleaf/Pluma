@@ -1,0 +1,42 @@
+<h2 id="app-settings" class="appendix">設定與運算量</h2>
+
+<h3 id="r-combine">設定</h3>
+<table id="r-tab-settings"><caption>參考實作的設定與預設值（版本 62ddfcdd）。</caption>
+<tr><th>設定</th><th>預設</th><th>作用</th></tr>
+<tr><td><code>reader</code></td><td><code>flight</code></td><td>讀法；另有 <code>ray</code>、<code>field</code>、<code>hybrid</code>、<code>rank</code></td></tr>
+<tr><td><code>g</code></td><td>2</td><td>每個接收點走 \(g^2\) 條續線</td></tr>
+<tr><td><code>reps</code></td><td>1</td><td>同一份解，整次讀出重做幾次再平均</td></tr>
+<tr><td><code>lat</code></td><td>1</td><td>每個像素 \(\mathrm{lat}^2\) 條相機線</td></tr>
+<tr><td><code>skyn</code>、<code>skyd</code></td><td>16、0</td><td>天空取幾個方向；改用平行光束時的分帶數</td></tr>
+<tr><td><code>me</code></td><td>8</td><td>讀出的一條路最多經過幾個事件</td></tr>
+<tr><td><code>n</code>、<code>K</code></td><td>8、4</td><td>每個面的位置格與方向格的數目</td></tr>
+<tr><td><code>ld</code></td><td>1</td><td>建立算子時，每個進入口在方向上每邊幾條線</td></tr>
+<tr><td><code>solve</code></td><td><code>standard</code></td><td>求解的寫法；<code>compressed</code> 是另一個選項</td></tr>
+</table>
+<p id="r-quality"><b>要更好的畫面時調哪一個。</b>前六項屬於讀出，後三項屬於場。看到顆粒就加讀出的線：亮弧與鏡面的倒影有顆粒，加 <code>g</code>；半影有顆粒，加 <code>reps</code>。看到大塊的明暗，加讀出的線沒有用，要加 <code>ld</code>，或把面格切細。只有漫射面、燈也都有可見性圖的場景沒有東西要抽樣，加哪一個讀出的設定，畫面都一樣。第 <a class="ref" href="#res-read-knobs-fl"></a> 節有對照圖。</p>
+<table id="r-tab-quality">
+<caption>各項設定縮小哪一種誤差。</caption>
+<tr><th>設定</th><th>多付的工作</th><th>縮小什麼</th></tr>
+<tr><td><code>g</code></td><td>續線</td><td>轉向光的顆粒</td></tr>
+<tr><td><code>reps</code></td><td>續線與連燈的線</td><td>所有取樣的顆粒，包括半影</td></tr>
+<tr><td><code>n</code>、<code>K</code>、<code>ld</code></td><td>建立與求解，與像素數無關</td><td>場的偏差</td></tr>
+</table>
+<p>權重很小的分支不值得一直走下去。權重 \(w\) 低於門檻 \(\tau\) 的分支以 \(w/\tau\) 的機率留下，留下時權重改為 \(\tau\)，期望值不變。</p>
+<figure id="r-fig-thin" data-fig="read-thin-branches"><figcaption>以 0.1 為門檻。權重 0.02 的分支有五分之一的機會留下，留下時帶著 0.1 的權重。</figcaption></figure>
+
+<h3 id="frame-count">運算量怎麼數</h3>
+<p>運算量數的是次數，與機器快慢無關。每一類各數各的，一類不藏在另一類裡。需要一個總數時，用下表的權重折成同一個單位：一次三維向量的乘加。</p>
+<table id="res-tab-price">
+<caption>運算的類別與折算的權重。</caption>
+<tr><th>類別</th><th>數的是什麼</th><th>權重</th></tr>
+<tr><td>光柵</td><td>測試過的光柵格</td><td>2</td></tr>
+<tr><td>幾何</td><td>一次圖元測試、求交或裁切</td><td>3</td></tr>
+<tr><td>事件</td><td>一條線碰到格子的內容</td><td>33</td></tr>
+<tr><td>抽樣</td><td>在事件上抽出的一個樣本</td><td>17</td></tr>
+<tr><td>矩陣乘加</td><td>求解與讀出的列</td><td>1</td></tr>
+<tr><td>線段</td><td>穿過一個格子、穿過空的空間，或一次連線</td><td>170</td></tr>
+<tr><td>查表</td><td>讀一次場或圖</td><td>1</td></tr>
+</table>
+<p>權重是參考實作估計的，換一種硬體就會不同，所以第 <a class="ref" href="#res-cost"></a> 節同時列出各類的比例。比較路徑追蹤時只比線段：它的每一條線，包括連到太陽與天空的陰影線，都數成一段。</p>
+<p>工作還可以依照「付幾次」來分。建立與求解一個場景付一次，讀出每個像素付一次。畫面愈大，前者攤到每個像素就愈少；路徑追蹤沒有可以攤的部分。下面用四個場景實測的數字畫出這件事。</p>
+<div class="widget" data-widget="cost-frame" id="w-cost-frame"><noscript>四個場景實測的運算量：改變像素數與路徑追蹤的樣本數，看每像素的運算量怎麼變。</noscript></div>

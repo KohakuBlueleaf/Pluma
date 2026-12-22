@@ -19,7 +19,7 @@ A fragment is plain HTML without `<html>`, `<head>` or `<body>`; no inline style
 fragments of an edition, and the two editions use the same ids. The builder numbers what is numbered, so a number is never written by hand.
 
 - Headings: `<h2 id="s-x">Title</h2>`, `<h3>`, `<h4>`, each with an `id`; sections are numbered 1, 1.1, 1.1.1 in document order, and the
-  contents list is made from the `<h2>`s. `class="unnumbered"` leaves one out. `00-*.html` holds the opening: `<h1>`, a `<p class="subtitle">`
+  contents list is made from the `<h2>`s. `class="unnumbered"` leaves one out. `class="appendix"` on an `<h2>` letters it A, B, C instead. `00-*.html` holds the opening: `<h1>`, a `<p class="subtitle">`
   and `<div class="abstract">`, and the showcase, `<div data-teaser></div>`, once, after the abstract.
 - References inside the text: `<a class="ref" href="#s-x"></a>` (a section or a card: "Section 1.1"), `<a class="figref" href="#fig-x"></a>`
   ("Figure 2"), `<a class="tabref" href="#tab-x"></a>` ("Table 1"). An id that does not exist stops the build.
@@ -32,5 +32,7 @@ fragments of an edition, and the two editions use the same ids. The builder numb
 - A maturity mark `<span class="mat" data-m="renderer|research|poc|derivation|idea"></span>` writes a small label in the page's language.
 - An interactive piece: `<div class="widget" data-widget="NAME" id="w-NAME"><noscript>the fallback</noscript></div>`; its code is
   `builder/widgets/NAME.js`, and the `<noscript>` text or figure is required (it carries what the piece shows without a script).
+  A first line `/* needs: _x.js _y.js. ... */` names shared files of `builder/widgets/` that go into the page before it; the pieces `flat-*.js`
+  share `_flat.js` (a small Pluma in the plane) and `_room.js` (the drawing kit).
 
 The builder also supports the working-note forms (`<section class="card">` with six fields, and `<section class="idea">`); the blog uses none.

@@ -134,19 +134,19 @@ z
     <text style="font-weight: 700; font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: middle; fill: #d95926" x="334" y="95.679688" transform="rotate(-0 334 95.679688)">y</text>
    </g>
    <g id="text_5">
-    <text style="font-weight: 700; font-size: 9.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #9085e9" x="600" y="63.106055" transform="rotate(-0 600 63.106055)">終端列 bᵢ(保留的解)</text>
+    <text style="font-weight: 700; font-size: 9.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #9085e9" x="600" y="63.106055" transform="rotate(-0 600 63.106055)">終端列 bᵢ（保留的解）</text>
    </g>
    <g id="text_6">
-    <text style="font-size: 9.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #9aa4af" x="150" y="216.780234" transform="rotate(-0 150 216.780234)">mⱼ(x):從 x 看子域 j 的份額</text>
+    <text style="font-size: 9.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #9aa4af" x="150" y="216.780234" transform="rotate(-0 150 216.780234)" letter-spacing="-0.026em">mⱼ(x)：從 x 看子域 j 的份額</text>
    </g>
    <g id="text_7">
-    <text style="font-size: 9.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #9aa4af" x="520" y="132.8975" transform="rotate(-0 520 132.8975)">mᵢ(y):從 y 看支撐 i 的份額</text>
+    <text style="font-size: 9.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #9aa4af" x="520" y="132.8975" transform="rotate(-0 520 132.8975)" letter-spacing="-0.026em">mᵢ(y)：從 y 看支撐 i 的份額</text>
    </g>
    <g id="text_8">
-    <text style="font-weight: 700; font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="36" y="301.533086" transform="rotate(-0 36 301.533086)">一跳:J¹ = ρₓ Σ mᵢ(x) bᵢ</text>
+    <text style="font-weight: 700; font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="36" y="301.533086" transform="rotate(-0 36 301.533086)" letter-spacing="-0.024em">一跳：J¹ = ρₓ Σ mᵢ(x) bᵢ</text>
    </g>
    <g id="text_9">
-    <text style="font-weight: 700; font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="36" y="319.274688" transform="rotate(-0 36 319.274688)">兩跳:Z(y) = d(y) + ρᵧ Σ mᵢ(y) bᵢ,   J² = ρₓ Σ mⱼ(x) Zⱼ</text>
+    <text style="font-weight: 700; font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="36" y="319.274688" transform="rotate(-0 36 319.274688)" letter-spacing="-0.010em">兩跳：Z(y) = d(y) + ρᵧ Σ mᵢ(y) bᵢ,   J² = ρₓ Σ mⱼ(x) Zⱼ</text>
    </g>
   </g>
  </g>

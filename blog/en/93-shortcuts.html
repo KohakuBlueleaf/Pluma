@@ -1,0 +1,106 @@
+<h2 id="r-shortcuts" class="appendix">Details of the read, and shortcuts</h2>
+<p>The reads of Section <a class="ref" href="#s-readout"></a> make pictures from the general answers of the cells alone. Some cells can say more, such as “my content is these triangles” or “this lamp is a polygon that emits uniformly”. The read can use such statements to obtain the same quantity at a lower cost.</p>
+<table id="r-tab-shortcuts"><caption>The shortcuts used by the reference implementation. The general procedure on the right is always available.</caption>
+<tr><th>What the cell adds</th><th>What it saves</th><th>General procedure</th></tr>
+<tr><td>it lends its triangles, and rays that miss them pass unchanged</td><td>rasterization finds the first surface of a whole frame at once; one visibility map per point, spot or directional light serves all receivers</td><td>follow rays one by one, connect point by point</td></tr>
+<tr><td>the range of directions of a directional or spot light</td><td>the lit fraction is computed as an area</td><td>sample directions in the range and connect</td></tr>
+<tr><td>the polygon and uniform brightness of an area lamp</td><td>the visible part is cut out and integrated directly</td><td>choose points on the lamp and connect</td></tr>
+<tr><td>its own patches, and a way to subtract light patch by patch</td><td>the reconstruction of Field, and the complement and calibration of Flight</td><td>read as Ray</td></tr>
+<tr><td>its content is only diffuse, or passes rays unchanged</td><td>there is no turned light, so all continuations are omitted</td><td>follow them anyway and receive zero</td></tr>
+</table>
+<figure id="r-fig-shortcut" data-fig="read-shortcut"><figcaption>Two routes to the direct light \(D\). If the shortcut has an answer it is used, and otherwise the general procedure is. Both estimate the same quantity.</figcaption></figure>
+
+<h3 id="r-answer">A ray on its way to a pixel</h3>
+<p id="r-def-answer">The read takes a ray and its weight to a cell and gets one of five results.</p>
+<table id="r-tab-answer"><caption>After a ray reaches a cell.</caption>
+<tr><th>Result</th><th>Meaning</th><th>What the read does next</th></tr>
+<tr><td>pass</td><td>the ray leaves through a face, perhaps turned or with less weight</td><td>hand it to the cell on the other side of the face</td></tr>
+<tr><td>emission</td><td>the ray meets a source</td><td>add it to the pixel; skip it if the last point has already connected to this lamp</td></tr>
+<tr><td>end</td><td>the ray is absorbed</td><td>stop</td></tr>
+<tr><td>event</td><td>the ray meets something that scatters</td><td>follow the discrete continuations; treat the continuous response as the read prescribes</td></tr>
+<tr><td>field on a face</td><td>this cell has only a field</td><td>read the bin at that position and direction, and stop</td></tr>
+</table>
+<p>A mirror returns one continuation and glass returns two. Fog adds the light scattered in along the way on the spot and lets the rest through. For a ray that has left all regions, empty space answers with the sky.</p>
+<figure id="r-fig-walk" data-fig="read-walk"><figcaption>One ray meets several kinds of cell in turn. At each stop the read looks only at the result returned, and then goes on, adds a share of light, or stops.</figcaption></figure>
+
+<h3 id="r-reconstruct">From bin averages back to the position of the ray</h3>
+<p>What a ray reads is the average of a bin. Each patch \(q\) has an average \(u_q\) and a centre \(c_q\). With a slope \(g_q\) estimated from neighbouring patches, the value at the position \(x\) that the ray actually meets is</p>
+\[ u(x)=\sum_q\varphi_q(x)\,\bigl[u_q+g_q\cdot(x-c_q)\bigr],\qquad \sum_q\varphi_q=1 \]
+<p id="r-def-reconstruct">If the light is linear and the slopes are right, every bracket equals \(u(x)\), and after blending the result is still \(u(x)\). Next to a jump in brightness a limiter reduces the slope, so that no negative light appears. The centre is the centroid of the area, so adding a slope leaves the average of each patch unchanged.</p>
+<figure id="r-fig-recon" data-fig="read-reconstruct">
+<figcaption>Left: with the right slopes, linear light is recovered on every patch. Right: beside a jump next to a plateau, the limiter brings the slope at the edge of the plateau down to zero.</figcaption>
+</figure>
+<div class="widget" data-widget="read-reconstruct" id="w-read-reconstruct"><noscript><p>Move the query point to compare plain averages, blended averages and the reconstruction with slopes.</p></noscript></div>
+<p id="r-own">Patches inside a cell are read in the same way. Light from the seat of a chair onto its leg may never have crossed the boundary; the cell hands over these internal solutions as well, and nothing changes for the read.</p>
+<figure id="r-fig-patch" data-fig="read-own-patch">
+<figcaption>Three patches, each tilted about its own centroid. Readings within a patch change, and the average of each patch stays the same.</figcaption>
+</figure>
+
+<h3 id="r-camera">Camera: rasterization finds the first surface</h3>
+<p id="r-def-map">All camera rays share one origin \(O\), so lent triangles can be projected onto the picture. For a triangle \(p_0p_1p_2\) and a direction \(D\), let</p>
+\[ E_k(D)=D\cdot\bigl((p_k-O)\times(p_{k+1}-O)\bigr) \]
+<p>When the three \(E_k\) have the same sign the ray passes through the triangle; divided by their sum they are the barycentric coordinates, which also give the distance. \(E_k\) is linear in the coordinates of the picture, so along a row of pixels one keeps adding the same number. Once a surface is found, the cell still answers what was met. Analytic spheres and fog lend no triangles and are handled as ordinary rays.</p>
+<figure id="r-fig-camraster" data-fig="read-camera-raster">
+<figcaption>Left: four samples a pixel. Middle: three edge functions decide coverage. Right: colour shows the distance to the first surface on each ray.</figcaption>
+</figure>
+
+<h3 id="r-lamp">Lamps: one map for many receivers</h3>
+<p>The same rasterization can start from a lamp: six faces of a cube for a point light, a single view for a spot light, a view perpendicular to the light for a directional one. The map records what each ray meets first, and a receiver looks up the cell it falls into. When the camera moves, neither lamp nor objects have moved, and the map is kept.</p>
+<p id="r-def-lookup">One central ray cannot speak for a whole cell of the map: a door frame may cover only a corner. The map therefore also records which boundaries pass through a cell. A look-up has three answers: visible, hidden, or undecided. Only for the last is an actual ray sent for that point.</p>
+<figure id="r-fig-lookup" data-fig="read-lookup-rules">
+<figcaption>Left: other occluders can be ruled out. Middle: an unbroken occluder lies in front. Right: a boundary crosses the map's cell, and the actual segment has to be followed.</figcaption>
+</figure>
+<figure id="r-fig-lampmap" data-fig="read-lamp-map">
+<figcaption>A map of what is met first, made from the lamp. A receiver \(x\) looks up the cell it projects into, and only when the map cannot decide is a ray sent for this query.</figcaption>
+</figure>
+
+<h3 id="r-ramp">Penumbra: the lit fraction</h3>
+<p>Replace a lamp of finite size by a few directions, give each a hard shadow, and their sum is a staircase. Let each direction stand for an angular width \(\Delta\) instead. With the occluder at distance \(d\) from the receiver, this width has a footprint of \(d\Delta\) on the occluder. If the occluder's edge is at \(s\) from the centre, the lit fraction is</p>
+\[ v=\operatorname{clamp}\Bigl(\tfrac12+\frac{s}{d\,\Delta},\,0,\,1\Bigr) \]
+<p id="r-def-ramp">For example, \(d=1\) metre, \(\Delta=0.1\) radian and \(s=0.03\) metre give 0.8. The ramps of neighbouring directions join exactly, and the staircase disappears.</p>
+<figure id="r-fig-ramp" data-fig="read-ramp">
+<figcaption>Across a penumbra. Four hard shadows leave four steps. With the lit fraction computed for each direction, the four ramps join.</figcaption>
+</figure>
+<div class="widget" data-widget="read-ramp" id="w-read-ramp"><noscript><p>At a fixed angular width, the farther the occluder is from the receiver, the wider the ramp.</p></noscript></div>
+<p id="r-def-footprint">A slit has two edges, and looking only at the nearer one overestimates the light. In that case the whole square footprint is used, and the areas where it overlaps the lit cells of the map are added up. A slit 0.02 metre wide across a footprint 0.1 metre wide gives 0.2.</p>
+<figure id="r-fig-footprint" data-fig="read-footprint">
+<figcaption>Two footprints of the same size. A straight edge cuts the left one, and the lit fraction is \(0.8\). The right one sees light only through a narrow slit, and the fraction is \(0.2\).</figcaption>
+</figure>
+
+<h3 id="r-sky">The sky</h3>
+<p>By default the sky is sampled at the receiver: each point draws 16 directions and connects along each (<code>skyn</code>). Occlusion is decided in the actual direction, the error is grain, and more rays reduce it.</p>
+<p id="r-def-sky">The other option divides the sky into fixed parallel beams with one map each (<code>skyd</code>; 8 gives 128 beams). It has no grain, but shadows are stacked from fixed directions and their separate edges are visible. More beams make the edges denser.</p>
+<figure id="res-fig-read-sky-opening" data-want="res-read-sky-opening">
+<figcaption>The bookshelf of the reading room, a crop of 480 × 270 enlarged four times and brightened. In the first three the sky uses fixed parallel beams, \(d=8,16,32\), \(2d^2\) beams in all: with few beams there are slanting bright streaks on the back panel. The fourth is the default with 16 directions a point, where grain replaces the streaks. The last is the reference. Version 62ddfcdd.</figcaption>
+</figure>
+<p>Which option is better depends on the scene and on the error one cares about. In the reading room at 1920 × 1080, sampling leaves the block error at 4.5% and raises the error a pixel from 10.7% to 14.6%; in the arcade the block error falls from 5.0% to 4.7% and the error a pixel rises from 10.1% to 11.3%. The number of rays is a similar matter. In the reading room most beams are answered by the map, and sampling adds about 7 segments a pixel. In the arcade the columns and vases often leave the map undecided, each time at the cost of a ray, and sampling comes out slightly cheaper.</p>
+<p id="r-def-sky-layers">With beams, a map remembers only what is met first. If the receiver's own cell has a thin piece closer by, such as the back of a chair, it is projected onto the same direction bin and subtracted from the lit part.</p>
+<figure id="r-fig-sky" data-fig="read-sky-layers">
+<figcaption>Pale strips are the openings left by the map of distant occluders, dark cones the nearby occluders projected from the receiver. Where the first thing met belongs to another cell, overlapping cones are subtracted once.</figcaption>
+</figure>
+
+<h3 id="r-finite">Area lamps: direct integration</h3>
+<p>Choosing points on a lamp and connecting to them always works, but close to the lamp it takes many. If the lamp is a uniformly emitting polygon, one can first cut out the visible part \(\Omega\) and then integrate it at once by a formula along its boundary:</p>
+\[ M=\int_\Omega\omega\,d\omega=\tfrac12\sum_e\gamma_e\,g_e \]
+<p id="r-def-moment">where \(\gamma_e\) is the angle that edge \(e\) subtends at the receiver and \(g_e\) the unit normal of the plane through the edge and the receiver. The irradiance at a diffuse point is \(L\,n\cdot M\).</p>
+<p id="r-closed"><b>Example.</b> A receiver faces the centre of a square of side 2 at distance 1. Each of the four edges subtends \(\arccos(1/3)\) and \(n\cdot g_e=1/\sqrt2\), so</p>
+\[ \frac{n\cdot M}{\pi}=\frac{4\arccos(1/3)}{2\pi\sqrt2}\approx0.554 \]
+<p id="r-def-shadow-union"><b>Overlapping shadows may be subtracted only once.</b> The planes from the receiver through the three edges of an occluding triangle enclose its shadow. Shadows are cut away one by one, and the next occluder cuts only what is left.</p>
+<figure id="r-fig-union" data-fig="read-shadow-union">
+<figcaption>Two shadows overlap. After they have been cut away one by one, the green part on the right is the visible region to integrate.</figcaption>
+</figure>
+<p id="r-def-finite-split"><b>If the shape of an occluder is unknown,</b> its bounding sphere can mark the part \(U\) that may be hidden. The part \(P-U\), which is certainly visible, is integrated directly. Only \(U\) is sampled, giving the fraction \(T\) that passes, and the result is \((P-U)+U\,T\).</p>
+<figure id="r-fig-finite" data-fig="read-finite-lamp">
+<figcaption>The bounding sphere confines the part that may be hidden to \(U\). Of the total projected solid angle \(P\), the part \(P-U\) is certainly visible and is integrated directly.</figcaption>
+</figure>
+<p id="r-def-surface-lamp"><b>A continuation may meet the same lamp.</b> Let \(p\) be the density of the continuation in some direction and \(b\) that of the connection. The share that was met is multiplied by \(p/(p+b)\) and the share from the connection by \(b/(p+b)\), and together they are the original light.</p>
+<figure id="r-fig-surflamp" data-fig="read-surface-lamp-split">
+<figcaption>Blue is the share of emission that is met, green the share of the direct connection. The two divide the same emission.</figcaption>
+</figure>
+<p id="res-read-parts">Each of the two figures below switches one of these treatments. They were read with Rank by the version of 2026-12-14, serve only to show the phenomenon, and are not to be compared with the numbers of Section <a class="ref" href="#res-results"></a>.</p>
+<figure id="res-fig-read-finite-lamp" data-want="res-read-finite-lamp">
+<figcaption>A diffuse ball under the big lamp, 1920 × 1080. The unobstructed part of the area lamp, estimated from its central value and integrated exactly.</figcaption>
+</figure>
+<figure id="res-fig-read-surface-lamp" data-want="res-read-surface-lamp">
+<figcaption>The highlight on the metal ball of the four spheres, 1920 × 1080: bringing back the whole light of the area lamp with one ray, against dividing it between the ray and the connection to the lamp.</figcaption>
+</figure>

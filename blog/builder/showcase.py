@@ -17,7 +17,7 @@ WORDS = {
     "tabs": {"zh": ("算法與結果", "場景"), "en": ("Method and results", "Scenes")},
     "prev_next": {"zh": ("上一張", "下一張"), "en": ("Previous", "Next")},
     "wip": {"zh": "修正中", "en": "being fixed"},
-    "save": {"zh": ("下載 {n} 個場景的總圖(3 列 × 6 欄)", "已儲存", "沒有儲存"), "en": ("Download all {n} scenes as one picture (3 rows × 6 columns)", "Saved", "Not saved")},
+    "save": {"zh": ("下載 {n} 個場景的總圖（3 列 × 6 欄）", "已儲存", "沒有儲存"), "en": ("Download all {n} scenes as one picture (3 rows × 6 columns)", "Saved", "Not saved")},
 }
 
 

@@ -123,10 +123,10 @@ z
     <text style="font-size: 10px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: end; fill: #5d6670" x="180" y="106.06875" transform="rotate(-0 180 106.06875)">cell B's pieces (3)</text>
    </g>
    <g id="text_3">
-    <text style="font-size: 10px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: end; fill: #5d6670" x="180" y="188.06875" transform="rotate(-0 180 188.06875)">one set of pieces: the common refinement (4)</text>
+    <text style="font-size: 10px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: end; fill: #5d6670" x="180" y="188.06875" transform="rotate(-0 180 188.06875)">common refinement (4)</text>
    </g>
    <g id="text_4">
-    <text style="font-weight: 700; font-size: 11px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: middle; fill: #6250d6" x="430" y="129.078281" transform="rotate(-0 430 129.078281)">hand-over = identity on pieces</text>
+    <text style="font-weight: 700; font-size: 11px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: middle; fill: #6250d6" x="430" y="129.078281" transform="rotate(-0 430 129.078281)">handover = identity on pieces</text>
    </g>
    <g id="text_5">
     <text style="font-size: 10px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: middle; fill: #5d6670" x="430" y="228.678125" transform="rotate(-0 430 228.678125)">= handing light between A's and B's bins by overlap area; the weights sum to 1</text>

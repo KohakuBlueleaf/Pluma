@@ -160,16 +160,16 @@ z
     <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="95" y="171.8" transform="rotate(-0 95 171.8)">讀出的權重與光在每個面格裡的共變異數</text>
    </g>
    <g id="text_10">
-    <text style="font-weight: 700; font-size: 11px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #199e70" x="285" y="222.191172" transform="rotate(-0 285 222.191172)">場:解好的對真實的格平均</text>
+    <text style="font-weight: 700; font-size: 11px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #199e70" x="285" y="222.191172" transform="rotate(-0 285 222.191172)">場：解好的對真實的格平均</text>
    </g>
    <g id="text_11">
-    <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="285" y="241.270312" transform="rotate(-0 285 241.270312)">在面上量,對光的粒子,不經過讀出</text>
+    <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="285" y="241.270312" transform="rotate(-0 285 241.270312)" letter-spacing="-0.062em">在面上量，對光的粒子，不經過讀出</text>
    </g>
    <g id="text_12">
-    <text style="font-weight: 700; font-size: 11px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #3987e5" x="475" y="292.1525" transform="rotate(-0 475 292.1525)">讀出:對同一個場的精確讀出</text>
+    <text style="font-weight: 700; font-size: 11px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #3987e5" x="475" y="292.1525" transform="rotate(-0 475 292.1525)" letter-spacing="-0.038em">讀出：對同一個場的精確讀出</text>
    </g>
    <g id="text_13">
-    <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="475" y="311.285156" transform="rotate(-0 475 311.285156)">固定一個場,比兩種讀出;不需要求解,也不需要參考畫面</text>
+    <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="475" y="311.285156" transform="rotate(-0 475 311.285156)" letter-spacing="-0.058em">固定一個場，比兩種讀出；不需要求解，也不需要參考畫面</text>
    </g>
   </g>
  </g>

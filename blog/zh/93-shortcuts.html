@@ -1,0 +1,106 @@
+<h2 id="r-shortcuts" class="appendix">讀出的細節與捷徑</h2>
+<p>第 <a class="ref" href="#s-readout"></a> 節的讀法只靠光照格的一般回答就能成像。有些格子還說得出更多，例如「我的內容是這些三角形」或「這盞燈是一塊均勻發光的多邊形」。讀出可以利用這些話，用更省的方式取得同一個量。</p>
+<table id="r-tab-shortcuts"><caption>參考實作用到的捷徑。右欄的一般做法隨時可用。</caption>
+<tr><th>格子多說了什麼</th><th>可以怎麼省</th><th>一般做法</th></tr>
+<tr><td>借出三角形，沒碰到的線原樣通過</td><td>光柵化一次找出整幀的第一個表面；每盞點光、聚光、平行光各建一張可見性圖，所有接收點共用</td><td>逐條線走，逐點連燈</td></tr>
+<tr><td>平行光與聚光的方向範圍</td><td>把受光的比例算成面積</td><td>在範圍內取樣連線</td></tr>
+<tr><td>面光源的多邊形與均勻的亮度</td><td>裁出看得見的部分，直接積分</td><td>在光源上取點連線</td></tr>
+<tr><td>自己的表面片，與按片扣除的方法</td><td>Field 的重建、Flight 的互補場與校準</td><td>照 Ray 讀</td></tr>
+<tr><td>內容只有漫射面，或原樣通過</td><td>沒有轉向光，省掉全部續線</td><td>照樣走，收到的是零</td></tr>
+</table>
+<figure id="r-fig-shortcut" data-fig="read-shortcut"><figcaption>取得直接光 \(D\) 的兩條路。捷徑答得出來就用，答不出來就回到一般做法，兩條路估計同一個量。</figcaption></figure>
+
+<h3 id="r-answer">一條線走到像素</h3>
+<p id="r-def-answer">讀出帶著一條線和它的權重去問光照格，會得到五種結果之一。</p>
+<table id="r-tab-answer"><caption>線到達一個光照格之後。</caption>
+<tr><th>結果</th><th>意思</th><th>讀出接著做什麼</th></tr>
+<tr><td>通過</td><td>線從某個面離開，可能轉了方向、減了權重</td><td>交給面另一側的格子</td></tr>
+<tr><td>發光</td><td>線遇到光源</td><td>加進像素；上一點已經連過這盞燈時略過</td></tr>
+<tr><td>結束</td><td>線被吸收</td><td>停</td></tr>
+<tr><td>事件</td><td>線遇到會散射的地方</td><td>沿離散的續線走下去，連續的響應依讀法處理</td></tr>
+<tr><td>面上的場</td><td>這個格子只有場</td><td>讀那個位置、那個方向的面格，停</td></tr>
+</table>
+<p>鏡子交回一條續線，玻璃交回兩條，霧把沿途散射進來的光當場加上，再讓剩下的通過。離開所有區域的線由空的空間回答天空。</p>
+<figure id="r-fig-walk" data-fig="read-walk"><figcaption>同一條線依序遇到幾種 cell。讀出在每一站只看交回的結果，再決定走下去、加上一份光，或停下來。</figcaption></figure>
+
+<h3 id="r-reconstruct">從面格的平均回到線的位置</h3>
+<p>線讀到的是一個面格的平均。每個表面片 \(q\) 有平均 \(u_q\) 與中心 \(c_q\)，再從相鄰的片估出斜率 \(g_q\)，就能算出線實際碰到的位置 \(x\) 的值：</p>
+\[ u(x)=\sum_q\varphi_q(x)\,\bigl[u_q+g_q\cdot(x-c_q)\bigr],\qquad \sum_q\varphi_q=1 \]
+<p id="r-def-reconstruct">光若是線性的，斜率估得對，每個括號都等於 \(u(x)\)，混合之後仍然等於 \(u(x)\)。旁邊有亮度跳變時，限制器會壓低斜率，避免算出負的光。中心取面積的重心，所以每一片的平均不會因為加了斜率而改變。</p>
+<figure id="r-fig-recon" data-fig="read-reconstruct">
+<figcaption>左圖的線性光在每片上都能用正確斜率還原。右圖的平台旁有跳變，限制器讓平台邊上的斜率降到零。</figcaption>
+</figure>
+<div class="widget" data-widget="read-reconstruct" id="w-read-reconstruct"><noscript><p>移動查詢位置，比較直接用平均、混合平均與加上斜率的重建。</p></noscript></div>
+<p id="r-own">光照格內部的表面片也這樣讀。椅座照亮椅腳的光可能從來沒有經過邊界，格子把這些內部的解也交出來，讀法不變。</p>
+<figure id="r-fig-patch" data-fig="read-own-patch">
+<figcaption>三片各自繞重心傾斜。片內的位置讀值改變，每片的平均保持原值。</figcaption>
+</figure>
+
+<h3 id="r-camera">相機：光柵化找第一個表面</h3>
+<p id="r-def-map">所有相機線共用一個起點 \(O\)，所以可以把借出的三角形投影到畫面上。對三角形 \(p_0p_1p_2\) 與方向 \(D\)，令</p>
+\[ E_k(D)=D\cdot\bigl((p_k-O)\times(p_{k+1}-O)\bigr) \]
+<p>三個 \(E_k\) 同號時，線就穿過三角形；它們除以總和是重心座標，並給出距離。\(E_k\) 對畫面座標是線性的，所以一列像素只要一直加同一個數。找到之後，仍由光照格回答碰到的是什麼。解析的球與霧沒有借出三角形，照一般的線處理。</p>
+<figure id="r-fig-camraster" data-fig="read-camera-raster">
+<figcaption>左圖每像素放四個樣點。中圖用三個邊函數判定覆蓋，右圖用顏色標出每條線的首個命中距離。</figcaption>
+</figure>
+
+<h3 id="r-lamp">燈：許多接收點共用一張圖</h3>
+<p>同樣的光柵化可以從燈出發。點光用立方體的六面，聚光用一個視圖，平行光用垂直於光的方向的視圖。圖記下每條線第一個碰到什麼，接收點查自己落在哪一格。相機移動時燈和物體都沒動，圖可以沿用。</p>
+<p id="r-def-lookup">一條中心線代表不了整格：門框可能只遮住一角。圖因此也記下有哪些邊界穿過這一格。查詢有三種回答：看得見、看不見、不確定。不確定時才對那一點走一條真正的線。</p>
+<figure id="r-fig-lookup" data-fig="read-lookup-rules">
+<figcaption>左圖可排除其他遮擋，中圖有一整片遮擋在前，右圖有邊界切過格子，要沿實際線段查詢。</figcaption>
+</figure>
+<figure id="r-fig-lampmap" data-fig="read-lamp-map">
+<figcaption>從燈建立首層圖。接收點 \(x\) 查自己投影所在的格子；圖無法判定時，才為這個查詢走透射線。</figcaption>
+</figure>
+
+<h3 id="r-ramp">半影：受光的比例</h3>
+<p>把有大小的光源換成幾個方向，每個方向各給一道硬影子，疊起來就是一級一級的階梯。讓每個方向代表一段角寬 \(\Delta\)。遮擋物離接收點 \(d\) 時，這段角寬在遮擋物上的足跡寬 \(d\Delta\)。遮擋物的邊離中心 \(s\)，受光的比例就是</p>
+\[ v=\operatorname{clamp}\Bigl(\tfrac12+\frac{s}{d\,\Delta},\,0,\,1\Bigr) \]
+<p id="r-def-ramp">例如 \(d=1\) 公尺、\(\Delta=0.1\) 弧度、\(s=0.03\) 公尺，比例是 0.8。相鄰方向的斜坡剛好接起來，階梯就消失了。</p>
+<figure id="r-fig-ramp" data-fig="read-ramp">
+<figcaption>沿接收面穿過半影。四個硬陰影留下四級階梯；在直邊模型裡，逐節點計算受光比例後，四段斜坡相接。</figcaption>
+</figure>
+<div class="widget" data-widget="read-ramp" id="w-read-ramp"><noscript><p>角寬固定時，遮擋物離接收點愈遠，斜坡愈寬。</p></noscript></div>
+<p id="r-def-footprint">一道縫有兩條邊，只看最近的一條會高估。這時改用整個方形足跡，加總它和圖上各個受光格重疊的面積。寬 0.02 公尺的縫穿過邊長 0.1 公尺的足跡，比例是 0.2。</p>
+<figure id="r-fig-footprint" data-fig="read-footprint">
+<figcaption>同樣大小的足跡，左圖被一條直邊切開，受光比例為 \(0.8\)；右圖只透過一條窄縫，比例為 \(0.2\)。</figcaption>
+</figure>
+
+<h3 id="r-sky">天空</h3>
+<p>天空預設在接收點取樣：每一點抽 16 個方向，各連一條線（<code>skyn</code>）。遮擋在真正的方向上判斷，誤差是顆粒，線數加多就會減少。</p>
+<p id="r-def-sky">另一個選項是把天空分成固定的平行光束，每束建一張圖（<code>skyd</code>，取 8 時是 128 束）。它沒有顆粒，影子卻由固定的方向疊成，看得見一道一道的邊；束數加多，邊才變密。</p>
+<figure id="res-fig-read-sky-opening" data-want="res-read-sky-opening">
+<figcaption>閱讀室的書架，480 × 270 的裁切，放大四倍並調亮。前三格的天空用固定的平行光束，\(d=8,16,32\)，共 \(2d^2\) 束：束數少時，背板上有幾道斜的亮條。第四格是預設，每點 16 個方向，亮條換成了顆粒。最後是參考。版本 62ddfcdd。</figcaption>
+</figure>
+<p>兩種做法誰比較好，要看場景與在意哪一種誤差。1920 × 1080 的閱讀室改用取樣之後，區塊誤差同樣是 4.5%，逐像素誤差從 10.7% 升到 14.6%；拱廊的區塊誤差從 5.0% 降到 4.7%，逐像素誤差從 10.1% 升到 11.3%。線數也是如此。閱讀室的光束大多一查圖就有答案，改成取樣之後，每像素多了約 7 條線段。拱廊的柱子與花瓶讓圖常常不確定，每次都要補一條線，取樣反而略省。</p>
+<p id="r-def-sky-layers">用光束時，圖只記得第一個碰到的東西。接收點自己的格子若有更近的薄片，例如椅背，就要把它投影到同一個方向格上，再從受光的部分扣掉。</p>
+<figure id="r-fig-sky" data-fig="read-sky-layers">
+<figcaption>淺色條帶是遠層圖留下的開口，深色錐是從接收點投影的局部遮擋。首層屬於別的 cell 時，重疊的錐只扣一次。</figcaption>
+</figure>
+
+<h3 id="r-finite">面光源：直接積分</h3>
+<p>在光源上取點連線永遠可行，只是靠近光源時要取很多點。光源是均勻發光的多邊形時，可以先裁出看得見的部分 \(\Omega\)，再用邊界的公式一次算完：</p>
+\[ M=\int_\Omega\omega\,d\omega=\tfrac12\sum_e\gamma_e\,g_e \]
+<p id="r-def-moment">\(\gamma_e\) 是邊 \(e\) 在接收點張開的角，\(g_e\) 是這條邊與接收點所在平面的單位法線。漫射點收到的照度就是 \(L\,n\cdot M\)。</p>
+<p id="r-closed"><b>例子。</b>接收點正對邊長 2 的正方形中心，距離 1。四條邊各張開 \(\arccos(1/3)\)，\(n\cdot g_e=1/\sqrt2\)，所以</p>
+\[ \frac{n\cdot M}{\pi}=\frac{4\arccos(1/3)}{2\pi\sqrt2}\approx0.554 \]
+<p id="r-def-shadow-union"><b>重疊的影子只能扣一次。</b>從接收點經過遮擋三角形的三條邊各作一個平面，圍出它的影子。逐個裁掉，下一個遮擋物只裁剩下的部分。</p>
+<figure id="r-fig-union" data-fig="read-shadow-union">
+<figcaption>兩片陰影有重疊。逐次裁切後，右圖綠色部分才是要積分的可見支撐。</figcaption>
+</figure>
+<p id="r-def-finite-split"><b>遮擋物的形狀不明時，</b>可以先用外接球把可能被擋的部分 \(U\) 圈出來。確定看得見的 \(P-U\) 直接積分，只在 \(U\) 裡面取樣，查到透過的比例 \(T\)，結果是 \((P-U)+U\,T\)。</p>
+<figure id="r-fig-finite" data-fig="read-finite-lamp">
+<figcaption>外接球把可能受遮擋的部分圈在 \(U\) 內。總投影立體角為 \(P\)，確定可見的 \(P-U\) 直接積分。</figcaption>
+</figure>
+<p id="r-def-surface-lamp"><b>同一盞燈也可能被續線碰到。</b>令續線在某個方向的密度是 \(p\)，連線的密度是 \(b\)。碰到的那一份乘 \(p/(p+b)\)，連線的那一份乘 \(b/(p+b)\)，兩份相加還是原來的光。</p>
+<figure id="r-fig-surflamp" data-fig="read-surface-lamp-split">
+<figcaption>藍色是命中發光的份額，綠色是直接連線的份額。這兩條曲線分配同一份表面發光。</figcaption>
+</figure>
+<p id="res-read-parts">下面兩張圖各切換一項處理，是 2026-12-14 的版本用 Rank 讀出的，只用來看現象，不和第 <a class="ref" href="#res-results"></a> 節的數字比較。</p>
+<figure id="res-fig-read-finite-lamp" data-want="res-read-finite-lamp">
+<figcaption>大燈下的漫射球，1920 × 1080。面燈未受遮擋的部分，分別用中心值估算和精確積分。</figcaption>
+</figure>
+<figure id="res-fig-read-surface-lamp" data-want="res-read-surface-lamp">
+<figcaption>四顆球裡金屬球上的高光，1920 × 1080。比較用一條線帶回面燈的全部貢獻，與把貢獻分給線和光源連線。</figcaption>
+</figure>

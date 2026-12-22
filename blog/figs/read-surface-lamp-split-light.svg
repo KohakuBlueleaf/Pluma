@@ -765,7 +765,7 @@ L 700 232.724552
 " clip-path="url(#pe86f6a99c1)" style="fill: none; stroke: #1f2328; stroke-width: 1.8; stroke-linecap: round"/>
    </g>
    <g id="text_1">
-    <text style="font-weight: 700; font-size: 10.5px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: middle; fill: #1f2328" x="380" y="167.481836" transform="rotate(-0 380 167.481836)">the line keeps p/(p+b) of the lamp it meets</text>
+    <text style="font-weight: 700; font-size: 10.5px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: middle; fill: #1f2328" x="380" y="167.481836" transform="rotate(-0 380 167.481836)">the ray keeps p/(p+b) of the lamp it meets</text>
    </g>
    <g id="text_2">
     <text style="font-weight: 700; font-size: 10.5px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: middle; fill: #1f2328" x="149.6" y="76.281836" transform="rotate(-0 149.6 76.281836)">a connection takes b/(p+b)</text>
@@ -777,7 +777,7 @@ L 700 232.724552
     <text style="font-size: 10.5px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: end; fill: #5d6670" x="700" y="265.883359" transform="rotate(-0 700 265.883359)">direction</text>
    </g>
    <g id="text_5">
-    <text style="font-size: 10px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="60" y="290.717188" transform="rotate(-0 60 290.717188)">p: the line's density toward this direction</text>
+    <text style="font-size: 10px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="60" y="290.717188" transform="rotate(-0 60 290.717188)">p: the ray's density toward this direction</text>
    </g>
    <g id="text_6">
     <text style="font-size: 10px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="60" y="306.76875" transform="rotate(-0 60 306.76875)">b: a lower bound of the lamps' proposal density</text>

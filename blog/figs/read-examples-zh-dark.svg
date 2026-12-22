@@ -339,10 +339,10 @@ L 350 130
 " clip-path="url(#p28ecab4bb1)" style="fill: none; stroke: #e6e8eb; stroke-width: 2.2; stroke-linecap: round"/>
    </g>
    <g id="text_1">
-    <text style="font-weight: 700; font-size: 12.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="16" y="27.961914" transform="rotate(-0 16 27.961914)">平滑:f(u) = 1 + ½ cos(2πu₁)</text>
+    <text style="font-weight: 700; font-size: 12.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="16" y="27.961914" transform="rotate(-0 16 27.961914)" letter-spacing="-0.020em">平滑：f(u) = 1 + ½ cos(2πu₁)</text>
    </g>
    <g id="text_2">
-    <text style="font-weight: 700; font-size: 12.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="392" y="28.042969" transform="rotate(-0 392 28.042969)">窄的亮區:測度 1/8,值 8</text>
+    <text style="font-weight: 700; font-size: 12.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="392" y="28.042969" transform="rotate(-0 392 28.042969)" letter-spacing="-0.067em">窄的亮區：測度 1/8，值 8</text>
    </g>
    <g id="patch_28">
     <path d="M 100.45 151.950483 
@@ -413,10 +413,10 @@ z
     <text style="font-weight: 700; font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #199e70" x="40" y="65.25" transform="rotate(-0 40 65.25)">真值 1  (- - -)</text>
    </g>
    <g id="text_4">
-    <text style="font-weight: 700; font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #3987e5" x="40" y="285.25" transform="rotate(-0 40 285.25)">rank,N ≥ 2:任何位移都是 1(餘弦相消)</text>
+    <text style="font-weight: 700; font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #3987e5" x="40" y="285.25" transform="rotate(-0 40 285.25)" letter-spacing="-0.060em">rank,N ≥ 2：任何位移都是 1（餘弦相消）</text>
    </g>
    <g id="text_5">
-    <text style="font-weight: 700; font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #d95926" x="40" y="301.795313" transform="rotate(-0 40 301.795313)">一個中心值:½</text>
+    <text style="font-weight: 700; font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #d95926" x="40" y="301.795313" transform="rotate(-0 40 301.795313)">一個中心值：½</text>
    </g>
    <g id="text_6">
     <text style="font-weight: 700; font-size: 11px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: middle; fill: #e6e8eb" x="617" y="104.063984" transform="rotate(-0 617 104.063984)">8</text>
@@ -474,7 +474,7 @@ z
 " clip-path="url(#p28ecab4bb1)" style="fill: #3987e5; stroke: #0d1117; stroke-width: 1.4; stroke-linejoin: miter"/>
    </g>
    <g id="text_7">
-    <text style="font-weight: 700; font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="408" y="199.795312" transform="rotate(-0 408 199.795312)">四個點都沒中:0</text>
+    <text style="font-weight: 700; font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="408" y="199.795312" transform="rotate(-0 408 199.795312)">四個點都沒中：0</text>
    </g>
    <g id="patch_37">
     <path d="M 427 219.5 
@@ -529,13 +529,13 @@ z
 " clip-path="url(#p28ecab4bb1)" style="fill: #3987e5; stroke: #0d1117; stroke-width: 1.4; stroke-linejoin: miter"/>
    </g>
    <g id="text_8">
-    <text style="font-weight: 700; font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="408" y="259.795313" transform="rotate(-0 408 259.795313)">一個點中:2</text>
+    <text style="font-weight: 700; font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="408" y="259.795313" transform="rotate(-0 408 259.795313)">一個點中：2</text>
    </g>
    <g id="text_9">
-    <text style="font-weight: 700; font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #199e70" x="408" y="287.239844" transform="rotate(-0 408 287.239844)">知道可見域的投影法:(1/8)×8 = 1</text>
+    <text style="font-weight: 700; font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #199e70" x="408" y="287.239844" transform="rotate(-0 408 287.239844)" letter-spacing="-0.024em">知道可見域的投影法：(1/8)×8 = 1</text>
    </g>
    <g id="text_10">
-    <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #9aa4af" x="408" y="303.285156" transform="rotate(-0 408 303.285156)">對位移取期望是 1,但單次可能是 0</text>
+    <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #9aa4af" x="408" y="303.285156" transform="rotate(-0 408 303.285156)" letter-spacing="-0.028em">對位移取期望是 1，但單次可能是 0</text>
    </g>
   </g>
  </g>

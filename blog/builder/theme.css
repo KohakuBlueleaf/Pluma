@@ -129,7 +129,7 @@ ol.refs .rn { color: var(--mute); font-variant-numeric: tabular-nums }
   /* a picture or a comparison of pictures: the full width, the caption under it (a caption keeps a line of readable length) */
   :is(.look-blog, .look-paper) .flow > figure:has(> .frame.raster) > figcaption { max-width: 50em }
 }
-@media (min-width: 1500px) {
+@media (min-width: 1420px) {
   :is(.look-blog, .look-paper) .shell { display: grid; grid-template-columns: 14em minmax(0, 1fr); column-gap: 2.4em; align-items: start }
   :is(.look-blog, .look-paper) .shell > .titleblock { grid-column: 2; grid-row: 1 }
   :is(.look-blog, .look-paper) .shell > .side { grid-column: 1; grid-row: 1 / span 2; position: sticky; top: 20px; align-self: start; max-height: calc(100vh - 40px); overflow-y: auto; scrollbar-width: thin; font-size: .8em; padding-right: 1em; border-right: 1px solid var(--line) }

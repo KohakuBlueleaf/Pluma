@@ -163,7 +163,7 @@ z
 " clip-path="url(#p0b12c2a882)" style="fill: #1f2328; stroke: #1f2328; stroke-width: 1.6; stroke-linecap: round"/>
    </g>
    <g id="text_1">
-    <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #5d6670" x="40" y="31.240625" transform="rotate(-0 40 31.240625)">細的未知量 u(8 個離開口)</text>
+    <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #5d6670" x="40" y="31.240625" transform="rotate(-0 40 31.240625)" letter-spacing="-0.067em">細的未知量 u（8 個離開口）</text>
    </g>
    <g id="text_2">
     <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: middle; fill: #1f2328" x="116" y="167.929688" transform="rotate(-0 116 167.929688)">r_c = 0.2</text>
@@ -172,7 +172,7 @@ z
     <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: middle; fill: #1f2328" x="276" y="167.929688" transform="rotate(-0 276 167.929688)">r_c = 0.2</text>
    </g>
    <g id="text_4">
-    <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="210" y="129.819531" transform="rotate(-0 210 129.819531)">R:加進各塊</text>
+    <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="210" y="129.819531" transform="rotate(-0 210 129.819531)">R：加進各塊</text>
    </g>
    <g id="text_5">
     <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: middle; fill: #1f2328" x="545" y="143.240625" transform="rotate(-0 545 143.240625)">粗的小系統 A_c e_c = r_c(2 × 2)</text>
@@ -181,10 +181,10 @@ z
     <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: middle; fill: #eb6834" x="545" y="165.197578" transform="rotate(-0 545 165.197578)">e_c = A_c^-1 r_c</text>
    </g>
    <g id="text_7">
-    <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="555" y="111.8" transform="rotate(-0 555 111.8)">P:依測度份額分回去</text>
+    <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="555" y="111.8" transform="rotate(-0 555 111.8)">P：依測度份額分回去</text>
    </g>
    <g id="text_8">
-    <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: middle; fill: #5d6670" x="380" y="233.449414" transform="rotate(-0 380 233.449414)">普通一輪 u' = T u + b,再 u &lt;- u' + P e_c</text>
+    <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: middle; fill: #5d6670" x="380" y="233.449414" transform="rotate(-0 380 233.449414)" letter-spacing="-0.013em">普通一輪 u' = T u + b，再 u &lt;- u' + P e_c</text>
    </g>
   </g>
  </g>

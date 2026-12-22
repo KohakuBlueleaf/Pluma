@@ -436,7 +436,7 @@ z
     <text style="font-weight: 700; font-size: 13px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="16" y="31.691797" transform="rotate(-0 16 31.691797)">path tracing</text>
    </g>
    <g id="text_2">
-    <text style="font-weight: 700; font-size: 13px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="388" y="32.914609" transform="rotate(-0 388 32.914609)">Pluma:一個 cell</text>
+    <text style="font-weight: 700; font-size: 13px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="388" y="32.914609" transform="rotate(-0 388 32.914609)" letter-spacing="-0.038em">Pluma：一個 cell</text>
    </g>
    <g id="patch_19">
     <path d="M 80 284 
@@ -470,7 +470,7 @@ z
     <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: middle; fill: #5d6670" x="326" y="41.985078" transform="rotate(-0 326 41.985078)">燈</text>
    </g>
    <g id="text_9">
-    <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #c8412b" x="30" y="66.0425" transform="rotate(-0 30 66.0425)">到這裡的光:未知</text>
+    <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #c8412b" x="30" y="66.0425" transform="rotate(-0 30 66.0425)">到這裡的光：未知</text>
    </g>
    <g id="patch_20">
     <path d="M 532 218 
@@ -486,31 +486,31 @@ z
 " clip-path="url(#p0d551b4d74)" style="fill: #eb6834; stroke: #ffffff; stroke-width: 1.4; stroke-linejoin: miter"/>
    </g>
    <g id="text_10">
-    <text style="font-weight: 700; font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: middle; fill: #1f2328" x="532" y="66.047422" transform="rotate(-0 532 66.047422)">已知:場在這一格的值</text>
+    <text style="font-weight: 700; font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: middle; fill: #1f2328" x="532" y="66.047422" transform="rotate(-0 532 66.047422)">已知：場在這一格的值</text>
    </g>
    <g id="text_11">
-    <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #5d6670" x="412" y="303.285156" transform="rotate(-0 412 303.285156)">cell 的面,上有位置格</text>
+    <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #5d6670" x="412" y="303.285156" transform="rotate(-0 412 303.285156)" letter-spacing="-0.038em">cell 的面，上有位置格</text>
    </g>
    <g id="text_12">
-    <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #5d6670" x="412" y="320.814844" transform="rotate(-0 412 320.814844)">斜線:cell 自己的內容  ·  橘色:多走一小段</text>
+    <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #5d6670" x="412" y="320.814844" transform="rotate(-0 412 320.814844)" letter-spacing="-0.038em">斜線：cell 自己的內容  ·  橘色：多走一小段</text>
    </g>
    <g id="text_13">
-    <text style="font-weight: 700; font-size: 11.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="16" y="368.364609" transform="rotate(-0 16 368.364609)">進:一個點</text>
+    <text style="font-weight: 700; font-size: 11.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="16" y="368.364609" transform="rotate(-0 16 368.364609)">進：一個點</text>
    </g>
    <g id="text_14">
-    <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="16" y="389.423164" transform="rotate(-0 16 389.423164)">做:沿路徑一直走,到碰上燈為止</text>
+    <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="16" y="389.423164" transform="rotate(-0 16 389.423164)" letter-spacing="-0.067em">做：沿路徑一直走，到碰上燈為止</text>
    </g>
    <g id="text_15">
-    <text style="font-weight: 700; font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="16" y="408.585" transform="rotate(-0 16 408.585)">出:光的一個樣本,帶雜訊</text>
+    <text style="font-weight: 700; font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="16" y="408.585" transform="rotate(-0 16 408.585)">出：光的一個樣本，帶雜訊</text>
    </g>
    <g id="text_16">
-    <text style="font-weight: 700; font-size: 11.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="388" y="368.346641" transform="rotate(-0 388 368.346641)">進:一個點、cell 的面、解好的場</text>
+    <text style="font-weight: 700; font-size: 11.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="388" y="368.346641" transform="rotate(-0 388 368.346641)" letter-spacing="-0.028em">進：一個點、cell 的面、解好的場</text>
    </g>
    <g id="text_17">
-    <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="388" y="389.449414" transform="rotate(-0 388 389.449414)">做:每個方向停在面上並查場,或碰到 cell 自己的內容</text>
+    <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="388" y="389.449414" transform="rotate(-0 388 389.449414)" letter-spacing="-0.036em">做：每個方向停在面上並查場，或碰到 cell 自己的內容</text>
    </g>
    <g id="text_18">
-    <text style="font-weight: 700; font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="388" y="408.621094" transform="rotate(-0 388 408.621094)">出:從場讀到的光,加上被內容擋住的份額</text>
+    <text style="font-weight: 700; font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="388" y="408.621094" transform="rotate(-0 388 408.621094)" letter-spacing="-0.053em">出：從場讀到的光，加上被內容擋住的份額</text>
    </g>
   </g>
  </g>

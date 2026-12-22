@@ -59,12 +59,12 @@ L 302.163772 136.08341
    <g id="line2d_2">
     <path d="M 509.482116 258 
 L 480 272 
-" clip-path="url(#p8a3476c9ae)" style="fill: none; stroke-dasharray: 2,2; stroke-dashoffset: 0; stroke: #2a78d6; stroke-opacity: 0.9; stroke-linecap: round"/>
+" clip-path="url(#p8a3476c9ae)" style="fill: none; stroke-dasharray: 2,2; stroke-dashoffset: 0; stroke: #b8650a; stroke-opacity: 0.9; stroke-linecap: round"/>
    </g>
    <g id="line2d_3">
     <path d="M 550 46 
 L 685 92.624394 
-" clip-path="url(#p8a3476c9ae)" style="fill: none; stroke-dasharray: 2,2; stroke-dashoffset: 0; stroke: #eb6834; stroke-opacity: 0.9; stroke-linecap: round"/>
+" clip-path="url(#p8a3476c9ae)" style="fill: none; stroke-dasharray: 2,2; stroke-dashoffset: 0; stroke: #2f5fb3; stroke-opacity: 0.9; stroke-linecap: round"/>
    </g>
    <g id="patch_4">
     <path d="M 30 234 
@@ -647,7 +647,7 @@ L 301.556372 108.881356
 L 301.057955 107.254237 
 L 300.539238 105.627119 
 z
-" clip-path="url(#p8a3476c9ae)" style="fill: #cbd9e6; stroke: #1f2328; stroke-width: 1.6; stroke-linejoin: miter"/>
+" clip-path="url(#p8a3476c9ae)" style="fill: #e7d5bd; stroke: #1f2328; stroke-width: 1.6; stroke-linejoin: miter"/>
    </g>
    <g id="line2d_32">
     <path d="M 513.897017 234 
@@ -657,12 +657,12 @@ L 70 62
    <g id="line2d_33">
     <path d="M 30 334 
 L 56 334 
-" clip-path="url(#p8a3476c9ae)" style="fill: none; stroke: #2a78d6; stroke-width: 2.6; stroke-linecap: round"/>
+" clip-path="url(#p8a3476c9ae)" style="fill: none; stroke: #b8650a; stroke-width: 2.6; stroke-linecap: round"/>
    </g>
    <g id="line2d_34">
     <path d="M 152 334 
 L 178 334 
-" clip-path="url(#p8a3476c9ae)" style="fill: none; stroke: #eb6834; stroke-width: 2.6; stroke-linecap: round"/>
+" clip-path="url(#p8a3476c9ae)" style="fill: none; stroke: #2f5fb3; stroke-width: 2.6; stroke-linecap: round"/>
    </g>
    <g id="line2d_35">
     <path d="M 252 334 
@@ -692,45 +692,45 @@ z
 L 295.382699 120.849927 
 L 305.102161 123.228401 
 L 513.897017 234 
-" clip-path="url(#p8a3476c9ae)" style="fill: none; stroke: #2a78d6; stroke-width: 2.6; stroke-linecap: round"/>
+" clip-path="url(#p8a3476c9ae)" style="fill: none; stroke: #b8650a; stroke-width: 2.6; stroke-linecap: round"/>
    </g>
    <g id="line2d_37">
     <path d="M 70 62 
 L 292.600634 139.910222 
 L 307.660902 143.760545 
 L 513.753146 234 
-" clip-path="url(#p8a3476c9ae)" style="fill: none; stroke: #2a78d6; stroke-opacity: 0.5; stroke-width: 1.2; stroke-linecap: round"/>
+" clip-path="url(#p8a3476c9ae)" style="fill: none; stroke: #b8650a; stroke-opacity: 0.5; stroke-width: 1.2; stroke-linecap: round"/>
    </g>
    <g id="line2d_38">
     <path d="M 70 62 
 L 292.303597 159.566579 
 L 307.447858 163.474324 
 L 505.397431 234 
-" clip-path="url(#p8a3476c9ae)" style="fill: none; stroke: #2a78d6; stroke-opacity: 0.5; stroke-width: 1.2; stroke-linecap: round"/>
+" clip-path="url(#p8a3476c9ae)" style="fill: none; stroke: #b8650a; stroke-opacity: 0.5; stroke-width: 1.2; stroke-linecap: round"/>
    </g>
    <g id="line2d_39">
     <path d="M 70 62 
 L 294.88141 180.687411 
 L 304.635503 183.064209 
 L 500.655461 234 
-" clip-path="url(#p8a3476c9ae)" style="fill: none; stroke: #2a78d6; stroke-opacity: 0.5; stroke-width: 1.2; stroke-linecap: round"/>
+" clip-path="url(#p8a3476c9ae)" style="fill: none; stroke: #b8650a; stroke-opacity: 0.5; stroke-width: 1.2; stroke-linecap: round"/>
    </g>
    <g id="line2d_40">
     <path d="M 44 196 
 L 296.760424 114.94955 
 L 303.056692 114.239339 
 L 690 98.624394 
-" clip-path="url(#p8a3476c9ae)" style="fill: none; stroke: #eb6834; stroke-width: 2.4; stroke-linecap: round"/>
+" clip-path="url(#p8a3476c9ae)" style="fill: none; stroke: #2f5fb3; stroke-width: 2.4; stroke-linecap: round"/>
    </g>
    <g id="patch_47">
     <path d="M 303.056692 114.239339 
 Q 409.466102 109.945229 513.194412 105.759314 
-" clip-path="url(#p8a3476c9ae)" style="fill: none; stroke: #eb6834; stroke-width: 2.4; stroke-linecap: round"/>
+" clip-path="url(#p8a3476c9ae)" style="fill: none; stroke: #2f5fb3; stroke-width: 2.4; stroke-linecap: round"/>
     <path d="M 508.709282 103.738519 
 L 513.194412 105.759314 
 L 508.886698 108.134941 
 z
-" clip-path="url(#p8a3476c9ae)" style="fill: #eb6834; stroke: #eb6834; stroke-width: 2.4; stroke-linecap: round"/>
+" clip-path="url(#p8a3476c9ae)" style="fill: #2f5fb3; stroke: #2f5fb3; stroke-width: 2.4; stroke-linecap: round"/>
    </g>
    <g id="line2d_41">
     <path d="M 30 234 
@@ -774,7 +774,7 @@ L 708 102.2
 L 690 102.2 
 L 690 80.8 
 z
-" clip-path="url(#p8a3476c9ae)" style="fill: none; stroke: #eb6834; stroke-width: 1.8; stroke-linejoin: miter"/>
+" clip-path="url(#p8a3476c9ae)" style="fill: none; stroke: #2f5fb3; stroke-width: 1.8; stroke-linejoin: miter"/>
    </g>
    <g id="patch_50">
     <path d="M 23 186 
@@ -804,22 +804,22 @@ z
     <text style="font-weight: 700; font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: middle; fill: #1f2328" x="235" y="26.047422" transform="rotate(-0 235 26.047422)">地板這一點到燈的直線</text>
    </g>
    <g id="text_7">
-    <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: middle; fill: #1f2328" x="235" y="40.449414" transform="rotate(-0 235 40.449414)">穿過玻璃:直線穿透率 = 0,</text>
+    <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: middle; fill: #1f2328" x="235" y="40.449414" transform="rotate(-0 235 40.449414)" letter-spacing="-0.033em">穿過玻璃：直線穿透率 = 0,</text>
    </g>
    <g id="text_8">
     <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: middle; fill: #1f2328" x="235" y="56.037578" transform="rotate(-0 235 56.037578)">光不從這條線來</text>
    </g>
    <g id="text_9">
-    <text style="font-weight: 700; font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: middle; fill: #2a78d6" x="420" y="289.354258" transform="rotate(-0 420 289.354258)">光沿彎折的線來,落進</text>
+    <text style="font-weight: 700; font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: middle; fill: #b8650a" x="420" y="289.354258" transform="rotate(-0 420 289.354258)">光沿彎折的線來，落進</text>
    </g>
    <g id="text_10">
-    <text style="font-weight: 700; font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: middle; fill: #2a78d6" x="420" y="304.974414" transform="rotate(-0 420 304.974414)">地板的 cell 的場:焦散</text>
+    <text style="font-weight: 700; font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: middle; fill: #b8650a" x="420" y="304.974414" transform="rotate(-0 420 304.974414)" letter-spacing="-0.036em">地板的 cell 的場：焦散</text>
    </g>
    <g id="text_11">
-    <text style="font-weight: 700; font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: middle; fill: #eb6834" x="520" y="25.380508" transform="rotate(-0 520 25.380508)">相機的線在透鏡裡折彎,讀牆的 cell 的場:</text>
+    <text style="font-weight: 700; font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: middle; fill: #2f5fb3" x="520" y="25.380508" transform="rotate(-0 520 25.380508)" letter-spacing="-0.043em">相機的線在透鏡裡折彎，讀牆的 cell 的場：</text>
    </g>
    <g id="text_12">
-    <text style="font-weight: 700; font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: middle; fill: #eb6834" x="520" y="40.375586" transform="rotate(-0 520 40.375586)">影像是銳利的(光線),亮度是場的</text>
+    <text style="font-weight: 700; font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: middle; fill: #2f5fb3" x="520" y="40.375586" transform="rotate(-0 520 40.375586)" letter-spacing="-0.094em">影像是銳利的（光線），亮度是場的</text>
    </g>
    <g id="text_13">
     <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="62" y="338.0425" transform="rotate(-0 62 338.0425)">燈這一側的線</text>
@@ -828,16 +828,16 @@ z
     <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="184" y="338.000664" transform="rotate(-0 184 338.000664)">相機的線</text>
    </g>
    <g id="text_15">
-    <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="284" y="337.418242" transform="rotate(-0 284 337.418242)">直線(穿過玻璃的穿透率為 0)</text>
+    <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="284" y="337.418242" transform="rotate(-0 284 337.418242)" letter-spacing="-0.067em">直線（穿過玻璃的穿透率為 0）</text>
    </g>
    <g id="text_16">
-    <text style="font-weight: 700; font-size: 11.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="14" y="383.70875" transform="rotate(-0 14 383.70875)">透鏡的 cell 回答的是線。一條直線穿過它,什麼也帶不過去;到達地板的光沿著彎折的線走,落進地板的 cell 的面格,在那裡以光場保存。</text>
+    <text style="font-weight: 700; font-size: 11.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="14" y="383.70875" transform="rotate(-0 14 383.70875)" letter-spacing="-0.029em">透鏡的 cell 回答的是線。一條直線穿過它，什麼也帶不過去；到達地板的光沿著彎折的線走，落進地板的 cell 的面格，在那裡以光場保存。</text>
    </g>
    <g id="text_17">
-    <text style="font-size: 11.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="14" y="400.771641" transform="rotate(-0 14 400.771641)">相機的線穿過透鏡時同樣折彎,讀到的是牆的 cell 的光場。</text>
+    <text style="font-size: 11.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="14" y="400.771641" transform="rotate(-0 14 400.771641)" letter-spacing="-0.017em">相機的線穿過透鏡時同樣折彎，讀到的是牆的 cell 的光場。</text>
    </g>
    <g id="text_18">
-    <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #5d6670" x="14" y="429.43875" transform="rotate(-0 14 429.43875)">示意的側視圖。線依 Snell 定律追(折射率 1.5);地板放在追出的光束最窄處;亮度條是示意。</text>
+    <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #5d6670" x="14" y="429.43875" transform="rotate(-0 14 429.43875)" letter-spacing="-0.041em">示意的側視圖。線依 Snell 定律追（折射率 1.5）；地板放在追出的光束最窄處；亮度條是示意。</text>
    </g>
    <g id="patch_52">
     <path d="M 513.897017 229.8 
@@ -850,7 +850,7 @@ C 510.139555 236.182235 509.697017 235.113853 509.697017 234
 C 509.697017 232.886147 510.139555 231.817765 510.927168 231.030152 
 C 511.714781 230.242538 512.783164 229.8 513.897017 229.8 
 z
-" clip-path="url(#p8a3476c9ae)" style="fill: #eb6834; stroke: #ffffff; stroke-linejoin: miter"/>
+" clip-path="url(#p8a3476c9ae)" style="fill: #2f5fb3; stroke: #ffffff; stroke-linejoin: miter"/>
    </g>
    <g id="patch_53">
     <path d="M 690 94.624394 
@@ -863,7 +863,7 @@ C 686.421465 100.702714 686 99.685207 686 98.624394
 C 686 97.563582 686.421465 96.546075 687.171573 95.795967 
 C 687.921681 95.04586 688.939188 94.624394 690 94.624394 
 z
-" clip-path="url(#p8a3476c9ae)" style="fill: #eb6834; stroke: #ffffff; stroke-linejoin: miter"/>
+" clip-path="url(#p8a3476c9ae)" style="fill: #2f5fb3; stroke: #ffffff; stroke-linejoin: miter"/>
    </g>
    <g id="line2d_43">
     <path d="M 286.163772 142.08341 

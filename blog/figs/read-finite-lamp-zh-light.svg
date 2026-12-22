@@ -212,16 +212,16 @@ z
 " clip-path="url(#p04c2460236)" style="fill: #eda100; stroke: #ffffff; stroke-width: 1.4; stroke-linejoin: miter"/>
    </g>
    <g id="text_2">
-    <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #5d6670" x="372" y="37.396914" transform="rotate(-0 372 37.396914)">面光源(一個三角形面格)</text>
+    <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #5d6670" x="372" y="37.396914" transform="rotate(-0 372 37.396914)">面光源（一個三角形面格）</text>
    </g>
    <g id="text_3">
-    <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #5d6670" x="510" y="203.245313" transform="rotate(-0 510 203.245313)">一個圖沒有表示的 cell(外接球)</text>
+    <text style="font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #5d6670" x="510" y="203.245313" transform="rotate(-0 510 203.245313)" letter-spacing="-0.056em">一個圖沒有表示的 cell（外接球）</text>
    </g>
    <g id="text_4">
-    <text style="font-weight: 700; font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1baf7a" x="198.75797" y="85.229688" transform="rotate(-0 198.75797 85.229688)">M − U:確定可見,精確積分</text>
+    <text style="font-weight: 700; font-size: 10px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1baf7a" x="198.75797" y="85.229688" transform="rotate(-0 198.75797 85.229688)" letter-spacing="-0.067em">M − U：確定可見，精確積分</text>
    </g>
    <g id="text_5">
-    <text style="font-weight: 700; font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #eb6834" x="16" y="309.364922" transform="rotate(-0 16 309.364922)">U:可能被擋,取一個點,只有透過率 T 是隨機的</text>
+    <text style="font-weight: 700; font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #eb6834" x="16" y="309.364922" transform="rotate(-0 16 309.364922)" letter-spacing="-0.062em">U：可能被擋，取一個點，只有透過率 T 是隨機的</text>
    </g>
    <g id="text_6">
     <text style="font-weight: 700; font-size: 11.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #1f2328" x="16" y="339.74918" transform="rotate(-0 16 339.74918)">估計 = (M − U) + U · T</text>

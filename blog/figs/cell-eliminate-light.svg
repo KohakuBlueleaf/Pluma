@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="300" viewBox="0 0 860 300" font-family="'Noto Sans TC','PingFang TC','Microsoft JhengHei','Noto Sans',system-ui,sans-serif">
+<defs><marker id="m5d6670" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#5d6670"/></marker><marker id="mb8650a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#b8650a"/></marker><marker id="mc2453a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#c2453a"/></marker><marker id="m1f2328" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#1f2328"/></marker></defs>
+<rect x="80" y="50" width="250" height="190" rx="4" fill="none" stroke="#5d6670" stroke-width="1.6" stroke-dasharray="7 5"/>
+<text x="205" y="30" fill="#1f2328" font-size="14" text-anchor="middle" font-weight="600">inside the cell</text>
+<text x="38" y="150" fill="#1f2328" font-size="18" text-anchor="middle" font-style="italic">x</text>
+<text x="374" y="150" fill="#1f2328" font-size="18" text-anchor="middle" font-style="italic">y</text>
+<path d="M50,80L360,80" fill="none" stroke="#5d6670" stroke-width="2" marker-end="url(#m5d6670)"/>
+<text x="205" y="72" fill="#5d6670" font-size="14" text-anchor="middle" font-style="italic">P₀</text>
+<rect x="150" y="196" width="110" height="16" fill="#d9d4c8"/><rect x="246" y="112" width="14" height="84" fill="#d9d4c8"/>
+<path d="M50,128L186,194" fill="none" stroke="#b8650a" stroke-width="2" marker-end="url(#mb8650a)"/>
+<path d="M190,194L244,150" fill="none" stroke="#b8650a" stroke-width="2" marker-end="url(#mb8650a)"/>
+<path d="M244,146L360,116" fill="none" stroke="#b8650a" stroke-width="2" marker-end="url(#mb8650a)"/>
+<text x="112" y="150" fill="#b8650a" font-size="14" text-anchor="middle" font-style="italic">B</text>
+<text x="212" y="160" fill="#b8650a" font-size="14" text-anchor="middle" font-style="italic">K</text>
+<text x="300" y="122" fill="#b8650a" font-size="14" text-anchor="middle" font-style="italic">E</text>
+<circle cx="168" cy="204" r="5" fill="#c2453a"/>
+<path d="M172,200L360,176" fill="none" stroke="#c2453a" stroke-width="2" marker-end="url(#mc2453a)"/>
+<text x="300" y="176" fill="#c2453a" font-size="14" text-anchor="middle" font-style="italic">e</text>
+<text x="205" y="268" fill="#5d6670" font-size="13" text-anchor="middle">straight through, one or more events, own emission</text>
+<path d="M410,145L486,145" fill="none" stroke="#1f2328" stroke-width="2.4" marker-end="url(#m1f2328)"/>
+<text x="448" y="128" fill="#1f2328" font-size="13" text-anchor="middle">eliminate z</text>
+<rect x="540" y="50" width="250" height="190" rx="4" fill="none" stroke="#5d6670" stroke-width="1.6" stroke-dasharray="7 5"/>
+<text x="665" y="30" fill="#1f2328" font-size="14" text-anchor="middle" font-weight="600">what the neighbours see</text>
+<text x="500" y="150" fill="#1f2328" font-size="18" text-anchor="middle" font-style="italic">x</text>
+<text x="834" y="150" fill="#1f2328" font-size="18" text-anchor="middle" font-style="italic">y</text>
+<rect x="590" y="92" width="150" height="46" rx="4" fill="#b8650a" fill-opacity=".18" stroke="#b8650a"/><rect x="590" y="168" width="150" height="40" rx="4" fill="#c2453a" fill-opacity=".16" stroke="#c2453a"/>
+<text x="665" y="121" fill="#1f2328" font-size="19" text-anchor="middle" font-style="italic">M</text>
+<text x="665" y="194" fill="#1f2328" font-size="19" text-anchor="middle" font-style="italic">s</text>
+<path d="M512,115L586,115" fill="none" stroke="#1f2328" stroke-width="2" marker-end="url(#m1f2328)"/>
+<path d="M740,115L820,115" fill="none" stroke="#1f2328" stroke-width="2" marker-end="url(#m1f2328)"/>
+<path d="M740,188L820,160" fill="none" stroke="#c2453a" stroke-width="2" marker-end="url(#mc2453a)"/>
+<text x="665" y="268" fill="#1f2328" font-size="15" text-anchor="middle" font-style="italic">y = M x + s</text>
+</svg>

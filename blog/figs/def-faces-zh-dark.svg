@@ -147,19 +147,19 @@ z
 " clip-path="url(#pbe469c7003)" style="fill: none; stroke: #e6e8eb; stroke-width: 1.6; stroke-linejoin: miter"/>
    </g>
    <g id="text_1">
-    <text style="font-weight: 700; font-size: 11.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="40" y="27.731211" transform="rotate(-0 40 27.731211)">地板的面,從上方看</text>
+    <text style="font-weight: 700; font-size: 11.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="40" y="27.731211" transform="rotate(-0 40 27.731211)">地板的面，從上方看</text>
    </g>
    <g id="text_2">
-    <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="432" y="67.4125" transform="rotate(-0 432 67.4125)">共用的部分(與盒子)</text>
+    <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="432" y="67.4125" transform="rotate(-0 432 67.4125)">共用的部分（與盒子）</text>
    </g>
    <g id="text_3">
-    <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="432" y="97.4125" transform="rotate(-0 432 97.4125)">露出的部分(與空的空間)</text>
+    <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="432" y="97.4125" transform="rotate(-0 432 97.4125)">露出的部分（與空的空間）</text>
    </g>
    <g id="text_4">
     <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="432" y="128.01625" transform="rotate(-0 432 128.01625)">哪一邊都不面向的位置格</text>
    </g>
    <g id="text_5">
-    <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="432" y="159.4125" transform="rotate(-0 432 159.4125)">沿盒子側面的平面切開(M2)</text>
+    <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="432" y="159.4125" transform="rotate(-0 432 159.4125)">沿盒子側面的平面切開</text>
    </g>
    <g id="text_6">
     <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #e6e8eb" x="432" y="190.006406" transform="rotate(-0 432 190.006406)">cell 自己的網格單元</text>
@@ -168,7 +168,7 @@ z
     <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #9aa4af" x="400" y="234.000664" transform="rotate(-0 400 234.000664)">位置格 = 一個網格單元、一個部分、一個接觸類別的</text>
    </g>
    <g id="text_8">
-    <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #9aa4af" x="400" y="248.381328" transform="rotate(-0 400 248.381328)">一個連通分量(M1)</text>
+    <text style="font-size: 10.5px; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Inter, Helvetica, Arial, sans-serif; text-anchor: start; fill: #9aa4af" x="400" y="248.381328" transform="rotate(-0 400 248.381328)">一個連通分量</text>
    </g>
   </g>
  </g>

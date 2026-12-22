@@ -61,27 +61,27 @@ L 210 150
    <g id="line2d_2">
     <path d="M 60 105 
 L 360 105 
-" clip-path="url(#p164a79372d)" style="fill: none; stroke: #2a78d6; stroke-width: 2.4; stroke-linecap: round"/>
+" clip-path="url(#p164a79372d)" style="fill: none; stroke: #b8650a; stroke-width: 2.4; stroke-linecap: round"/>
    </g>
    <g id="patch_5">
     <path d="M 20 105 
 Q 40 105 57.316718 105 
-" clip-path="url(#p164a79372d)" style="fill: none; stroke: #2a78d6; stroke-width: 2.4; stroke-linecap: round"/>
+" clip-path="url(#p164a79372d)" style="fill: none; stroke: #b8650a; stroke-width: 2.4; stroke-linecap: round"/>
     <path d="M 53.316718 103 
 L 57.316718 105 
 L 53.316718 107 
 z
-" clip-path="url(#p164a79372d)" style="fill: #2a78d6; stroke: #2a78d6; stroke-width: 2.4; stroke-linecap: round"/>
+" clip-path="url(#p164a79372d)" style="fill: #b8650a; stroke: #b8650a; stroke-width: 2.4; stroke-linecap: round"/>
    </g>
    <g id="patch_6">
     <path d="M 360 105 
 Q 390 105 417.316718 105 
-" clip-path="url(#p164a79372d)" style="fill: none; stroke: #2a78d6; stroke-width: 2.4; stroke-linecap: round"/>
+" clip-path="url(#p164a79372d)" style="fill: none; stroke: #b8650a; stroke-width: 2.4; stroke-linecap: round"/>
     <path d="M 413.316718 103 
 L 417.316718 105 
 L 413.316718 107 
 z
-" clip-path="url(#p164a79372d)" style="fill: #2a78d6; stroke: #2a78d6; stroke-width: 2.4; stroke-linecap: round"/>
+" clip-path="url(#p164a79372d)" style="fill: #b8650a; stroke: #b8650a; stroke-width: 2.4; stroke-linecap: round"/>
    </g>
    <g id="text_1">
     <text style="font-size: 10px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: middle; fill: #1f2328" x="135" y="208.69375" transform="rotate(-0 135 208.69375)">box 1  collision share 0.39 w</text>
@@ -90,7 +90,7 @@ z
     <text style="font-size: 10px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: middle; fill: #1f2328" x="285" y="208.69375" transform="rotate(-0 285 208.69375)">box 2  collision share 0.24 w</text>
    </g>
    <g id="text_3">
-    <text style="font-size: 10px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: start; fill: #2a78d6" x="440" y="111.010156" transform="rotate(-0 440 111.010156)">passes uncollided: line, weight w e^{-sL} = 0.37 w</text>
+    <text style="font-size: 10px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: start; fill: #b8650a" x="440" y="111.010156" transform="rotate(-0 440 111.010156)">passes uncollided: ray, weight w e^{-sL} = 0.37 w</text>
    </g>
    <g id="text_4">
     <text style="font-size: 10px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: start; fill: #5d6670" x="14" y="42.678125" transform="rotate(-0 14 42.678125)">sigma_t = 1, each box 0.5 long</text>

@@ -1,0 +1,57 @@
+<h2 id="app-directions" class="appendix">Two direction integrals: Rank and the finite angular domain</h2>
+<p>The reads of Section <a class="ref" href="#s-readout"></a> leave smooth light to the field and send only a few rays per pixel. The other idea is that every pixel integrates the whole hemisphere carefully. The reference implementation keeps two such reads for comparison.</p>
+
+<h3 id="r-gather">What has to be integrated</h3>
+<p id="r-integrand">A pixel sees a point \(h\) on a surface. The cell uses its own sampling rule to turn a point \(v\) of the unit square into a continuation \(\ell_h(v)\) with weight \(w_h(v)\). The light reflected at this point is</p>
+\[ J(h)=\int_{[0,1)^2}w_h(v)\,B(\ell_h(v))\,dv \]
+<p>where \(B\) is the light where the continuation lands, read from the field directly or after one more expansion. The question is how to use a limited number of rays.</p>
+<figure id="r-fig-miss" data-fig="read-lattice-miss"><figcaption>A small bright region falls between the points of a fixed set. Shifting the set deals with what the quadrature misses; expanding to the next event deals with the error of the stored light at the end.</figcaption></figure>
+<p><b>Rank</b> chooses directions first and then looks at what each ray meets. The <b>finite angular domain</b> first computes how large an angle each visible thing covers, and then estimates how bright each piece is.</p>
+<figure id="r-fig-branch" data-fig="read-branch"><figcaption>One branch of the camera's ray, followed to an event that integrates. Only the order of the quadrature differs at the fork: Rank chooses directions first, the finite angular domain first finds what is visible.</figcaption></figure>
+
+<h3 id="r-alg-rank">Rank</h3>
+<p id="r-def-rank-gather">Arrange \(N=g^2\) points in a square grid and each axis has only \(g\) different positions. Rank gives each axis all \(N\):</p>
+\[ v_j=\operatorname{frac}\left(\left(\frac{j+1/2}{N},\ \frac{(ja\bmod N)+1/2}{N}\right)+\Delta\right),\qquad j=0,\dots,N-1 \]
+<p>When \(a\) and \(N\) are coprime, the \(N\) strata of the second axis are also used once each. \(\Delta\) is a random shift shared by the whole set and uniform on the square, so every point is uniform as well and the mean is unbiased. Each pixel has a \(\Delta\) of its own.</p>
+<figure id="r-fig-rank" data-fig="read-gather-lattice">
+<figcaption>Left: sixteen points with sixteen different positions on each axis. Middle: turned into directions by the cosine law, denser near the normal. Right: fixed directions shared by all pixels, so that rays of one direction are parallel.</figcaption>
+</figure>
+<div class="widget" data-widget="read-knobs" id="w-read-knobs"><noscript><p>\(g\) sets the number of points in a set of directions, reps the repetitions, and lat the camera rays within a pixel.</p></noscript></div>
+<p id="r-def-rank-spectrum"><b>When it goes wrong.</b> Consider a wave \(e^{2\pi i\,q\cdot v}\) on the square, with integer frequency \(q=(q_1,q_2)\) not both zero. Its true mean is zero, while the mean over these points is</p>
+\[ \frac1N\sum_{j}e^{2\pi i\,j(q_1+aq_2)/N}=\begin{cases}1,&amp;q_1+aq_2\equiv0\pmod N\\0,&amp;\text{otherwise}\end{cases} \]
+<p>(times a phase that depends only on the shift). For \(N=16\) and \(a=3\), the frequency \((3,-1)\) satisfies the first line: all sixteen points fall on the same phase and cannot tell crest from trough. For \(N=64\) and \(a=27\), all frequencies with \(|q_1|,|q_2|\le6\) cancel, and the first ones missed are higher, for example \((3,7)\). A good step \(a\) is one that pushes the missed frequencies as high as possible.</p>
+<figure id="r-fig-alias" data-fig="read-rank-alias">
+<figcaption>Left: the sixteen points. Right: in red, the integer frequencies with \(q_1+3q_2\equiv0\pmod{16}\). For \((3,-1)\), one step along the set leaves the phase of the wave exactly unchanged.</figcaption>
+</figure>
+
+<h3 id="r-alg-angular">The finite angular domain</h3>
+<p id="r-def-angular-decomp">Looking out from \(h\), divide the hemisphere by which piece is seen first. On a diffuse surface, piece \(i\) has the share \(m_i\), its projected solid angle over \(\pi\), which can be computed directly along its boundary; \(a,b\) are the directions of adjacent vertices:</p>
+\[ m=\frac1{2\pi}\left|\sum_{(a,b)}\frac{n\cdot(a\times b)}{|a\times b|}\,\angle(a,b)\right|,\qquad J(h)=\rho_h\sum_i m_iB_i \]
+<figure id="r-fig-ashare" data-fig="read-angular-share">
+<figcaption>The pieces seen from a diffuse point. \(m_i\) is the cosine-weighted share of the hemisphere covered by each. If the radiance within a piece is a constant \(B_i\), the piece contributes \(\rho m_iB_i\).</figcaption>
+</figure>
+<p id="r-def-angular-vector-area">Overlapping occluders must be merged first so that a shadow is not subtracted twice. The shares are exact; the only approximation is that one value \(B_i\) stands for the brightness of a whole piece.</p>
+<p id="r-def-angular-hops">For one more expansion the computation runs backwards: first how bright the reflection of every intermediate piece is, then the sum of these weighted by the shares seen from \(h\). The intermediate step does not depend on the camera and is done once per solution.</p>
+<figure id="r-fig-hops" data-fig="read-two-hop">
+<figcaption>Two expansions computed backwards: first the reflection of each intermediate piece, from the rows at the end and the direct light, then a sum weighted by the shares seen from \(x\). Separate pieces keep the light and dark of one wall apart.</figcaption>
+</figure>
+<p id="r-def-angular-subdivide">A piece whose brightness is uneven has to be cut. If two halves of area \(A_1,A_2\) have the values \(b_1,b_2\), sharing one mean gives a squared error of \(\frac{A_1A_2}{A_1+A_2}|b_1-b_2|^2\), and the program cuts the piece where this is largest first.</p>
+<p id="r-def-angular-certificate">The algorithm needs to know the shape and material of every piece: opaque, diffuse, without texture, and with no fog on the way. Where these conditions fail, the whole integral falls back to ordinary rays.</p>
+
+<h3 id="r-gather-limits">Where the trouble lies</h3>
+<p>Both algorithms make every pixel integrate the whole hemisphere from scratch. Neighbouring pixels that look at the same distant wall obtain nearly the same number and each pays for it. And light this smooth is exactly what the solved field can hold. Flight therefore first asks which share of the light needs rays, and reads the rest from the field.</p>
+<figure id="r-fig-repeat" data-fig="read-repeat"><figcaption>A profile of a floor and one row of pixels. Left: each pixel integrates the hemisphere by itself, and the reflection of the distant wall is estimated over and over. Right: the three kinds of incoming light vary on three different scales. The smooth share is estimated once by the whole row together, while the shadow's edge and the bright spot stay where they are. Schematic.</figcaption></figure>
+
+<h3 id="res-read-integral">Comparison</h3>
+<table id="res-tab-directions">
+<caption>Five scenes, 480 × 270. Each cell gives the error a pixel and the block error (%), and below them the segments a pixel for the whole frame and the equivalent vector operations (in thousands). Rank uses \(g=8\) with one expansion and \(g=4\) with two; the finite angular domain expands twice.</caption>
+<tr><th>read</th><th>two lamps</th><th>slit</th><th>steps</th><th>colour bleeding</th><th>four spheres</th></tr>
+<tr><td>Rank, one expansion</td><td>0.9 / 0.5<br>193; 38.7 k</td><td>8.1 / 5.0<br>193; 38.5 k</td><td>0.8 / 0.3<br>194; 38.6 k</td><td>2.4 / 1.6<br>205; 41.7 k</td><td>7.5 / 1.9<br>944; 178 k</td></tr>
+<tr><td>Rank, two expansions</td><td>3.1 / 0.4<br>97.4; 30.4 k</td><td>21.8 / 4.9<br>97.5; 24.0 k</td><td>3.9 / 0.5<br>97.3; 24.2 k</td><td>6.3 / 1.2<br>105; 28.6 k</td><td>10.8 / 2.9<br>566; 131 k</td></tr>
+<tr><td>finite angular domain</td><td>0.4 / 0.3<br>1.4; 32.4 k</td><td>3.3 / 2.9<br>1.5; 14.9 k</td><td>0.4 / 0.3<br>1.6; 37.4 k</td><td>5.9 / 1.1<br>105; 28.6 k</td><td>10.7 / 3.0<br>567; 131 k</td></tr>
+<tr><td>Flight, default</td><td>0.8 / 0.7<br>1.4; 1.7 k</td><td>6.3 / 5.5<br>1.5; 1.5 k</td><td>1.2 / 1.1<br>1.6; 1.6 k</td><td>2.3 / 1.9<br>15.0; 4.9 k</td><td>10.4 / 6.1<br>33.5; 9.7 k</td></tr>
+<tr><td>Field</td><td>4.6 / 4.4<br>1.4; 1.1 k</td><td>20.5 / 18.8<br>1.5; 1.2 k</td><td>1.9 / 1.7<br>1.6; 1.3 k</td><td>6.8 / 6.4<br>2.1; 2.0 k</td><td>8.3 / 7.5<br>15.9; 5.9 k</td></tr>
+<tr><td>Ray, g = 8, reps = 16</td><td>0.6 / 0.5<br>2,685; 527 k</td><td>5.4 / 4.9<br>2,591; 502 k</td><td>0.5 / 0.3<br>2,412; 469 k</td><td>1.7 / 1.6<br>2,863; 559 k</td><td>3.5 / 1.6<br>4,804; 931 k</td></tr>
+</table>
+<p>In the three scenes that have only opaque diffuse surfaces, the two lamps, the slit and the steps, the finite angular domain is the most accurate: its shares are exact, there is no grain, and it needs hardly any more segments. The price is geometry, with 10 to 23 times the total work of Flight. The colour-bleeding scene and the four spheres do not meet its conditions, so the whole integral falls back to ordinary rays and the result is that of Rank with two expansions. Rank with one expansion has a slightly lower block error than Flight, most clearly for the four spheres (from 6.1% to 1.9%), for 9 to 26 times the work.</p>
+<p id="res-read-exact-s"><b>The excess brightness of the slit.</b> Field, Flight, Rank with one expansion and Ray with 1024 continuations a point are all 4.4% to 4.8% too bright. However many rays are added, it stays, so the bias is in the solved field. Rank with two expansions brings it down to 3.8%, the finite angular domain to 2.0%. The latter also expands twice and yet removes more. How much of this comes from the second expansion, and how much from its recomputing the reflection at the intermediate step, has not been separated.</p>

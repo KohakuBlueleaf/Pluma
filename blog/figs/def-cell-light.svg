@@ -344,7 +344,7 @@ z
     <text style="font-size: 10px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: middle; fill: #5d6670" x="340" y="310.729688" transform="rotate(-0 340 310.729688)">legal: nothing inside makes light except s_c; the column sum of M_c is 0.5 &lt;= 1</text>
    </g>
    <g id="text_10">
-    <text style="font-size: 10px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: middle; fill: #5d6670" x="340" y="328.678125" transform="rotate(-0 340 328.678125)">hand-over H: the neighbour's out-light is this cell's in-light</text>
+    <text style="font-size: 10px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: middle; fill: #5d6670" x="340" y="328.678125" transform="rotate(-0 340 328.678125)">handover H: the neighbour's out-light is this cell's in-light</text>
    </g>
    <g id="text_11">
     <text style="font-size: 9.5px; font-family: Inter, 'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', Helvetica, Arial, sans-serif; text-anchor: end; fill: #1baf7a" x="174" y="246.599883" transform="rotate(-0 174 246.599883)">position bin x direction bin</text>
