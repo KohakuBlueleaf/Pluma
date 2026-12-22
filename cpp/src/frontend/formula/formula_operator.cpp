@@ -163,17 +163,21 @@ namespace bolt {
             e.set = priv;
             e.arrival_class = 0;
             e.values.assign(static_cast<std::size_t>(nL), Colour{});
-            bool emits = false;
+            // The form is the whole of the cell's light or it is not given: where a side emits that is not uniform
+            // (partly covered) the cell's lines carry all of it.
+            bool emits = false, whole = true;
             for (int p = 0; p < patches.count(); ++p) {
                 const Patch& P = patches.patch(p);
-                if (P.uniform && (P.emitted.x > 0.0 || P.emitted.y > 0.0 || P.emitted.z > 0.0)) {
+                const bool lit = P.emitted.x > 0.0 || P.emitted.y > 0.0 || P.emitted.z > 0.0;
+                whole = whole && (P.uniform || !lit);
+                if (P.uniform && lit) {
                     const Real flux = PI * P.measure;
                     e.values[static_cast<std::size_t>(patches.leaving_first(p))] = {
                         P.emitted.x * flux, P.emitted.y * flux, P.emitted.z * flux};
                     emits = true;
                 }
             }
-            if (emits) {
+            if (emits && whole) {
                 op.source.push_back(std::move(e));
             }
             op.arrival = arrival;
