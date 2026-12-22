@@ -16,3 +16,6 @@ bolt_app(frontend/triangles legal_scene bolt_frontend_triangles bolt_backend_ass
 
 bolt_app(frontend/triangles furnace_faces bolt_frontend_triangles bolt_backend_lamp
          bolt_backend_carry bolt_backend_assembly)
+
+bolt_check(frontend/triangles source_forms bolt_frontend_triangles bolt_frontend_emitter bolt_frontend_handmade
+           bolt_backend_assembly bolt_scene)
