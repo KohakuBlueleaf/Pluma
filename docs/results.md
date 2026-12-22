@@ -59,8 +59,8 @@ sample do not. For the toy scenes, `../tools/render_toys.sh` runs `read_scene` o
 | three_rooms | 0.976 | 4.1 % | 1.0 | 12.8 |
 | blog_nextroom | 0.992 | 2.4 % | 13.5 | 11.8 |
 | workshop | 0.988 | 4.7 % | 26.9 | 9.1 |
-| arcade | 0.985 | 5.0 % | 24.8 | 3.6 |
-| reading_room | 1.003 | 4.6 % | 20.1 | 7.4 |
+| arcade | 0.985 | 5.0 % | 24.8 | 6.9 |
+| reading_room | 1.003 | 4.6 % | 20.1 | 12.3 |
 <!-- END results -->
 
 What the table says. The mean of most pictures is within 1.5 % of the reference's. Outside that are the slit, which is too
