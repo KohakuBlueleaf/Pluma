@@ -42,6 +42,9 @@ namespace bolt {
     bool triangle_point_seen(const std::array<Vec3, 3>& p, Vec3 x, Vec2 u, Vec3* point, Real* omega,
                              Vec3* direction = nullptr);
 
+    // Its solid angle alone, 0 where triangle_point_seen gives none.
+    Real triangle_solid_angle(const std::array<Vec3, 3>& p, Vec3 x);
+
     // The point of the triangle at the square point (u, v), uniform in area.
     Vec3 triangle_point(const std::array<Vec3, 3>& p, Real u, Real v);
 

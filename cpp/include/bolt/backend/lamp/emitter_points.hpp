@@ -17,10 +17,12 @@
 namespace bolt {
 
     struct EmitterPointCounts {
-        // false (the default): every piece is ONE bin of its lamp, p = 1, one pencil at its centroid
+        // false (the default): every piece is ONE bin of its lamp, p = `points`, one pencil at its centroid
         // (the lamp's light is its field form; the pencil is the read's, 6.6). true (the COMPARISON
         // setting, every source moved to pencils): the count follows the geometry as below.
         bool pilot = false;
+        // Without the pilot: the points a side of a piece.
+        int points = 1;
         // The count follows the geometry: p = ceil(longest edge / (join d_b)) from the least count
         // the cell declared up to `max_points`; join 0 keeps the declared count.
         Real join = 0.08;

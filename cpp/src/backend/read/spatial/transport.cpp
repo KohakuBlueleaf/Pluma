@@ -13,7 +13,38 @@ namespace bolt {
         Real largest(Colour a) {
             return std::max({a.x, a.y, a.z});
         }
+        bool nonnegative(Colour a) {
+            return a.x >= 0 && a.y >= 0 && a.z >= 0 && std::isfinite(largest(a));
+        }
     }  // namespace
+
+    Real node_spacing(const UnifiedCell& cell) {
+        Real step = 0;
+        for (const auto& f : cell.geometry.faces) {
+            if (f.polygon.empty()) {
+                continue;
+            }
+            Vec2 lo = f.polygon.front(), hi = lo;
+            for (Vec2 p : f.polygon) {
+                lo.x = std::min(lo.x, p.x);
+                lo.y = std::min(lo.y, p.y);
+                hi.x = std::max(hi.x, p.x);
+                hi.y = std::max(hi.y, p.y);
+            }
+            step = std::max({step, (hi.x - lo.x) * length(f.eu) / std::max(1, f.grid.nu),
+                             (hi.y - lo.y) * length(f.ev) / std::max(1, f.grid.nv)});
+        }
+        return step;
+    }
+
+    Real surface_of_line(Vec3 x, Vec3 normal, Vec3 eye, Vec3 forward) {
+        const Vec3 d = x - eye;
+        const Real squared = dot(d, d), f = dot(d, forward), n = std::abs(dot(d, normal));
+        if (!(n > numerics().spatial_min_cosine * std::sqrt(squared)) || !(f > 0)) {
+            return 0;
+        }
+        return f * f * f / n;
+    }
 
     void SpatialSample::decide(const SpatialSample& other) {
         pilot = key() == other.key() && !other.branched && 8 * largest(other.direct) <= largest(field) ? Pilot::FIELD
@@ -21,49 +52,9 @@ namespace bolt {
     }
 
     namespace {
-        // A fixed step in world units, independent of the visible extent and sample density.
-        Real spacing(const UnifiedCell& cell) {
-            Real step = 0;
-            for (const auto& f : cell.geometry.faces) {
-                if (f.polygon.empty()) {
-                    continue;
-                }
-                Vec2 lo = f.polygon.front(), hi = lo;
-                for (Vec2 p : f.polygon) {
-                    lo.x = std::min(lo.x, p.x);
-                    lo.y = std::min(lo.y, p.y);
-                    hi.x = std::max(hi.x, p.x);
-                    hi.y = std::max(hi.y, p.y);
-                }
-                step = std::max({step, (hi.x - lo.x) * length(f.eu) / std::max(1, f.grid.nu),
-                                 (hi.y - lo.y) * length(f.ev) / std::max(1, f.grid.nv)});
-            }
-            return step;
-        }
-
-        // The common factor (image plane step squared) cancels on a single pinhole lattice.
-        Real area(const SpatialSample& s, Vec3 eye, Vec3 forward) {
-            Real squared = 0, f = 0, n = 0;
-            for (int i = 0; i < 3; ++i) {
-                const Real x = Real(s.position[i]) - eye[i];
-                squared += x * x;
-                f += x * forward[i];
-                n += x * s.normal[i];
-            }
-            n = std::abs(n);
-            if (!(n > numerics().spatial_min_cosine * std::sqrt(squared)) || !(f > 0)) {
-                return 0;
-            }
-            return f * f * f / n;
-        }
-
         bool compatible(Colour a, Colour b) {
             return a.x == b.x && a.y == b.y && a.z == b.z;
         }
-        bool nonnegative(Colour a) {
-            return a.x >= 0 && a.y >= 0 && a.z >= 0 && std::isfinite(largest(a));
-        }
-
         // Keep the discrete-path excess at the query. Never use F minus a direct sample.
         Colour broad(const SpatialSample& s) {
             const Real peak = largest(s.continuation), scale = largest(s.field);
@@ -72,7 +63,7 @@ namespace bolt {
 
         bool compose_group(std::span<SpatialSample*> group, const UnifiedCell& cell, const CarryCamera& camera,
                            bool hybrid, ReadStats& stats) {
-            const Real step = spacing(cell);
+            const Real step = node_spacing(cell);
             if (!(step > 0)) {
                 return false;
             }
@@ -85,7 +76,7 @@ namespace bolt {
                     (hybrid && (!nonnegative(s.continuation) || !nonnegative(s.direct)))) {
                     return false;
                 }
-                const Real m = area(s, camera.position, forward);
+                const Real m = surface_of_line(s.position, s.normal, camera.position, forward);
                 if (!(m > 0) || !std::isfinite(m)) {
                     return false;
                 }
@@ -128,111 +119,6 @@ namespace bolt {
         }
     }  // namespace
 
-    void BroadNode::add(Real a, const Colour& continuation, const Colour& field) {
-        mass_ += a;
-        mass2_ += a * a;
-        for (int i = 0; i < 3; ++i) {
-            field_[i] += a * field[i];
-            const Real d = a * (continuation[i] - field[i]);
-            difference_[i] += d;
-            square_[i] += d * d;
-        }
-    }
-
-    Real BroadNode::response(int i) const {
-        // A single independent sample cannot estimate a shared bias. Use the residual second moment to shrink noisy
-        // observations to zero.
-        Real power = 0, noise = 0;
-        for (int c = 0; c < 3; ++c) {
-            const Real d = difference_[c].value();
-            power += d * d;
-            noise += square_[c].value();
-        }
-        const Real mass = mass_.value();
-        const Real trust = power > noise && mass * mass > mass2_.value() ? (power - noise) / power : 0;
-        const Real field = field_[i].value();
-        return field > 0 ? trust * difference_[i].value() / field : 0;
-    }
-
-    BroadLayout::BroadLayout(const Carrier& carrier) : pitch(carrier.count()), barriers(carrier.count()) {
-        for (int i = 0; i < carrier.count(); ++i) {
-            const auto& cell = carrier.cell(i);
-            pitch[i] = spacing(cell);
-            if (cell.abilities.receiver_barriers && pitch[i] > 0) {
-                for (auto& [id, metric] : cell.abilities.receiver_barriers(pitch[i])) {
-                    barriers[i].emplace(id, std::move(metric));
-                }
-            }
-        }
-    }
-
-    // Estimate the low-frequency defect on connected receiver charts. For each
-    // nodal test function, replace only the broad integral, distributing the
-    // correction in proportion to the existing nonnegative angular response.
-    void compose_broad(const BroadLayout& layout, const CarryCamera& camera, std::span<SpatialSample> samples,
-                       ReadStats& stats) {
-        using Key = std::array<int, 5>;
-        std::map<Key, BroadNode> nodes;
-        const auto front = normalize(camera.forward);
-        const auto& pitch = layout.pitch;
-        const auto& barriers = layout.barriers;
-        const auto visit = [&](const SpatialSample& s, auto f) {
-            const auto& maps = barriers[s.cell];
-            const auto found = maps.find(s.chart);
-            const Vec3 x = found == maps.end() ? (Real(1) / pitch[s.cell]) * s.local
-                                               : found->second.lattice(s.local, pitch[s.cell]);
-            int j[3];
-            Real fraction[3];
-            for (int d = 0; d < 3; ++d) {
-                if (!(std::abs(x[d]) < std::numeric_limits<int>::max() / 2))
-                    return;
-                j[d] = int(std::floor(x[d]));
-                fraction[d] = x[d] - j[d];
-            }
-            for (int k = 0; k < 8; ++k) {
-                Key key{s.cell, s.chart, j[0], j[1], j[2]};
-                Real w = 1;
-                for (int d = 0; d < 3; ++d) {
-                    if (k & (1 << d)) {
-                        ++key[2 + d];
-                        w *= fraction[d];
-                    } else
-                        w *= 1 - fraction[d];
-                }
-                if (w > 0)
-                    f(nodes[key], w);
-            }
-        };
-        for (auto& s : samples) {
-            if (s.cell < 0)
-                continue;
-            const Real m = area(s, camera.position, front);
-            if (!(m > 0 && pitch[s.cell] > 0) || !nonnegative(s.continuation)) {
-                s.cell = -1;
-                continue;
-            }
-            visit(s, [&](BroadNode& n, Real w) {
-                n.add(m * w, s.continuation, s.field);
-                ++stats.spatial_links;
-                stats.spatial_operations += 28;
-            });
-        }
-        stats.spatial_nodes += nodes.size();
-        for (auto& s : samples)
-            if (s.cell >= 0) {
-                Real correction[3]{};
-                visit(s, [&](const BroadNode& n, Real w) {
-                    for (int i = 0; i < 3; ++i)
-                        correction[i] += w * n.response(i);
-                    stats.spatial_operations += 9;
-                });
-                const Colour delta{correction[0] * s.field.x, correction[1] * s.field.y, correction[2] * s.field.z};
-                const Colour result = s.result + delta;
-                if (nonnegative(result))
-                    s.result = result;
-            }
-    }
-
     // No pilot or surface-wide switch. A direct-contrast budget controls how much
     // continuation noise is shared. The squared discrepancy is NOT incident light.
     void compose_mixed(const Reader& reader, const Carrier& carrier, const CarryCamera& camera,
@@ -245,12 +131,12 @@ namespace bolt {
         const auto front = normalize(camera.forward);
         for (auto& [key, g] : groups) {
             const auto& head = *g.front();
-            const Real pitch = head.chart < 0 ? 0 : reader.surface_pitch(head.cell, head.chart);
-            const Real h = (pitch > 0 ? pitch : spacing(carrier.cell(head.cell))) / std::sqrt(Real(3));
+            const Real pitch = head.chart < 0 ? 0 : reader.surface_pitch(head.cell, head.chart, stats);
+            const Real h = (pitch > 0 ? pitch : node_spacing(carrier.cell(head.cell))) / std::sqrt(Real(3));
             std::vector<FitSample> fit;
             CompensatedSum power, discrepancy;
             for (auto* s : g) {
-                const auto m = area(*s, camera.position, front);
+                const auto m = surface_of_line(s->position, s->normal, camera.position, front);
                 if (!(m > 0 && h > 0) || !nonnegative(s->direct) || !nonnegative(s->field) ||
                     !nonnegative(s->continuation) || !compatible(head.reflectance, s->reflectance))
                     break;

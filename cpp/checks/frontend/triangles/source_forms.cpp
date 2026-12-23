@@ -4,8 +4,9 @@
 // j V for a volume. And what leaves the cell by the form on entries, after what the cell takes of it, against what
 // leaves it by the lines, by face of the region: the difference falls to a half at least where the tables are made
 // finer. One lamp a scene: seen from one side and from both, inside a region, in a face, in a face shared by two
-// regions, reflecting, beside a plate that takes what one side sends, under glass, partly covered; and a plain lamp
-// beside a partly covered one in one cell. Arguments: none.
+// regions, reflecting, beside a plate that takes what one side sends, under glass, under a mirror, partly covered; and a plain lamp
+// beside a partly covered one in one cell; and a medium that emits, 4 pi x extinction x emission x volume, alone and
+// beside a lamp. Arguments: none.
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -129,6 +130,8 @@ namespace {
     // The form on entries: all of it, and by face what it sends out of the cell after any scattering inside.
     struct OnEntries {
         bool given = false;
+        // The cell's table has a first ray (a line of an in-entry's first event that goes on as a line).
+        bool first_rays = false;
         Colour emitted{};
         std::vector<Colour> by_face;
     };
@@ -140,6 +143,11 @@ namespace {
             return o;
         }
         const FieldPart part = cell.callbacks.express ? cell.callbacks.express(e) : FieldPart{};
+        if (part.first_rays) {
+            for (const Colour& r : *part.first_rays) {
+                o.first_rays = o.first_rays || r.x > 0 || r.y > 0 || r.z > 0;
+            }
+        }
         std::vector<Colour> out(static_cast<std::size_t>(e.out_count()));
         for (const SourceVector& v : cell.callbacks.express_source(e)) {
             o.given = true;
@@ -173,8 +181,10 @@ namespace {
         return o;
     }
 
-    // What of the light that leaves is compared: by face, all faces together (glass sends it on by squares of
-    // directions, coarser than a face), or nothing (a broad surface scatters it, and the lines end there).
+    // What of the light that leaves is compared: by face, all faces together, or nothing (a broad surface scatters
+    // it, and the lines end there). A lamp whose cell holds a branch (a mirror, glass) gives no form on entries: the
+    // matrix B holds a branch as a bin average over the squares of directions, which sent the light of a lamp under
+    // glass to the wrong faces; its lines carry all of it.
     enum class Leaves { BY_FACE, TOGETHER, NOT };
 
     // The cells with tables of `lattice` lines a side.
@@ -184,6 +194,8 @@ namespace {
     struct Sums {
         Colour stated{}, lines{}, entries{};
         bool given = false;
+        // A form on entries in a cell whose table has a first ray: the two never stand in one cell.
+        bool rays_beside_form = false;
         Real apart = 0, spread = 0, uneven = 0;
     };
 
@@ -202,6 +214,7 @@ namespace {
             s.uneven = std::max(s.uneven, std::sqrt(largest(t.uneven)));
             s.entries = s.entries + o.emitted;
             s.given = s.given || o.given;
+            s.rays_beside_form = s.rays_beside_form || (o.given && o.first_rays);
             std::vector<Colour> apart, squares;
             for (std::size_t f = 0; f < t.by_face.size(); ++f) {
                 if (f == 0 || leaves == Leaves::BY_FACE) {
@@ -233,6 +246,7 @@ namespace {
             std::printf("    (no form on entries: its lines carry it)\n");
             return;
         }
+        hold("a first ray beside a form on entries (0: none)", fine.rays_beside_form ? 1 : 0, 0);
         const Sums coarse = sums_of(make(COARSE), leaves);
         hold("the form on entries against the closed form", worst_of(fine.entries, want),
              exact ? round : worst_of(coarse.entries, want) / 2);
@@ -248,7 +262,9 @@ namespace {
         Real height = Real(0.5);
         bool up = true;
         int regions = 1;
-        enum class Beside { NOTHING, PLATE, GLASS, BLENDED } beside = Beside::NOTHING;
+        enum class Beside { NOTHING, PLATE, GLASS, MIRROR, ROUGH, BLENDED } beside = Beside::NOTHING;
+        // The roughness of the metal of Beside::ROUGH.
+        Real roughness = Real(0.3);
     };
 
     void add_square(Scene* s, Real lo, Real hi, Real y, bool up, int material, bool two_sided, int mesh = -1) {
@@ -287,6 +303,27 @@ namespace {
             blended.opacity.factor = Real(0.5);
             s->materials.push_back(blended);
             add_square(s.get(), Real(0.25), Real(0.75), Real(0.75), true, 1, true);
+        } else if (lamp.beside == Lamp::Beside::MIRROR || lamp.beside == Lamp::Beside::ROUGH) {
+            // A mirror, or a metal whose lobe is wide along its normal and narrow at a slant, over the lamp, turned to send its light to the side, its front
+            // looking down and to +x.
+            Material mirror;
+            mirror.rho = {Real(0.9), Real(0.9), Real(0.9)};
+            if (lamp.beside == Lamp::Beside::ROUGH) {
+                mirror.gltf = true;
+                mirror.metallic = 1;
+                mirror.roughness = lamp.roughness;
+            } else {
+                mirror.mirror = true;
+            }
+            s->materials.push_back(mirror);
+            const Vec3 a{Real(0.25), Real(0.7), Real(0.25)}, b{Real(0.75), Real(0.9), Real(0.25)},
+                c{Real(0.75), Real(0.9), Real(0.75)}, d{Real(0.25), Real(0.7), Real(0.75)};
+            for (const auto& corners : {std::array<Vec3, 3>{a, b, c}, std::array<Vec3, 3>{a, c, d}}) {
+                Triangle one;
+                one.p = corners;
+                one.material = 1;
+                s->triangles.push_back(one);
+            }
         } else if (lamp.beside == Lamp::Beside::GLASS) {
             Material glass;
             glass.rho = {Real(0.9), Real(0.9), Real(0.9)};
@@ -337,7 +374,17 @@ namespace {
             {"one side, inside", {false, black, inside}, 1, Leaves::BY_FACE},
             {"both sides, inside", {true, black, inside}, 2, Leaves::BY_FACE},
             {"both sides, a black plate under it", {true, black, inside, true, 1, Beside::PLATE}, 2, Leaves::BY_FACE},
-            {"both sides, under glass", {true, black, inside, true, 1, Beside::GLASS}, 2, Leaves::TOGETHER},
+            {"both sides, under glass", {true, black, inside, true, 1, Beside::GLASS}, 2, Leaves::BY_FACE},
+            {"one side, under glass", {false, black, inside, true, 1, Beside::GLASS}, 1, Leaves::BY_FACE},
+            {"one side, under a mirror turned aside", {false, black, inside, true, 1, Beside::MIRROR}, 1, Leaves::BY_FACE},
+            {"one side, under a metal of roughness .6 turned aside",
+             {false, black, inside, true, 1, Beside::ROUGH, Real(0.6)},
+             1,
+             Leaves::BY_FACE},
+            {"one side, under a metal of roughness .3 turned aside",
+             {false, black, inside, true, 1, Beside::ROUGH},
+             1,
+             Leaves::BY_FACE},
             {"both sides, inside, albedo one half", {true, half, inside}, 2, Leaves::NOT},
             {"one side, in a face, looking out", {false, black, face}, 1, Leaves::BY_FACE},
             {"one side, in a face two regions share", {false, black, face, true, 2}, 1, Leaves::BY_FACE},
@@ -356,6 +403,38 @@ namespace {
                     c.name, [&](int lattice) { return cells_of(c.lamp, formula, lattice); },
                     (PI * area * c.sides) * RADIANCE, c.leaves);
             }
+        }
+    }
+
+    // A region whose medium emits, by itself and beside a lamp: its light has the lines alone (Source::volume).
+    void media() {
+        std::printf("a region whose medium emits\n");
+        constexpr Real EXTINCTION = 2, SIDE = 0.5;
+        for (const bool beside : {false, true}) {
+            const auto cells = [&](int) {
+                auto s = std::make_shared<Scene>();
+                s->name = "medium";
+                s->camera.width = s->camera.height = 1;
+                s->regions.push_back({"cube",
+                                      {0, 0, 0},
+                                      {Vec3{1, 0, 0}, Vec3{0, 1, 0}, Vec3{0, 0, 1}},
+                                      {Real(0.5), Real(0.5), Real(0.5)}});
+                s->media.push_back({0, EXTINCTION, {}, 0, RADIANCE});
+                if (beside) {
+                    s->materials.push_back({{0, 0, 0}, RADIANCE});
+                    const Vec3 a{-SIDE / 2, 0, -SIDE / 2}, u{SIDE, 0, 0}, v{0, 0, SIDE};
+                    for (const auto& corners :
+                         {std::array<Vec3, 3>{a, a + u, a + u + v}, std::array<Vec3, 3>{a, a + u + v, a + v}}) {
+                        Triangle t;
+                        t.p = corners;
+                        t.material = 0;
+                        s->triangles.push_back(t);
+                    }
+                }
+                return unified_scene(s, 4, 4, {}, {}).cells;
+            };
+            compare(beside ? "beside a lamp" : "alone", cells,
+                    (4 * PI * EXTINCTION + (beside ? PI * SIDE * SIDE : Real(0))) * RADIANCE, Leaves::NOT);
         }
     }
 
@@ -381,6 +460,7 @@ namespace {
 int main(int argc, char** argv) {
     numerics_from_args(argc, argv);
     triangles();
+    media();
     sources_only();
     std::printf("%s\n", failures == 0 ? "all checks passed" : "CHECKS FAILED");
     return failures == 0 ? 0 : 1;

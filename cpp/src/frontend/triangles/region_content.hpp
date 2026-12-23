@@ -12,6 +12,7 @@
 #pragma once
 
 #include <functional>
+#include <utility>
 #include <vector>
 
 #include "bolt/frontend/triangles/ownership.hpp"
@@ -93,6 +94,8 @@ namespace bolt {
             // The length of the segment inside the region (what a medium of the region
             // attenuates).
             Real length_inside(const LineSegment& segment) const;
+            // The part of the segment inside the region, [first, second]; empty where first >= second.
+            std::pair<Real, Real> part_inside(const LineSegment& segment) const;
 
         private:
             Meeting march(Vec3 o, Vec3 d, int skip_plane, int candidate = -1) const;

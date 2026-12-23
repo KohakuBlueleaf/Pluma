@@ -12,6 +12,7 @@
 #include <numeric>
 
 #include "bolt/core/numerics.hpp"
+#include "bolt/material/dielectric.hpp"
 #include "bolt/core/slope_limit.hpp"
 #include "bolt/core/squares.hpp"
 #include "bolt/scene/base_colour.hpp"
@@ -1609,6 +1610,7 @@ namespace bolt {
                                   scene.triangles[static_cast<std::size_t>(piece.triangle)].two_sided;
                 const bool emits = p.side > 0 || back;
                 p.emitted = emits ? mat.emitted : Colour{};
+                p.branch = has_branch(mat);
                 p.diffuse_average = !p.uniform && !mat.mirror && !mat.gltf && !(mat.transmission > 0) &&
                                     !mat.opacity.partial() && !mat.coat.present() && !mat.normal.present() &&
                                     mat.base_texture < 0 && p.emitted.x == 0 && p.emitted.y == 0 && p.emitted.z == 0;
@@ -1733,6 +1735,13 @@ namespace bolt {
                 return;
             }
             if (!(dot(away, patch.frame.m) > 0.0)) {
+                // Below the mean plane of a curved patch (a fragment is tilted from it): the square at the edge of
+                // the hemisphere nearest to the direction, its tangential direction kept, weight 1 (as
+                // `state_of` gives it); a direction straight along the normal's reverse has none.
+                const int s = state_of(p, away, leaving ? leaving_first_ : arriving_first_);
+                if (s >= 0) {
+                    out->push_back({s, 1.0});
+                }
                 return;
             }
             const Vec2 sq = disc_to_square({dot(away, patch.frame.t1), dot(away, patch.frame.t2)});
@@ -1862,6 +1871,10 @@ namespace bolt {
         bool PatchSet::uniform_surface(const Scene&, const Material& m, const Triangle& triangle) {
             return !m.mirror && !m.gltf && !(m.transmission > 0.0) && !m.opacity.partial() && !m.coat.present() &&
                    !m.normal.present() && !triangle.smooth();
+        }
+
+        bool PatchSet::has_branch(const Material& m) {
+            return m.mirror || is_smooth_dielectric(m) || m.coat.present() || m.opacity.partial();
         }
 
         void PatchSet::in_face_polygons(int entry_piece, std::vector<Polygon>* out) const {

@@ -646,7 +646,7 @@ static int run(int argc, char** argv) {
         // default: by default the area lamps and the sky are the field form (the solve's right-hand side b) and a
         // point, a spot, a directional light one raster each.
         choice.sources_as_rays = sources_rays;
-        choice.lattice = {lp, ld, static_cast<int>(key("lu", FormulaCounts().l_u))};
+        choice.lattice = {lp, ld, static_cast<int>(key("lu", K))};
         choice.lattice.emitter_points = static_cast<int>(key("ep", choice.lattice.emitter_points));
         choice.lattice.order = static_cast<int>(key("order", 2));
         choice.lattice.direction_tent = key("tent", 1) != 0;

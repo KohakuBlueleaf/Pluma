@@ -28,6 +28,7 @@
 
 #include "bolt/core/keyed.hpp"
 #include "bolt/core/numerics.hpp"
+#include "bolt/core/sum.hpp"
 #include "bolt/core/squares.hpp"
 #include "bolt/material/clearcoat.hpp"
 
@@ -79,18 +80,18 @@ namespace {
 
     // The albedo by quadrature, a channel's mean (the cases' channels are equal).
     Real albedo(const Case& c, Vec3 wo) {
-        Real sum = 0.0;
+        CompensatedSum sum;
         for (int i = 0; i < POLAR; ++i) {
             const Real theta = 0.5 * PI * (i + 0.5) / POLAR;
-            Real row = 0.0;
+            CompensatedSum row;
             for (int j = 0; j < AZIMUTH; ++j) {
                 const Real phi = 2.0 * PI * (j + 0.5) / AZIMUTH;
                 const Vec3 wi = direction(theta, phi);
                 row += coated_response(c.base, c.coat, SIDE, wo, wi).f.x * wi.z;
             }
-            sum += row * std::sin(theta);
+            sum += row.value() * std::sin(theta);
         }
-        return sum * (0.5 * PI / POLAR) * (2.0 * PI / AZIMUTH);
+        return sum.value() * (0.5 * PI / POLAR) * (2.0 * PI / AZIMUTH);
     }
 
     LawSample draw(const Case& c, Vec3 wo, long k, std::uint64_t stream) {
@@ -157,7 +158,7 @@ int main(int argc, char** argv) {
             const Vec3 wo = direction(std::acos(mu), 0.3);
             const Real quad = resolved ? albedo(c, wo) : 0.0;
             ++stream;
-            Real sum = 0.0, sum2 = 0.0;
+            CompensatedSum sum, sum2;
             long below = 0;
             std::vector<long> count(static_cast<std::size_t>(THETA_BINS * PHI_BINS), 0);
             for (long k = 0; k < DRAWS; ++k) {
@@ -201,8 +202,8 @@ int main(int argc, char** argv) {
                 const int pb = std::min(PHI_BINS - 1, static_cast<int>(phi / (2.0 * PI) * PHI_BINS));
                 ++count[static_cast<std::size_t>(tb * PHI_BINS + pb)];
             }
-            const Real mean = sum / DRAWS;
-            const Real se = std::sqrt(std::max<Real>(0.0, sum2 / DRAWS - mean * mean) / DRAWS);
+            const Real mean = sum.value() / DRAWS;
+            const Real se = std::sqrt(std::max<Real>(0.0, sum2.value() / DRAWS - mean * mean) / DRAWS);
             // The albedo shown: the quadrature where the lobes are resolved, else the sampler's.
             const Real shown = resolved ? quad : mean;
             std::printf(" %.4f", shown);
@@ -226,20 +227,21 @@ int main(int argc, char** argv) {
             }
             // The histogram against the density's mass in each cell.
             if (resolved) {
-                Real mass_total = 0.0;
+                CompensatedSum mass_total;
                 for (int tb = 0; tb < THETA_BINS; ++tb) {
                     for (int pb = 0; pb < PHI_BINS; ++pb) {
-                        Real mass = 0.0;
+                        CompensatedSum part;
                         const int sub = 48;
                         for (int i = 0; i < sub; ++i) {
                             const Real th = 0.5 * PI * (tb + (i + 0.5) / sub) / THETA_BINS;
                             for (int j = 0; j < sub; ++j) {
                                 const Real ph = 2.0 * PI * (pb + (j + 0.5) / sub) / PHI_BINS;
-                                mass += coated_response(c.base, c.coat, SIDE, wo,
+                                part += coated_response(c.base, c.coat, SIDE, wo,
                                                         direction(th, ph)).pdf * std::sin(th);
                             }
                         }
-                        mass *= (0.5 * PI / THETA_BINS / sub) * (2.0 * PI / PHI_BINS / sub);
+                        const Real mass =
+                            part.value() * (0.5 * PI / THETA_BINS / sub) * (2.0 * PI / PHI_BINS / sub);
                         mass_total += mass;
                         const Real expected = mass * DRAWS;
                         const Real sigma = std::sqrt(std::max<Real>(1.0, expected * (1.0 - mass)));
@@ -252,10 +254,10 @@ int main(int argc, char** argv) {
                     }
                 }
                 const Real above = 1.0 - static_cast<Real>(below) / DRAWS;
-                if (std::abs(mass_total - above) > 3e-3) {
+                if (std::abs(mass_total.value() - above) > 3e-3) {
                     sampler_ok = false;
                     std::printf("\n    the density's mass %.5f against the share above the side %.5f at cos %.2f",
-                                mass_total, above, mu);
+                                mass_total.value(), above, mu);
                 }
             }
         }
@@ -278,10 +280,10 @@ int main(int argc, char** argv) {
         for (const auto& co : coats) {
             for (const Real mu : cosines) {
                 const Vec3 wo = direction(std::acos(mu), 0.3);
-                Real sum = 0.0;
+                CompensatedSum rows;
                 for (int i = 0; i < POLAR; ++i) {
                     const Real theta = 0.5 * PI * (i + 0.5) / POLAR;
-                    Real row = 0.0;
+                    CompensatedSum row;
                     for (int j = 0; j < AZIMUTH; ++j) {
                         const Real phi = 2.0 * PI * (j + 0.5) / AZIMUTH;
                         const Vec3 wi = direction(theta, phi);
@@ -290,9 +292,9 @@ int main(int argc, char** argv) {
                         const Real base = 0.999 / PI * (1.0 - co.k * coat_fresnel(dot(wo, h)));
                         row += (base + coat_lobe(coat, SIDE, wo, wi).f.x) * wi.z;
                     }
-                    sum += row * std::sin(theta);
+                    rows += row.value() * std::sin(theta);
                 }
-                sum *= (0.5 * PI / POLAR) * (2.0 * PI / AZIMUTH);
+                const Real sum = rows.value() * (0.5 * PI / POLAR) * (2.0 * PI / AZIMUTH);
                 if (co.r >= 0.3 && sum > worst) {
                     worst = sum;
                     at_mu = mu;

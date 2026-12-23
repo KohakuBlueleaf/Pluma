@@ -3,9 +3,15 @@
 #include "angular/split_domain.hpp"
 #include "bolt/core/query_counts.hpp"
 #include "bolt/backend/read/angular.hpp"
+#include "bolt/backend/read/front/lamps.hpp"
 #include "angular/domains.hpp"
+#include "direction_view.hpp"
+#include "line_keys.hpp"
 #include "site_batch.hpp"
+#include "spatial/charts.hpp"
 #include "spatial/transport.hpp"
+#include "bolt/backend/read/front/complement.hpp"
+#include "bolt/backend/read/front/lamps.hpp"
 #include "angular/conditional.hpp"
 #include "bolt/geometry/triangle_coordinates.hpp"
 
@@ -28,65 +34,12 @@
 
 namespace bolt {
 
+    using namespace line_keys;
+
     namespace {
 
-        // What a number of the read decides (with the line's key).
-        constexpr std::uint64_t PURPOSE_LINE = 100;           // + 2 i
-        constexpr std::uint64_t PURPOSE_CONNECTION = 1000;    // + 2 k
-        constexpr std::uint64_t PURPOSE_POINTS = 2000;        // + 2 k
-        constexpr std::uint64_t PURPOSE_LATTICE = 3000;       // + 0, 1
-        constexpr std::uint64_t PURPOSE_LATTICE_PICK = 3100;  // which line of a lobe's lattice goes on
-        constexpr std::uint64_t KEY_STEP = 0x51ed2701f3a5c2b7ULL;
-        constexpr std::uint64_t KEY_LINE = 0x2545f4914f6cdd1dULL;
-        constexpr std::uint64_t KEY_LATTICE = 0x9e6c63d0876a9a99ULL;
+        // What a fragment's number decides.
         constexpr std::uint64_t KEY_FRAGMENT = 0x7a3c1d5e9b2f4a61ULL;
-
-        Real largest(Colour c) {
-            return std::max({c.x, c.y, c.z});
-        }
-
-        // num / den per channel, 0 where den is 0: a weight relative to another.
-        Colour ratio(Colour num, Colour den) {
-            return {den.x > 0.0 ? num.x / den.x : Real(0.0), den.y > 0.0 ? num.y / den.y : Real(0.0),
-                    den.z > 0.0 ? num.z / den.z : Real(0.0)};
-        }
-
-        // The lattice point a of g, shifted by the offset o (wrapped into [0, 1)).
-        Real shifted(int a, int g, Real o) {
-            const Real x = (static_cast<Real>(a) + 0.5) / static_cast<Real>(g) + o;
-            return x - std::floor(x);
-        }
-
-        // The j-th point of a lattice of the unit square turned by `shift` on the torus: j steps of the pair (1/rho,
-        // 1/rho^2), rho the plastic number. The steps are irrational, so no run of points repeats one phase of a
-        // periodic order (the first coordinate of a connection picks a triangle of a source's list, and a mesh lists
-        // its triangles in a symmetric order: equal steps of 1/4 pick four turned copies of one triangle), and the
-        // first n points are spread evenly for every n. With a uniform shift each point is uniform and the mean of n is
-        // unbiased; point 0 is the shift itself. The steps are exact (whole numbers modulo 2^32).
-        Vec2 lattice_point(int j, Vec2 shift) {
-            constexpr std::uint32_t A = 3242174889u, B = 2447445414u;  // 2^32 / rho and 2^32 / rho^2
-            const Real scale = Real(1) / Real(4294967296);
-            const std::uint32_t n = static_cast<std::uint32_t>(j);
-            const Real x = static_cast<Real>(n * A) * scale + shift.x, y = static_cast<Real>(n * B) * scale + shift.y;
-            return {x - std::floor(x), y - std::floor(y)};
-        }
-
-        // At the common budgets use good short-dual rules. Otherwise g+1 is coprime
-        // to g^2 and avoids every fixed nonzero dual frequency as g grows.
-        int rank_stride(int g) {
-            switch (g) {
-                case 2:
-                    return 3;
-                case 4:
-                    return 3;
-                case 8:
-                    return 27;
-                case 16:
-                    return 27;
-                default:
-                    return g + 1;
-            }
-        }
 
         class Discard : public Receiver {
         public:
@@ -142,7 +95,6 @@ namespace bolt {
         // the classical rule, taking nothing from a field law. `tail_entry` is the global
         // in-entry it read (for the statistics of what the ray-only line found).
         bool ray_only = false;
-        Real observe_broad = 0;
         // The chain already follows a line of a lobe's lattice: at its later events one line of a
         // lattice goes on, not all (Handle::lattice).
         bool lattice_spent = false;
@@ -160,6 +112,9 @@ namespace bolt {
         bool mapped_taken = false;
         // Fraction of a certified emitter's straight hit still owned by this line.
         Real hit_share = 1;
+        // By place (front::Lamps::SlotShare): the density of the line's direction and where it left; negative: none.
+        Real hit_density = -1;
+        Vec3 hit_from{};
         int tail_entry = -1;
         // The camera's pencil said that nothing is met (EMPTY): the line leaves every region
         // and is the empty space's, with no walk.
@@ -177,8 +132,6 @@ namespace bolt {
     struct Reader::Run {
         SiteBatch* batch = nullptr;
         SpatialSample* receiver = nullptr;
-        // The slot of this camera line in a repeated Flight read (reader.hpp, FlightPrefix), or none.
-        FlightPrefix* prefix = nullptr;
         bool probe = false;
         int site_depth = -1;
         Vec3 site_point{};
@@ -187,56 +140,7 @@ namespace bolt {
         ReadStats* stats = nullptr;
         ReadStats scratch;
         std::vector<Packet> stack;
-        // One lazy depth buffer per run. A nested lattice can evict an older view.
-        // Exact geometry and transport key checks make a stale index a cache miss.
-        std::vector<Carrier::DirectionSample> directions;
-        Vec3 origin{};
-        int excluded = -1;
-        bool projected = false;
-
-        static bool same_vector(Vec3 a, Vec3 b) {
-            for (int i = 0; i < 3; ++i) {
-                if (a[i] != b[i] || std::signbit(a[i]) != std::signbit(b[i])) {
-                    return false;
-                }
-            }
-            return true;
-        }
-
-        void prepare_view(int cell, std::vector<Packet>& lines) {
-            if (lines.size() < 4) {
-                return;
-            }
-            directions.clear();
-            projected = false;
-            origin = lines.front().point;
-            excluded = cell;
-            for (auto& line : lines) {
-                if (same_vector(line.point, origin)) {
-                    line.direction_sample = static_cast<int>(directions.size());
-                    directions.push_back({line.direction, mix64(line.key ^ KEY_STEP), {}});
-                }
-            }
-        }
-
-        const CarrierHit* lookup_direction(const Carrier& carrier, const Packet& p, int index) {
-            if (index < 0 || static_cast<std::size_t>(index) >= directions.size() || p.cell != excluded ||
-                !same_vector(p.point, origin)) {
-                return nullptr;
-            }
-            const auto& s = directions[index];
-            if (s.key != p.key || !same_vector(p.direction, s.direction)) {
-                return nullptr;
-            }
-            if (!projected) {
-                carrier.raster_directions(origin, excluded, directions);
-                projected = true;
-            }
-            if (auto* counts = query_counts()) {
-                ++counts->direction_used;
-            }
-            return &s.hit;
-        }
+        DirectionView view;
         // The read by look-up: a camera event whose answer has a row is read by it; the
         // tally of what the look-ups predict of their own error.
         bool lookup = false;
@@ -279,28 +183,6 @@ namespace bolt {
         };
         void add(const Unknown& unknown, Colour weight) override { items.push_back({unknown, weight}); }
         std::vector<Item> items;
-        const DirectionalProjection* prepared = nullptr;
-        ReadStats* stats = nullptr;
-        bool projected = false;
-        Colour combined{};
-        bool project(int id, Vec3 x, Vec3 away, Colour carried, std::span<const WideTerm> law) override {
-            if (!prepared || !items.empty())
-                return false;
-            ProjectedRead value;
-            const bool ok = prepared->query(id, x, away, law, value);
-            stats->projection_mac += value.products;
-            stats->projection_response += value.response_terms;
-            stats->row_entries += value.products + value.response_terms;
-            if (!ok)
-                return false;
-            combined = carried * (value.arriving + value.leaving);
-            if (!(combined.x >= 0 && combined.y >= 0 && combined.z >= 0 &&
-                  std::isfinite(combined.x + combined.y + combined.z)))
-                return false;
-            ++stats->projected;
-            projected = true;
-            return true;
-        }
     };
 
     // The receiver that sums a row times the solution: weight x the solution of the
@@ -352,26 +234,23 @@ namespace bolt {
     };
 
     Reader::Reader(const Carrier& carrier, const ReadInputs& inputs, const ReadOptions& options)
-        : carrier_(carrier), in_(inputs), options_(options), connector_(carrier),
+        : carrier_(carrier), in_(inputs), options_(options),
+          connector_(carrier, inputs.lamps == nullptr ? nullptr : inputs.lamps->sky),
           lights_(carrier, inputs.light_maps, inputs.edge, inputs.patch_split, options.direct) {
         if (((hybrid() || flight()) && (options.push != 1 || options.gather != GatherMode::SPLIT || inputs.split)) ||
             (options.strategy == ReadStrategy::FIELD && options.push != 0)) {
             throw std::invalid_argument("hybrid/flight need an unprojected one-push split; field needs push=0");
         }
+        if (flight() && !options.chart_read) {
+            throw std::invalid_argument(
+                "flight reads its complement on the surface charts: chart_read=false is refused");
+        }
         lights_.index_cost(build_stats_);
-        // A surface certificate does not cover volume emission or field stops.
-        for (int i = 0; i < carrier.count(); ++i) {
-            const UnifiedCell& c = carrier.cell(i);
-            if (!c.rays.present() || !c.rays.transmit || c.declaration.gives == Gives::FIELD_ONLY ||
-                !(c.abilities.has(Ability::EMPTY) || c.abilities.has(Ability::PASSES_UNCHANGED)) ||
-                (c.rays.medium_boxes ? !c.rays.medium_boxes().centre.empty()
-                                     : (c.rays.medium_row || c.rays.collision_handle))) {
-                surface_sources_.clear();
-                break;
-            }
-            if (c.source.toward_complete && c.source.toward && c.source.toward_density_lower && !c.source.sky &&
-                !c.abilities.has(Ability::EMPTY)) {
-                surface_sources_.push_back(i);
+        surface_sources_ = front::surface_sources(carrier);
+        if (options.lamp_draws > 0) {
+            lamps_by_place_ = std::make_shared<const front::Lamps>(carrier_, lights_, options_, inputs.lamps);
+            if (!lamps_by_place_->by_place()) {
+                lamps_by_place_.reset();
             }
         }
         if (!in_.scene || !in_.solution) {
@@ -399,6 +278,26 @@ namespace bolt {
              inputs.angular->solution != inputs.solution || options.push < 1 ||
              (inputs.projection && !inputs.projection->matches(*inputs.solution)))) {
             throw std::invalid_argument("angular read requires matching frame and positive push");
+        }
+        // A cell the solution does not hold is met by the readers whose events are read one by one; those that share
+        // or tabulate what several events read have no place for a weight that was not answered.
+        if (inputs.known != nullptr) {
+            if (inputs.known->size() != static_cast<std::size_t>(carrier.count())) {
+                throw std::invalid_argument("read: `known` is by cell of the carrier");
+            }
+            const bool tabulated =
+                options.push > 0 && (options.gather == GatherMode::RASTER || options.gather == GatherMode::SHARED ||
+                                     options.gather == GatherMode::ANGULAR);
+            const auto lacks = [](char held) { return held != ReadInputs::KNOWN; };
+            if (inputs.unanswered == nullptr && std::find(inputs.known->begin(), inputs.known->end(),
+                                                          char(ReadInputs::PARTLY_KNOWN)) != inputs.known->end()) {
+                throw std::invalid_argument("read: a partly known cell needs `unanswered`");
+            }
+            if (std::any_of(inputs.known->begin(), inputs.known->end(), lacks) &&
+                (hybrid() || tabulated || inputs.split || options.observation)) {
+                throw std::invalid_argument("read: a solution of only some cells is read by ray, flight, field, "
+                                            "rank or lines");
+            }
         }
         if (options.shell < 1 || options.shell > 16 || (options.shell != 1 && options.gather != GatherMode::SPLIT)) {
             throw std::invalid_argument("shell requires split and a weight bound from 1 to 16");
@@ -439,35 +338,17 @@ namespace bolt {
             if (cell.abilities.has(Ability::EMPTY)) {
                 empty_ = c;
             }
-            if (cell.source.present() && !cell.source.toward) {
+            if (cell.source.present() && (!cell.source.toward || cell.source.volume)) {
                 connectable_ = false;
             }
         }
         // The reconstruction joins across the border of a part where the light is continuous, that is,
         // unless one side can never be lit: a piece is dark when all its entries are structurally dark
         // (the frame's pass over the operators; FieldSolution::dark).
-        if (in_.solution != nullptr && !in_.solution->dark.empty()) {
-            const EntryNumbering& num = scene.numbering;
-            for (int c = 0; c < carrier.count(); ++c) {
-                if (!recon_[static_cast<std::size_t>(c)]) {
-                    continue;
-                }
-                const CellEntries& en = scene.cell_entries[static_cast<std::size_t>(c)];
-                std::vector<char> dark_in(en.pieces.size(), 1), dark_out(en.pieces.size(), 1);
-                for (std::size_t p = 0; p < en.pieces.size(); ++p) {
-                    for (int k = 0; k < en.in_group[p].count; ++k) {
-                        dark_in[p] = dark_in[p] &&
-                                     in_.solution->dark[static_cast<std::size_t>(num.in_global[static_cast<std::size_t>(
-                                         c)][static_cast<std::size_t>(en.in_group[p].first + k)])];
-                    }
-                    for (int k = 0; k < en.out_group[p].count; ++k) {
-                        dark_out[p] =
-                            dark_out[p] &&
-                            in_.solution->dark[static_cast<std::size_t>(num.out_global[static_cast<std::size_t>(
-                                c)][static_cast<std::size_t>(en.out_group[p].first + k)])];
-                    }
-                }
-                recon_[static_cast<std::size_t>(c)]->set_dark(dark_in, dark_out);
+        for (int c = 0; c < carrier.count(); ++c) {
+            const std::size_t i = static_cast<std::size_t>(c);
+            if (recon_[i]) {
+                recon_[i]->join_lit(scene.numbering.in_global[i], scene.numbering.out_global[i], in_.solution->dark);
             }
         }
     }
@@ -486,15 +367,30 @@ namespace bolt {
     // Whether the emission a cell gives a line is counted by the line: not when the line is connected,
     // that is, when the event it left took the sources' emission term itself (a map or a connection:
     // formulation 9.3.1) and nothing has turned it since; a source with no `toward` is never taken by
-    // the event, so the line counts it where it meets it.
+    // the event, so the line counts it where it meets it. Nor is what a medium emits (Source::volume): the
+    // value of a collision is counted without this question.
     bool Reader::counted(const Packet& p, int cell) const {
         return !(p.connected && static_cast<bool>(carrier_.cell(cell).source.toward));
     }
 
 
-    bool Reader::ends_on_faces(int cell) const {
-        const UnifiedCell& c = carrier_.cell(cell);
-        return !c.rays.present() || c.declaration.gives == Gives::FIELD_ONLY;
+    void Reader::prepare_surface() {
+        std::vector<SurfaceCharts::OfCell> light(static_cast<std::size_t>(carrier_.count()));
+        for (std::size_t c = 0; in_.solution && c < light.size() && c < in_.solution->products.size(); ++c) {
+            const auto& products = in_.solution->products[c];
+            const auto arrival = products.find(ARRIVAL_FIELD), slopes = products.find("slopes"),
+                       mean = products.find("diffuse_exit_mean");
+            if (arrival != products.end() && slopes != products.end() && !arrival->second.empty() &&
+                slopes->second.size() == 2 * arrival->second.size()) {
+                light[c] = {&arrival->second, &slopes->second, mean != products.end() ? &mean->second : nullptr,
+                            nullptr};
+            }
+        }
+        surfaces_ = std::make_shared<const SurfaceCharts>(carrier_, light);
+    }
+
+    Real Reader::surface_pitch(int cell, int chart, ReadStats& stats) const {
+        return surfaces_ ? surfaces_->pitch(cell, chart, stats) : Real(0);
     }
 
     bool Reader::surface_row(const LookupRow& row, int cell, const Answer& a, RowRead& out, ReadStats& stats) const {
@@ -505,26 +401,19 @@ namespace bolt {
             return u.set.kind == SetKind::PRODUCT && u.index >= 0 &&
                    size_t(u.set.index) < product_names_[cell].size() && product_names_[cell][u.set.index] == name;
         };
-        if (split_flight() && a.flight_directional_row && size_t(cell) < directional_.size()) {
-            const auto& d = directional_[cell];
-            bool arrival = false, exit = false;
-            for (const auto& it : row.items) {
-                const auto& u = it.unknown;
-                if (named(u, ARRIVAL_FIELD) && size_t(u.index) < d.arriving.size()) {
-                    out.field = out.field + it.weight * d.arriving[u.index];
-                    arrival = true;
-                } else if (named(u, "leaving_landed") && size_t(u.index) < d.leaving.size()) {
-                    out.field = out.field + it.weight * d.leaving[u.index];
-                    exit = true;
-                } else
-                    return false;
-            }
-            return arrival && exit;
-        }
         const int j = first.unknown.index;
         Colour value{};
-        if (!flight() && !a.lines && !a.value && named(first.unknown, "leaving_landed")) {
-            if (!surface_value(cell, -1 - j, a.point, value, stats))
+        const auto on_chart = [&](int state) {
+            const SurfaceCharts::Answer answer = surfaces_->value(cell, state, a.point, &value, stats);
+            const bool given = answer == SurfaceCharts::Answer::GIVEN;
+            if (!hybrid() && answer != SurfaceCharts::Answer::NO_CHART) {
+                ++stats.spatial_queries;
+                ++(given ? stats.spatial_field : stats.spatial_rejected);
+            }
+            return given;
+        };
+        if (!a.lines && !a.value && named(first.unknown, "leaving_landed")) {
+            if (!on_chart(-1 - j))
                 return false;
         } else {
             if (!named(first.unknown, ARRIVAL_FIELD))
@@ -534,7 +423,7 @@ namespace bolt {
                 if (!named(u, "slopes") || u.index / 2 != j)
                     return false;
             }
-            if (!surface_value(cell, j, a.point, value, stats))
+            if (!on_chart(j))
                 return false;
             out.arrival_weight = first.weight;
         }
@@ -554,7 +443,7 @@ namespace bolt {
                                      ReadStats* stats, Vec3 along, bool stored) const {
         RowRead out;
         // Only total tables are valid for a terminal row after an integration.
-        if (!flight() && surface_row(row, cell, a, out, *stats))
+        if (&sol == in_.solution && surface_row(row, cell, a, out, *stats))
             return out;
         // The weights of the items on the states of one box of squares, summed by box (read after the loop).
         struct Aniso {
@@ -768,17 +657,11 @@ namespace bolt {
             // Before drawing, test the worst possible continuation (black).
             // If the accrued light cannot cover the control subtraction, trace
             // exactly instead. This leaves the conditional mean unchanged.
-            if (flight()) {
-                const Colour floor = L + (1 - Real(1) / probability) * base;
-                if (floor.x < 0 || floor.y < 0 || floor.z < 0 || base.x < 0 || base.y < 0 || base.z < 0)
-                    return false;
-            }
             ++count.trials;
             p.shell_pending = false;
             if (r.tally) {
                 r.tally->random = true;
             }
-            constexpr std::uint64_t SHELL_DRAW = 0x84dbaac326a905bfULL;
             if (uniform(p, SHELL_DRAW) >= probability) {
                 ++count.skipped;
                 L = L + base;
@@ -827,11 +710,21 @@ namespace bolt {
                 st.tail_light[static_cast<std::size_t>(q.tail_entry)] += q.share * (found.x + found.y + found.z);
             }
         };
+        // A row of the packet's event read from the solved field; what nothing asked for of it goes to `unknown`.
+        const auto read_field = [&](const LookupRow& row, int at, const Answer& a) {
+            if (!bare && r.tally != nullptr && held(at) == ReadInputs::PARTLY_KNOWN) {
+                ReadStats apart;
+                const Colour open = read_row(row, at, a, *in_.unanswered, &apart, p.direction, !r.fragment).field;
+                st.unknown_events += largest(open) > 0.0 ? 1 : 0;
+                r.tally->unknown = r.tally->unknown + p.share * open;
+            }
+            return read_row(row, at, a, *in_.solution, &st, p.direction, !r.fragment);
+        };
         for (;;) {
             if (p.at == Packet::At::EMPTY) {
                 st.empty_stretches += 1;
                 CarrierHit h;
-                const auto* projected = p.leaves ? nullptr : r.lookup_direction(carrier_, p, view_index);
+                const auto* projected = p.leaves ? nullptr : r.view.look_up(carrier_, p, view_index);
                 view_index = -1;
                 if (projected) {
                     h = *projected;
@@ -885,6 +778,7 @@ namespace bolt {
             }
             if (p.events >= event_limit() || p.steps >= options_.max_steps) {
                 st.cut_by_count += 1;
+                st.cut_weight = st.cut_weight + p.share * p.weight;
                 return L;
             }
             if (p.shell_pending && p.at == Packet::At::ENTER) {
@@ -908,7 +802,10 @@ namespace bolt {
             const UnifiedCell& c = carrier_.cell(cell);
             const bool split_hit =
                 p.hit_share != 1 && std::binary_search(surface_sources_.begin(), surface_sources_.end(), cell);
-            const Real hit_share = split_hit ? p.hit_share : Real(1);
+            const Real hit_share = p.hit_density >= 0 && lamps_by_place_->shared(cell)
+                                       ? lamps_by_place_->kept(cell, p.hit_from, p.hit_density)
+                                   : split_hit ? p.hit_share
+                                               : Real(1);
             Line line;
             line.carries = Line::Carries::RADIANCE;
             line.weight = p.weight;
@@ -946,6 +843,13 @@ namespace bolt {
                     // is in the field it has read.
                     return L;
                 }
+                if (!known(cell)) {
+                    st.unknown_events += 1;
+                    if (!bare && r.tally != nullptr) {
+                        r.tally->unknown = r.tally->unknown + p.share * p.weight;
+                    }
+                    return L;
+                }
                 st.field_only_ends += 1;
                 // A cell with no ray part has no edges: a line that entered it reads its
                 // out-field, the radiance leaving by the out-entry that holds the point
@@ -956,6 +860,11 @@ namespace bolt {
                         locators_[static_cast<std::size_t>(cell)]->find(p.face, p.st, -1.0 * line.direction);
                     if (local >= 0) {
                         if (r.lookup) {
+                            if (!bare && r.tally != nullptr && held(cell) == ReadInputs::PARTLY_KNOWN) {
+                                r.tally->unknown =
+                                    r.tally->unknown + face_value(*in_.unanswered, cell, p.face, p.st,
+                                                                  -1.0 * line.direction, p.share * p.weight, nullptr);
+                            }
                             L = L + face_read(cell, p.face, p.st, -1.0 * line.direction, p.share * p.weight,
                                               bare ? nullptr : r.tally);
                             bump(st.face_by_cell, cell, static_cast<std::size_t>(carrier_.count()));
@@ -978,26 +887,16 @@ namespace bolt {
                                   options_.mode[static_cast<std::size_t>(cell)] == ReadMode::ROW;
             RowSum row_sum(*this, cell);
             LookupRow lookup_row;
-            if (split_flight() && r.lookup && !bare && !p.reader && !p.ray_only && !p.slots_only && !r.batch &&
-                !r.fragment && p.pushes < options_.push && c.rays.kernel && c.rays.line &&
-                size_t(cell) < directional_.size() && directional_[cell].projection.query) {
-                lookup_row.prepared = &directional_[cell].projection;
-                lookup_row.stats = &st;
-            }
-            Receiver& receiver = r.lookup   ? static_cast<Receiver&>(lookup_row)
-                                 : row_mode ? static_cast<Receiver&>(row_sum)
-                                            : discard;
-            line.rows = r.lookup || row_mode;
-            // The first answer of a clean camera line may be one an earlier repetition kept. The packet and its key
-            // are made as ever above, and every draw that follows has its own key.
-            FlightPrefix* const prefix = p.steps == 1 && !bare && !p.reader && !p.events ? r.prefix : nullptr;
-            const bool reused = prefix != nullptr && prefix->cell == cell;
-            const Answer a = reused ? prefix->event.answer() : c.rays.answer(line, receiver);
-            if (reused) {
-                // The answer the cell was not asked: its row is the arrival kept, and it is not a step.
-                lookup_row.projected = true;
-                lookup_row.combined = prefix->field;
-                --st.steps;
+            // A cell whose light the solution does not hold has nothing a row could name, and may never have made what
+            // it writes one from: it is asked for its lines alone (a medium's collisions are then drawn events).
+            const bool rows = known(cell) && (r.lookup || row_mode);
+            Receiver& receiver = !rows      ? static_cast<Receiver&>(discard)
+                                 : r.lookup ? static_cast<Receiver&>(lookup_row)
+                                            : static_cast<Receiver&>(row_sum);
+            line.rows = rows;
+            const Answer a = c.rays.answer(line, receiver);
+            if (r.tally != nullptr) {
+                r.tally->random = r.tally->random || a.drawn;
             }
             if (r.probe && p.reader && !bare && a.kind == Answer::Kind::EVENT && a.lines > 0) {
                 r.receiver->branched = true;
@@ -1009,9 +908,8 @@ namespace bolt {
             // line crossed: formulation 9.5, "the read"): every answer of the look-up read has it read like
             // an event's, a segment that ends, is turned or passes alike.
             const auto read_segment_row = [&]() {
-                if (!p.slots_only && !(p.ray_only && split_flight()) && r.lookup && !bare &&
-                    !lookup_row.items.empty()) {
-                    L = L + p.share * read_row(lookup_row, cell, a, *in_.solution, &st, p.direction, !r.fragment).field;
+                if (!p.slots_only && r.lookup && !bare && !lookup_row.items.empty()) {
+                    L = L + p.share * read_field(lookup_row, cell, a).field;
                     st.segment_rows += 1;
                 }
             };
@@ -1057,6 +955,7 @@ namespace bolt {
                         p.connected = false;
                         p.mapped_taken = false;
                         p.hit_share = 1;
+                        p.hit_density = -1;
                     }
                     p.since += length(pw - p.point);
                     p.weight = a.weight;
@@ -1137,8 +1036,11 @@ namespace bolt {
                     return sum;
                 }
                 const Vec3 point = c.placement.to_world(a.point);
+                if (lamps_by_place_) {
+                    return lamps_by_place_->through_slots({cell, a, point, r.stream, r.sample, p.key}, st);
+                }
                 for (std::size_t k = 0; k < n_sources; ++k) {
-                    const Vec2 u{uniform(p, PURPOSE_POINTS + 2 * k), uniform(p, PURPOSE_POINTS + 2 * k + 1)};
+                    const Vec2 u{uniform(p, purpose_points(k)), uniform(p, purpose_points(k) + 1)};
                     sum = sum + connector_.discrete_slots(cell, a, point, p.key, k, u, &st);
                 }
                 return sum;
@@ -1193,6 +1095,7 @@ namespace bolt {
             Real proposal_floor = -1;
             const auto split_surface = [&](Packet& child, const GoesOn& g, Vec3 direction, bool straight) {
                 child.hit_share = straight ? p.hit_share : Real(1);
+                child.hit_density = straight ? p.hit_density : Real(-1);
                 if (surface_sources_.empty() || !c.rays.line_kernel || bare) {
                     return;
                 }
@@ -1201,6 +1104,19 @@ namespace bolt {
                     return;
                 }
                 const Vec3 x = c.placement.to_world(a.point);
+                if (lamps_by_place_) {
+                    const front::Lamps::SlotShare share = lamps_by_place_->share_slot(
+                        {cell, a, x, r.stream, r.sample, p.key}, g, direction, child.key, proposal_floor, st);
+                    child.hit_density = share.density;
+                    child.hit_from = x;
+                    const Colour direct = g.factor * (p.weight * share.light);
+                    L = L + p.share * direct;
+                    note(p, direct);
+                    if (!p.reader && r.tally != nullptr) {
+                        r.tally->carried = r.tally->carried + p.share * direct;
+                    }
+                    return;
+                }
                 if (proposal_floor < 0) {
                     proposal_floor = std::numeric_limits<Real>::infinity();
                     for (const int s : surface_sources_) {
@@ -1302,20 +1218,10 @@ namespace bolt {
                 return child;
             };
             // An event of a ray-only line: it takes the emission the event gives by the
-            // classical rule and goes on along the event's ray lines. A broad row
-            // observed here is evidence for the residual, never another term of L.
+            // classical rule and goes on along the event's ray lines.
             if (p.ray_only) {
-                // Sample only the wide row of this event, never its emission or discrete slots.
-                // A slot child inherits responsibility for reaching a further wide row.
-                if (!bare && p.observe_broad > 0 && r.receiver && !lookup_row.items.empty()) {
-                    const auto b = read_row(lookup_row, cell, a, *in_.solution, &st, p.direction, true);
-                    r.receiver->continuation = r.receiver->continuation + (p.share * p.observe_broad) * b.field;
-                    ++st.lookup_events;
-                    st.row_entries += static_cast<long>(lookup_row.items.size());
-                    bump(st.lookup_by_cell, cell, static_cast<std::size_t>(carrier_.count()));
-                }
                 p.events += 1;
-                if (a.value && counted(p, cell)) {
+                if (a.value && (a.handle.collision || counted(p, cell))) {
                     L = L + p.share * (hit_share * *a.value);
                     note(p, hit_share * *a.value);
                 }
@@ -1381,7 +1287,7 @@ namespace bolt {
             if (r.site_depth >= 0 && p.events == r.site_depth + 1) {
                 r.first_distance = length(xw - r.site_point);
             }
-            if (a.value && counted(p, cell) && !taken_by_map(p, cell)) {
+            if (a.value && (a.handle.collision || (counted(p, cell) && !taken_by_map(p, cell)))) {
                 L = L + p.share * (hit_share * *a.value);
                 if (camera_event && r.tally != nullptr && !bare) {
                     r.tally->value = r.tally->value + p.share * (hit_share * *a.value);
@@ -1403,6 +1309,7 @@ namespace bolt {
                                                  : pushing  ? (p.pushes >= options_.push || (r.batch && camera_event))
                                                             : camera_event);
             const bool lookup_event = reads_here && !lookup_row.items.empty();
+            const bool unanswered = reads_here && !known(cell);
             if (r.walk != nullptr) {
                 // The walk to the camera's first event (7.3) ends here. The event is kept where the read will
                 // take the sources' light by the maps, with the sky beams entered for it.
@@ -1424,11 +1331,11 @@ namespace bolt {
                                                                                                              : nullptr;
             RowRead rr;
             if (lookup_event) {
-                rr = read_row(lookup_row, cell, a, *in_.solution, &st, p.direction, !r.fragment);
+                rr = read_field(lookup_row, cell, a);
                 if (r.tally != nullptr) {
                     r.tally->row_sum = r.tally->row_sum + p.share * rr.arrival_weight;
                 }
-            } else if (reads_here && camera_event) {
+            } else if (reads_here && camera_event && !unanswered) {
                 // Counted only where the row is to be read and the cell has none: a line is made then.
                 st.fallback_events += 1;
                 bump(st.fallback_by_cell, cell, static_cast<std::size_t>(carrier_.count()));
@@ -1437,9 +1344,8 @@ namespace bolt {
                 }
             }
             // Spatial aggregation still needs a clean first event and a surface certificate.
-            // A Flight read is local: a texture is applied by the row, never averaged or divided out.
-            const bool plain = camera_event && !bare && !a.lines && !a.value && !a.segment_row_items &&
-                               (lookup_row.projected || !lookup_row.items.empty());
+            const bool plain =
+                camera_event && !bare && !a.lines && !a.value && !a.segment_row_items && !lookup_row.items.empty();
             const bool primary = plain && p.events == 1 && p.share == 1 && p.weight.x == 1 && p.weight.y == 1 &&
                                  p.weight.z == 1 && L.x == 0 && L.y == 0 && L.z == 0;
             const auto record_row = [&] {
@@ -1447,8 +1353,7 @@ namespace bolt {
                 st.row_entries += static_cast<long>(lookup_row.items.size());
                 bump(st.lookup_by_cell, cell, static_cast<std::size_t>(carrier_.count()));
             };
-            if (r.receiver && !flight() && primary &&
-                (lookup_event || (hybrid() && connectable_ && c.rays.kernel && c.rays.line)) &&
+            if (r.receiver && primary && (lookup_event || (hybrid() && connectable_ && c.rays.kernel && c.rays.line)) &&
                 c.abilities.has(Ability::DIFFUSE_SURFACE_POINT) && c.abilities.diffuse_point) {
                 if (auto pt = c.abilities.diffuse_point(a.handle); pt && pt->surface >= 0) {
                     auto& sample = *r.receiver;
@@ -1468,66 +1373,6 @@ namespace bolt {
                         sample.field = rr.field;
                 }
             }
-            Colour remainder{};
-            bool ready = false;
-            if (flight() && plain && !lookup_event && c.rays.kernel && c.rays.line &&
-                c.abilities.has(Ability::FLIGHT_PARTITION) &&
-                (a.flight_diffuse_row || (split_flight() && a.flight_directional_row)) &&
-                (split_flight() || (primary && c.abilities.diffuse_point && c.abilities.diffuse_point(a.handle)))) {
-                RowRead projected;
-                bool complete = true;
-                if (lookup_row.projected)
-                    projected.field = lookup_row.combined;
-                else if (chart_read()) {
-                    complete = surface_row(lookup_row, cell, a, projected, st);
-                } else {
-                    const auto& products = in_.solution->products[cell];
-                    for (const auto& it : lookup_row.items) {
-                        const auto& u = it.unknown;
-                        if (u.set.kind != SetKind::PRODUCT || size_t(u.set.index) >= product_names_[cell].size()) {
-                            complete = false;
-                            break;
-                        }
-                        const auto& name = product_names_[cell][u.set.index];
-                        const auto product = name == ARRIVAL_FIELD ? "scattered_arrival"
-                                             : name == "slopes"    ? "scattered_slopes"
-                                                                   : "";
-                        const auto v = products.find(product);
-                        if (v == products.end() || size_t(u.index) >= v->second.size()) {
-                            complete = false;
-                            break;
-                        }
-                        projected.field = projected.field + it.weight * v->second[u.index];
-                    }
-                }
-                const Colour e = projected.field;
-                if (complete && e.x >= 0 && e.y >= 0 && e.z >= 0 && std::isfinite(e.x + e.y + e.z)) {
-                    if (p.events == 1)
-                        ++st.flight_hits;
-                    else
-                        ++st.flight_chain;
-                    if (!reused) {
-                        record_row();
-                    }
-                    remainder = p.share * e;
-                    if (!reused && primary && prefix != nullptr && a.repeatable_event) {
-                        prefix->event = RepeatedEvent::of(a);
-                        prefix->field = e;
-                        prefix->cell = cell;
-                    }
-                    if (r.receiver && primary && split_flight() && !flight_no_turns_ && a.flight_chart >= 0) {
-                        auto& s = *r.receiver;
-                        s.cell = cell;
-                        s.chart = a.flight_chart;
-                        s.position = xw;
-                        s.local = a.point;
-                        s.normal = c.placement.to_world_direction(a.visibility.geometric_normal);
-                        s.field = remainder;
-                    }
-                    ready = true;
-                } else
-                    ++st.flight_refused;
-            }
             // The segment's in-scatter at an event the weight is pushed through: the first items of its row
             // (Answer::segment_row_items) are the medium's along the segment, read from the field; the
             // rest of the row is the event's own and is not read (the weight goes through the event).
@@ -1537,7 +1382,7 @@ namespace bolt {
                     std::min(static_cast<std::size_t>(a.segment_row_items), lookup_row.items.size());
                 segment.items.assign(lookup_row.items.begin(),
                                      lookup_row.items.begin() + static_cast<std::ptrdiff_t>(count));
-                L = L + p.share * read_row(segment, cell, a, *in_.solution, &st, p.direction, !r.fragment).field;
+                L = L + p.share * read_field(segment, cell, a).field;
                 st.segment_rows += 1;
             }
             // The direct light by connection: a lattice of points a source at a camera
@@ -1547,30 +1392,25 @@ namespace bolt {
                 const int gd = options_.g_direct;
                 Colour sum_all{};
                 for (std::size_t k = 0; k < n_sources; ++k) {
-                    const Real ou = uniform(p, PURPOSE_POINTS + 2 * k), ov = uniform(p, PURPOSE_POINTS + 2 * k + 1);
+                    const Real ou = uniform(p, purpose_points(k)), ov = uniform(p, purpose_points(k) + 1);
                     const bool skip = skip_mapped && lights_.mapped(connector_.sources()[k]);
-                    // A source with a broad part that no pencil represents gives that part by its own connection:
-                    // beside the map of its narrow part (a source that has a map), or whole where it has no narrow
-                    // part. A source with a narrow part and no map keeps the connection to the whole source: the two
-                    // never add.
-                    const Source& source = carrier_.cell(connector_.sources()[k]).source;
-                    if (source.toward_broad && (skip || !source.toward_rays)) {
+                    // The same rule as front::Lamps::one_source.
+                    const Connector::Parts parts = connector_.parts(k, skip);
+                    if (parts.broad) {
                         sum_all = sum_all + connector_.broad(cell, a, xw, Colour{1, 1, 1}, p.key, k, Vec2{ou, ov},
                                                              options_.sky_draws, &st);
                         if (r.tally != nullptr && !bare) {
                             r.tally->random = true;
                         }
-                        continue;
                     }
-                    if (skip) {
-                        continue;  // No broad part: the maps hold the source's whole light.
+                    if (!parts.one) {
+                        continue;  // The maps hold the rest, or there is none.
                     }
                     Colour sum{};
                     for (int b = 0; b < gd; ++b) {
                         for (int aa = 0; aa < gd; ++aa) {
                             const Vec2 u = lattice_point(b * gd + aa, Vec2{ou + Real(0.5), ov + Real(0.5)});
-                            sum =
-                                sum + connector_.connection(cell, a, xw, Colour{1.0, 1.0, 1.0}, p.key, k, u, &st, skip);
+                            sum = sum + connector_.connection(cell, a, xw, Colour{1.0, 1.0, 1.0}, p.key, k, u, &st);
                         }
                     }
                     sum_all = sum_all + (1.0 / (static_cast<Real>(gd) * gd)) * sum;
@@ -1587,38 +1427,27 @@ namespace bolt {
                 // sources that have a map by the map too: the same light as their connection.)
                 const bool maps = r.lookup && options_.arrival == ArrivalMode::MAP && !lights_.mapped_cells().empty();
                 took_maps = maps;
-                Dp = connect_lattice(maps);
+                if (lamps_by_place_) {
+                    bool random = false;
+                    Dp = lamps_by_place_->at_camera_event({cell, a, xw, r.stream, r.sample, p.key}, certified, st,
+                                                          random);
+                    if (r.tally != nullptr && !bare) {
+                        r.tally->random = r.tally->random || random;
+                    }
+                } else {
+                    Dp = connect_lattice(maps);
+                }
                 // A source taken by a lattice of connections (no map) gives the pixel a keyed random part,
                 // which the repetitions measure; where every source has its map the part is exact.
-                if (r.tally != nullptr && !bare) {
+                if (r.tally != nullptr && !bare && !lamps_by_place_) {
                     for (const int s : connector_.sources()) {
                         if (!(maps && lights_.mapped(s))) {
                             r.tally->random = true;
                         }
                     }
                 }
-                if (maps) {
-                    if (reused && prefix->mapped) {
-                        Dp = Dp + prefix->fixed;
-                    } else {
-                        const Colour mapped = lights_.direct(cell, a, xw, Colour{1.0, 1.0, 1.0}, p.key, &st, certified);
-                        Dp = Dp + mapped;
-                        if (prefix != nullptr && prefix->cell == cell && lights_.fixed_direct()) {
-                            prefix->mapped = true;
-                            prefix->fixed = mapped;
-                        }
-                    }
-                }
-                if (ready) {
-                    if (!split_flight() || flight_no_turns_) {
-                        const Colour direct = p.share * (p.weight * Dp);
-                        if (r.tally)
-                            r.tally->carried = r.tally->carried + direct;
-                        return L + direct + remainder;
-                    }
-                    // Only the broad response is in remainder. Direct light is
-                    // added below, and the turned line slots stay live on this pixel.
-                    L = L + remainder;
+                if (maps && !lamps_by_place_) {
+                    Dp = Dp + lights_.direct(cell, a, xw, Colour{1.0, 1.0, 1.0}, p.key, &st, certified);
                 }
                 if (r.probe) {
                     r.receiver->direct = Dp;
@@ -1632,26 +1461,28 @@ namespace bolt {
                 // the sources that have a map are taken by the map, as at the camera's event.
                 const bool maps = pushing && options_.arrival == ArrivalMode::MAP && !lights_.mapped_cells().empty();
                 took_maps = maps;
-                if (maps) {
+                if (lamps_by_place_) {
+                    bool random = false;
+                    lamps_by_place_->at_later_event({cell, a, xw, r.stream, r.sample, p.key}, p.weight, st, random,
+                                                    [&](Colour light) { L = L + p.share * light; });
+                    if (r.tally != nullptr && !bare) {
+                        r.tally->random = r.tally->random || random;
+                    }
+                } else if (maps) {
                     L = L + p.share * lights_.direct(cell, a, xw, p.weight, p.key, &st);
                 }
-                for (std::size_t k = 0; k < n_sources; ++k) {
+                for (std::size_t k = 0; k < (lamps_by_place_ ? 0 : n_sources); ++k) {
                     const bool mapped = maps && lights_.mapped(connector_.sources()[k]);
-                    const Source& source = carrier_.cell(connector_.sources()[k]).source;
-                    // The same rule as at the camera's event, above.
-                    const bool broad = source.toward_broad && (mapped || !source.toward_rays);
-                    if (mapped && !broad) {
+                    const Connector::Parts parts = connector_.parts(k, mapped);
+                    if (!parts.broad && !parts.one) {
                         continue;
                     }
-                    const std::uint64_t purpose = PURPOSE_CONNECTION + 2 * k;
+                    const std::uint64_t purpose = purpose_connection(k);
                     const Vec2 u{uniform(p, purpose), uniform(p, purpose + 1)};
-                    if (broad) {
-                        L = L + p.share * connector_.broad(cell, a, xw, p.weight, p.key, k, u, options_.sky_draws, &st);
-                        if (r.tally != nullptr && !bare) {
-                            r.tally->random = true;
-                        }
-                    } else {
-                        L = L + p.share * connector_.connection(cell, a, xw, p.weight, p.key, k, u, &st);
+                    L = L + p.share * connector_.unmapped(cell, a, xw, p.weight, p.key, k, u, mapped,
+                                                          options_.sky_draws, &st);
+                    if (parts.broad && r.tally != nullptr && !bare) {
+                        r.tally->random = true;
                     }
                 }
             }
@@ -1695,6 +1526,20 @@ namespace bolt {
             }
             // A field-law continuation starts its own accounting.
             p.hit_share = 1;
+            p.hit_density = -1;
+            if (unanswered) {
+                // The sources' direct light was added above and the ray lines go on; the rest of what arrives is what
+                // the field would have answered. Its weight is the field-law line's, by one draw (a Lambert law's is
+                // the same for every draw).
+                st.unknown_events += 1;
+                if (!bare && r.tally != nullptr && c.rays.line) {
+                    const std::uint64_t purpose = PURPOSE_LINE + 2 * a.lines;
+                    const LineDraw d = c.rays.line(a.handle, a.lines, {uniform(p, purpose), uniform(p, purpose + 1)});
+                    r.tally->unknown = r.tally->unknown + p.share * (p.weight * d.weight);
+                    r.tally->random = true;
+                }
+                return L;
+            }
             // The event's field part by look-up: its row times the solution; the line-carried
             // arrival was taken above, the ray lines go on above.
             if (lookup_event) {
@@ -1755,7 +1600,7 @@ namespace bolt {
                             inner.stack.push_back(child);
                         }
                         if (carrier_.compact_view()) {
-                            inner.prepare_view(cell, inner.stack);
+                            inner.view.prepare(cell, inner.stack);
                         }
                         Colour indirect{};
                         const bool collect = exchange();
@@ -1966,7 +1811,7 @@ namespace bolt {
                             roots.push_back(root);
                         }
                         if (static_cast<int>(roots.size()) == block || j + 1 == count) {
-                            inner.prepare_view(cell, roots);
+                            inner.view.prepare(cell, roots);
                             for (const auto& child : roots) {
                                 sum = sum + carry(child, false);
                             }
@@ -2083,9 +1928,6 @@ namespace bolt {
                         child.since = 0.0;
                         child.share = p.share / (static_cast<Real>(g) * g);
                         child.key = mix64(p.key ^ (KEY_LATTICE * (1 + aa + g * b)));
-                        // One uniformly shifted stratum, before the zero-weight rejection.
-                        if (aa == 0 && b == 0 && ready && r.receiver && r.receiver->cell >= 0 && p.events == 1)
-                            child.observe_broad = Real(g) * g;
                         if (!projected || domain.contains(child.direction, 0, domain.planes.size())) {
                             lines.push_back(child);
                         }
@@ -2152,15 +1994,9 @@ namespace bolt {
                 r.scratch = ReadStats{};
             }
             if (rank && carrier_.compact_view()) {
-                r.prepare_view(cell, lines);
+                r.view.prepare(cell, lines);
             }
             for (Packet& q : lines) {
-                // Reuse the carrier's existing line-only continuation: no field
-                // law or shell read. A straight emitter hit is already in Dp.
-                if (ready && split_flight()) {
-                    q.ray_only = true;
-                    ++st.flight_lines;
-                }
                 q.shell_pending =
                     !r.probe && split && rank && options_.shell > 1 && q.connected && !q.slots_only && !q.ray_only;
                 q.lref = lref;
@@ -3110,11 +2946,10 @@ namespace bolt {
             term = term + lights_.direct(c, a, xw, Colour{1.0, 1.0, 1.0}, key, stats);
         }
         for (std::size_t k = 0; k < connector_.sources().size(); ++k) {
-            if (options_.arrival == ArrivalMode::MAP && lights_.mapped(connector_.sources()[k])) {
-                continue;
-            }
-            term = term + connector_.connection(c, a, xw, Colour{1.0, 1.0, 1.0}, key, k,
-                                                Vec2{static_cast<Real>(0.5), static_cast<Real>(0.5)}, stats, false);
+            const bool mapped = options_.arrival == ArrivalMode::MAP && lights_.mapped(connector_.sources()[k]);
+            term = term + connector_.unmapped(c, a, xw, Colour{1.0, 1.0, 1.0}, key, k,
+                                              Vec2{static_cast<Real>(0.5), static_cast<Real>(0.5)}, mapped,
+                                              options_.sky_draws, stats);
         }
         stats->box_reads += 1;
         return value + ratio(term, boxes.albedo);
@@ -3168,12 +3003,11 @@ namespace bolt {
                             term = term + lights_.direct(c, a, xw, Colour{1.0, 1.0, 1.0}, key, &local);
                         }
                         for (std::size_t k = 0; k < connector_.sources().size(); ++k) {
-                            if (options_.arrival == ArrivalMode::MAP && lights_.mapped(connector_.sources()[k])) {
-                                continue;
-                            }
-                            term = term + connector_.connection(c, a, xw, Colour{1.0, 1.0, 1.0}, key, k,
-                                                                Vec2{static_cast<Real>(0.5), static_cast<Real>(0.5)},
-                                                                &local, false);
+                            const bool mapped =
+                                options_.arrival == ArrivalMode::MAP && lights_.mapped(connector_.sources()[k]);
+                            term = term + connector_.unmapped(c, a, xw, Colour{1.0, 1.0, 1.0}, key, k,
+                                                              Vec2{static_cast<Real>(0.5), static_cast<Real>(0.5)},
+                                                              mapped, options_.sky_draws, &local);
                         }
                         values[static_cast<std::size_t>(b)] = from_field + ratio(term, boxes.albedo);
                         local.box_values += 3;
@@ -3404,12 +3238,11 @@ namespace bolt {
     }
 
     Colour Reader::sample_meeting(const FirstMeeting& meeting, std::uint64_t line, int rep, ReadStats* stats,
-                                  LookupTally* tally, SiteBatch* batch, SpatialSample* sample,
-                                  FlightPrefix* prefix) const {
+                                  LookupTally* tally, SiteBatch* batch, SpatialSample* sample) const {
         if (sample) {
             *sample = {};
         }
-        const Colour result = trace_meeting(meeting, line, rep, stats, tally, batch, sample, options_.stream, prefix);
+        const Colour result = trace_meeting(meeting, line, rep, stats, tally, batch, sample, options_.stream);
         if (sample && hybrid() && !chart_read() && sample->cell >= 0 &&
             (mix64(line ^ 0x8d50479fe139211dULL) & 31) == 0) {
             SpatialSample pilot;
@@ -3454,13 +3287,12 @@ namespace bolt {
     }
 
     Colour Reader::trace_meeting(const FirstMeeting& meeting, std::uint64_t line, int rep, ReadStats* stats,
-                                 LookupTally* tally, SiteBatch* batch, SpatialSample* sample, std::uint64_t stream,
-                                 FlightPrefix* prefix) const {
-        Run r;
-        // Only a repeated Flight read keeps a line's first event, and only where the line is read for a receiver.
-        if (split_flight() && sample != nullptr && batch == nullptr) {
-            r.prefix = prefix;
+                                 LookupTally* tally, SiteBatch* batch, SpatialSample* sample,
+                                 std::uint64_t stream) const {
+        if (parted() || flight()) {
+            throw std::logic_error("read: Ray and Flight go by their halves (ray_read.hpp, flight_read.hpp)");
         }
+        Run r;
         r.receiver = sample;
         r.stats = stats;
         r.lookup = true;

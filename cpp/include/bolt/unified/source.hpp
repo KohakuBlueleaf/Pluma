@@ -97,6 +97,22 @@ namespace bolt {
         std::function<std::vector<SourcePencil>(int p)> points;
     };
 
+    // The broad part of a source far away, in parts by direction: a grid of `rows` by `columns`, row by row. A draw in
+    // a part is one of `Source::toward_broad` that happened to fall there, so the parts drawn each with its `share` are
+    // that draw again, and drawn with any other chances, none of them 0 where the share is not, they are as right.
+    struct BroadParts {
+        int rows = 0, columns = 0;
+        // By part: the chance that `toward_broad` draws in it, its middle direction (away from the scene) and its solid
+        // angle.
+        std::vector<Real> share;
+        std::vector<Vec3> middle;
+        std::vector<Real> solid_angle;
+        // The part that holds a unit direction away from the scene.
+        std::function<int(Vec3 d)> of;
+        // The source toward x drawn in a part of share above 0; the density is that within the part.
+        std::function<SourceToward(Vec3 x, int part, Vec2 u)> toward;
+    };
+
     struct Source {
         // Field part: the vectors.
         std::vector<SourceVector> field;
@@ -118,6 +134,9 @@ namespace bolt {
         // one it is the complement of the narrow part, to be taken only beside a complete map of that part. Empty
         // where the cell has no such part.
         std::function<SourceToward(Vec3 x, Vec2 u)> toward_broad;
+        // The same part of the source on a grid of at most `rows` rows and twice as many columns. Empty where it cannot
+        // be cut so.
+        std::function<BroadParts(int rows)> toward_broad_parts;
         // The lines of the RAY part alone of a cell of two parts, and its power: what the lamp end draws
         // for such a cell when it does not draw the narrow sources as pencils (`emit` and `bounds.power`
         // are the whole source, the field part included; the lamp end never draws that). Empty
@@ -141,10 +160,20 @@ namespace bolt {
         // pencil. Declared by a source whose lines may be taken as a pencil; the back end
         // that does not take them draws `emit`, the whole.
         std::vector<SourcePencil> pencils;
+        // The sources that are narrower than any entry and that no map is made of: a sun with an angular
+        // width (PARALLEL, `cone_angle` its half angle, `strength` the irradiance across its lines) and a
+        // spot wider than a hemisphere (SPHERE, the law of the cosine to `axis`). Their light is in `emit`
+        // too, and in `emit_rest`; they are declared for a stage that aims its lines at what it solves.
+        std::vector<SourcePencil> unmapped;
         // The emitting pieces whose points are the pencils (in the order of the ranges).
         std::vector<EmitterGroup> emitter_groups;
         std::function<Line(int k, int of, Vec2 u, Vec2 v)> emit_rest;
         Colour rest_power{};
+        // A part of the light is emitted in the cell's VOLUME (a medium that emits): it is in `emit` and in
+        // `bounds.power`, whose lines start INSIDE, and in no `toward`. A line meets it as the value of a collision
+        // (EVENT.value of a handle that says `collision`) and counts it there, whatever the event it left has
+        // connected to.
+        bool volume = false;
         // The number of emitters that have an analytic description (the ability's
         // data).
         int analytic_count = 0;

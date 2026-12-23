@@ -84,6 +84,7 @@ namespace bolt {
             h.word[1] = bits(point.x);
             h.word[2] = bits(point.y);
             h.word[3] = bits(point.z);
+            h.collision = true;
             return h;
         }
 

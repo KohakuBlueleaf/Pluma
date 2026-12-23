@@ -23,6 +23,7 @@
 
 #include "bolt/core/keyed.hpp"
 #include "bolt/core/numerics.hpp"
+#include "bolt/core/sum.hpp"
 #include "bolt/core/squares.hpp"
 #include "bolt/material/dielectric.hpp"
 
@@ -89,12 +90,12 @@ namespace {
             b += i >= EDGE[b + 1] ? 1 : 0;
             theta_bin[static_cast<std::size_t>(i)] = b;
         }
-        Real a = 0.0, p = 0.0;
-        std::vector<Real> mass(q.mass.size(), 0.0);
+        CompensatedSum a, p;
+        std::vector<CompensatedSum> mass(q.mass.size());
 #pragma omp parallel
         {
-            Real la = 0.0, lp = 0.0;
-            std::vector<Real> lm(q.mass.size(), 0.0);
+            CompensatedSum la, lp;
+            std::vector<CompensatedSum> lm(q.mass.size());
 #pragma omp for schedule(static)
             for (int i = 0; i < 2 * PANELS; ++i) {
                 const int hemi = i / PANELS, pi = i % PANELS;
@@ -122,16 +123,18 @@ namespace {
             }
 #pragma omp critical
             {
-                a += la;
-                p += lp;
+                a.add(la);
+                p.add(lp);
                 for (std::size_t b = 0; b < mass.size(); ++b) {
-                    mass[b] += lm[b];
+                    mass[b].add(lm[b]);
                 }
             }
         }
-        q.albedo = a;
-        q.density = p;
-        q.mass = mass;
+        q.albedo = a.value();
+        q.density = p.value();
+        for (std::size_t b = 0; b < mass.size(); ++b) {
+            q.mass[b] = mass[b].value();
+        }
         return q;
     }
 
@@ -205,12 +208,12 @@ int main(int argc, char** argv) {
                 }
                 const Vec3 wo = direction(std::acos(co), 0.7);
                 const Quadrature q = quadrature(m, inside != 0, wo);
-                Real sum = 0.0, sq = 0.0;
+                CompensatedSum sum, sq;
                 long wrong = 0;
                 std::vector<long> count(q.mass.size(), 0);
 #pragma omp parallel
                 {
-                    Real ls = 0.0, lq = 0.0;
+                    CompensatedSum ls, lq;
                     long lw = 0;
                     std::vector<long> lc(count.size(), 0);
 #pragma omp for schedule(static)
@@ -232,8 +235,8 @@ int main(int argc, char** argv) {
                     }
 #pragma omp critical
                     {
-                        sum += ls;
-                        sq += lq;
+                        sum.add(ls);
+                        sq.add(lq);
                         wrong += lw;
                         for (std::size_t b = 0; b < count.size(); ++b) {
                             count[b] += lc[b];
@@ -241,8 +244,8 @@ int main(int argc, char** argv) {
                     }
                 }
                 const Real n = static_cast<Real>(DRAWS);
-                const Real mean = sum / n;
-                const Real se = std::sqrt(std::max<Real>(0.0, sq / n - mean * mean) / n);
+                const Real mean = sum.value() / n;
+                const Real se = std::sqrt(std::max<Real>(0.0, sq.value() / n - mean * mean) / n);
                 const Real z = (mean - q.albedo) / se;
                 const Real outside = static_cast<Real>(wrong) / n;
                 const Real pse = std::sqrt(std::max(outside * (1.0 - outside), 1.0 / n) / n);
@@ -283,8 +286,9 @@ int main(int argc, char** argv) {
                 const Real wq = node < 4 ? GL_WEIGHT[3 - node] : GL_WEIGHT[node - 4];
                 const Real mu = 0.25 * (1.0 + x) + 0.5 * panel;
                 const Vec3 wo = direction(std::acos(mu), 0.3);
-                Real sum = 0.0;
-#pragma omp parallel for reduction(+ : sum) schedule(static)
+                CompensatedSum sum;
+#pragma omp declare reduction(joined : CompensatedSum : omp_out.add(omp_in))
+#pragma omp parallel for reduction(joined : sum) schedule(static)
                 for (long s = 0; s < mean_draws; ++s) {
                     auto key = [&](Purpose p) {
                         return keyed_uniform(500 + static_cast<std::uint64_t>(k * 16 + panel * 8 + node),
@@ -295,7 +299,7 @@ int main(int argc, char** argv) {
                                {key(PURPOSE_DIRECTION_U), key(PURPOSE_DIRECTION_V)}, false)
                                .weight.x;
                 }
-                mean += 2.0 * wq * 0.25 * (sum / static_cast<Real>(mean_draws)) * mu;
+                mean += 2.0 * wq * 0.25 * (sum.value() / static_cast<Real>(mean_draws)) * mu;
             }
         }
         // At roughness 0.3 the surface model's 0.977 does not follow its own sequence (a

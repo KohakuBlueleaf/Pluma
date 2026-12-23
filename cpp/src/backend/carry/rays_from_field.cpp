@@ -208,6 +208,7 @@ namespace bolt {
             const FaceGeometry& face = t.geometry.faces[face_index];
             Answer ans;
             ans.kind = Answer::Kind::PASS;
+            ans.drawn = true;
             ans.distance = 0.0;
             ans.face = piece.face;
             ans.st = st;

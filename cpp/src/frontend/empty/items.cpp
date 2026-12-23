@@ -1,4 +1,5 @@
 #include "items.hpp"
+#include "sky_parts.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -62,12 +63,6 @@ namespace bolt {
                 l.origin = s.centre + s.radius * (look + d.x * f.t1 + d.y * f.t2);
                 l.direction = -look;
                 return l;
-            }
-
-            // A point beyond the sphere from x in the unit direction d: no region is
-            // beyond it, whatever x inside the sphere.
-            Vec3 beyond(const Sphere& s, Vec3 x, Vec3 d) {
-                return x + (2.0 * s.radius + length(x - s.centre)) * d;
             }
 
             // A source with a place and an intensity in power per steradian: the
@@ -169,6 +164,19 @@ namespace bolt {
                     out->power = power();
                     return true;
                 }
+                bool unmapped(SourcePencil* out) const override {
+                    if (s_.outer_angle < 0.5 * PI) {
+                        return false;
+                    }
+                    const SpotSource spot = s_;
+                    out->shape = SourcePencil::Shape::SPHERE;
+                    out->origin = s_.position;
+                    out->axis = s_.axis;
+                    out->law = [spot](Real cosine) { return spot_attenuation(spot, cosine); };
+                    out->strength = s_.intensity;
+                    out->power = power();
+                    return true;
+                }
 
             private:
                 SpotSource s_;
@@ -228,6 +236,19 @@ namespace bolt {
                     }
                     out->shape = SourcePencil::Shape::PARALLEL;
                     out->axis = s_.direction;
+                    out->strength = s_.irradiance;
+                    out->centre = scene_.centre;
+                    out->radius = scene_.radius;
+                    out->power = power();
+                    return true;
+                }
+                bool unmapped(SourcePencil* out) const override {
+                    if (!disc()) {
+                        return false;
+                    }
+                    out->shape = SourcePencil::Shape::PARALLEL;
+                    out->axis = s_.direction;
+                    out->cone_angle = s_.half_angle;
                     out->strength = s_.irradiance;
                     out->centre = scene_.centre;
                     out->radius = scene_.radius;
@@ -326,6 +347,14 @@ namespace bolt {
                 }
                 Colour seen(Vec3) const override { return s_.radiance; }
                 Real density(Vec3) const override { return 1.0 / (4.0 * PI); }
+                BroadParts parts(int rows) const override {
+                    rows = std::max(rows, 1);
+                    std::vector<Real> rgb;
+                    for (int i = 0; i < 2 * rows * rows; ++i) {
+                        rgb.insert(rgb.end(), {s_.radiance.x, s_.radiance.y, s_.radiance.z});
+                    }
+                    return parts_of(EnvironmentMap(2 * rows, rows, std::move(rgb)), scene_, rows);
+                }
                 bool at_sink() const override { return true; }
                 bool environment() const override { return true; }
                 bool pencils(int sky_d, std::vector<SourcePencil>* out) const override {
@@ -368,6 +397,7 @@ namespace bolt {
                 }
                 Colour seen(Vec3 d) const override { return map_.radiance(d); }
                 Real density(Vec3 d) const override { return map_.density(d); }
+                BroadParts parts(int rows) const override { return parts_of(map_, scene_, rows); }
                 bool at_sink() const override { return true; }
                 bool environment() const override { return true; }
                 bool pencils(int sky_d, std::vector<SourcePencil>* out) const override {
@@ -384,6 +414,10 @@ namespace bolt {
             };
 
         }  // namespace
+
+        Vec3 beyond(const Sphere& s, Vec3 x, Vec3 d) {
+            return x + (2.0 * s.radius + length(x - s.centre)) * d;
+        }
 
         std::unique_ptr<Item> make_item(const PointSource& s, const Sphere&) {
             return std::make_unique<Point>(s);

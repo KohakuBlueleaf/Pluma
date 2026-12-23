@@ -22,6 +22,7 @@
 #include <vector>
 
 #include "bolt/core/numerics.hpp"
+#include "bolt/core/sum.hpp"
 #include "bolt/core/squares.hpp"
 #include "bolt/material/medium.hpp"
 
@@ -32,15 +33,30 @@ namespace {
     constexpr long N = 1L << 20;
     constexpr int BINS = 64;
     constexpr long PANELS = 4000000;
+    constexpr long BLOCK = 2000;
+
+    // The sum of term(i) for i below PANELS, in blocks: the rounding error kept beside one sum of so many equal terms
+    // grows until it loses digits of its own.
+    template <class Term> Real sum_of_panels(Term&& term) {
+        CompensatedSum all;
+        for (long first = 0; first < PANELS; first += BLOCK) {
+            CompensatedSum block;
+            for (long i = first; i < std::min(PANELS, first + BLOCK); ++i) {
+                block += term(i);
+            }
+            all += block.value();
+        }
+        return all.value();
+    }
 
     // 2 pi times the integral of the phase function over the cosines [a, b].
     Real phase_mass(Real a, Real b, Real g) {
         const Real h = (b - a) / static_cast<Real>(PANELS / 64);
-        Real sum = 0.0;
+        CompensatedSum sum;
         for (long i = 0; i < PANELS / 64; ++i) {
             sum += phase(a + (static_cast<Real>(i) + 0.5) * h, g);
         }
-        return 2.0 * PI * sum * h;
+        return 2.0 * PI * sum.value() * h;
     }
 
     bool judge(const char* what, Real worst) {
@@ -60,25 +76,18 @@ int main(int argc, char** argv) {
     for (const Real g : {0.0, 0.3, -0.3, 0.9, 1e-9}) {
         char what[96];
         // (1)
-        Real total = 0.0, mean_cos = 0.0;
-        {
-            const long panels = PANELS;
-            const Real h = 2.0 / static_cast<Real>(panels);
-            for (long i = 0; i < panels; ++i) {
-                const Real c = -1.0 + (static_cast<Real>(i) + 0.5) * h;
-                total += phase(c, g) * h;
-                mean_cos += c * phase(c, g) * h;
-            }
-            total *= 2.0 * PI;
-            mean_cos *= 2.0 * PI;
-        }
+        const Real h = 2.0 / static_cast<Real>(PANELS);
+        const auto cosine = [&](long i) { return -1.0 + (static_cast<Real>(i) + 0.5) * h; };
+        const Real total = 2.0 * PI * sum_of_panels([&](long i) { return phase(cosine(i), g) * h; });
+        const Real mean_cos = 2.0 * PI * sum_of_panels([&](long i) { return cosine(i) * phase(cosine(i), g) * h; });
         std::snprintf(what, sizeof what, "g %+.0e phase: integral against 1", g);
         run(judge(what, std::abs(total - 1.0)));
         std::snprintf(what, sizeof what, "g %+.0e phase: mean cosine against g", g);
         run(judge(what, std::abs(mean_cos - g)));
         // (2)
         std::vector<long> bin(BINS, 0);
-        Real mean = 0.0, perp = 0.0, unit = 0.0, turned = 0.0;
+        CompensatedSum mean;
+        Real perp = 0.0, unit = 0.0, turned = 0.0;
         const Vec3 along = normalize(Vec3{0.3, -0.5, 0.8});
         for (long i = 0; i < N; ++i) {
             const Real u = (static_cast<Real>(i) + 0.5) / static_cast<Real>(N);
@@ -99,10 +108,10 @@ int main(int argc, char** argv) {
                       BINS);
         run(judge(what, worst_bin));
         std::snprintf(what, sizeof what, "g %+.0e sampler: mean cosine against g", g);
-        run(judge(what, std::abs(mean / static_cast<Real>(N) - g)));
+        run(judge(what, std::abs(mean.value() / static_cast<Real>(N) - g)));
         // The direction: n x n lattice of (cosine, turn).
         const long n = 1024;
-        Vec3 sum_perp{};
+        CompensatedSum across_x, across_y, across_z;
         for (long i = 0; i < n; ++i) {
             for (long j = 0; j < n; ++j) {
                 const Vec2 u{(static_cast<Real>(i) + 0.5) / n,
@@ -111,10 +120,12 @@ int main(int argc, char** argv) {
                 unit = std::max(unit, std::abs(length(d) - 1.0));
                 turned = std::max(turned, std::abs(dot(d, along) - phase_cos(u.x, g)));
                 const Vec3 across = d - dot(d, along) * along;
-                sum_perp = sum_perp + across;
+                across_x += across.x;
+                across_y += across.y;
+                across_z += across.z;
             }
         }
-        perp = length(sum_perp) / static_cast<Real>(n * n);
+        perp = length(Vec3{across_x.value(), across_y.value(), across_z.value()}) / static_cast<Real>(n * n);
         std::snprintf(what, sizeof what, "g %+.0e direction: unit length", g);
         run(judge(what, unit));
         std::snprintf(what, sizeof what, "g %+.0e direction: cosine with `along` is the "
@@ -126,7 +137,8 @@ int main(int argc, char** argv) {
     // (3)
     for (const Real sigma : {0.25, 1.2, 7.0}) {
         char what[96];
-        Real mean = 0.0, depth = 0.0;
+        CompensatedSum mean;
+        Real depth = 0.0;
         std::vector<long> bin(BINS, 0);
         const Real span = 6.0 / sigma;  // the bins cover [0, span]
         long beyond[3] = {0, 0, 0};
@@ -145,7 +157,7 @@ int main(int argc, char** argv) {
             }
         }
         std::snprintf(what, sizeof what, "sigma %.2f flight: mean against 1 / sigma", sigma);
-        run(judge(what, std::abs(mean / static_cast<Real>(N) * sigma - 1.0)));
+        run(judge(what, std::abs(mean.value() / static_cast<Real>(N) * sigma - 1.0)));
         Real worst_survival = 0.0;
         for (int k = 0; k < 3; ++k) {
             worst_survival = std::max(
@@ -158,7 +170,7 @@ int main(int argc, char** argv) {
         Real worst_bin = 0.0;
         for (int b = 0; b < BINS; ++b) {
             const Real lo = span * b / BINS, hi = span * (b + 1) / BINS;
-            Real mass = 0.0;
+            CompensatedSum mass;
             const int panels = 20000;
             const Real h = (hi - lo) / panels;
             for (int i = 0; i < panels; ++i) {
@@ -167,7 +179,7 @@ int main(int argc, char** argv) {
             worst_bin = std::max(
                 worst_bin, std::abs(static_cast<Real>(bin[static_cast<std::size_t>(b)]) /
                                         static_cast<Real>(N) -
-                                    mass));
+                                    mass.value()));
         }
         std::snprintf(what, sizeof what, "sigma %.2f flight: %d bins against the density", sigma, BINS);
         run(judge(what, worst_bin));

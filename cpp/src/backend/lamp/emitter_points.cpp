@@ -107,7 +107,7 @@ namespace bolt {
                     // By default a piece is ONE bin of the lamp: one pencil at the piece's centroid (the
                     // read's map for the direct term of an area lamp; the lamp's light itself is the
                     // field form). Only the comparison setting refines the count by the pilot.
-                    int p = counts.pilot ? least : 1;
+                    int p = counts.pilot ? least : counts.points;
                     if (counts.pilot && counts.join > 0.0) {
                         SourcePencil pilot;
                         pilot.shape = SourcePencil::Shape::HEMISPHERE;

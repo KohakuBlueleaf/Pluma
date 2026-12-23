@@ -216,6 +216,17 @@ static int program_main(int argc, char** argv) {
         lines = pic.lines;
         repeated = pic.repeated_lines;
         repeat_work = pic.repeated_stats;
+        if (reader.parted()) {
+            const LookupPicture::Halves& h = pic.halves;
+            std::printf(
+                "the read in halves (docs/read_halves.md), seconds of all threads: asking the world %.3f, %.3f of "
+                "it for the lines to land, reading the light %.3f, the instrument %.3f; the landing %.0f bytes a "
+                "camera line, the record %.0f bytes a camera line, %.3f GB in all, at "
+                "most %.3f MB held by a thread\n",
+                h.ask, h.land, h.light, h.instrument, static_cast<Real>(h.landing) / pic.lines,
+                static_cast<Real>(h.record) / (pic.lines + pic.repeated_lines), static_cast<Real>(h.record) / 1e9,
+                static_cast<Real>(h.block) / 1e6);
+        }
         const PencilCounts& m = pic.map_counts;
         camera_raster_points = m.points_tested + m.face_points_tested;
         std::printf("camera's map by %s on a %d x %d lattice (%d lines a pixel): points %ld; by raster: "
@@ -337,6 +348,16 @@ static int program_main(int argc, char** argv) {
                 stats.cut_by_weight, static_cast<long>(options.max_events), static_cast<long>(options.max_steps),
                 stats.cut_by_count, stats.unresolved_lines, stats.field_only_ends, stats.steps, stats.bare_steps,
                 stats.empty_stretches, stats.connections, stats.blocked);
+    if (!lookup && stats.cut_by_count > 0) {
+        const Real each = static_cast<Real>(lines);
+        std::printf(
+            "  NOT A REFERENCE: paths were cut after %ld events (me=%ld; 0: no cap) with a weight of (%.4g, %.4g, "
+            "%.4g) a camera line; the light they would have found is missing\n",
+            options.max_read_events > 0 ? std::min<long>(options.max_read_events, options.max_events)
+                                        : static_cast<long>(options.max_events),
+            static_cast<long>(options.max_read_events), stats.cut_weight.x / each, stats.cut_weight.y / each,
+            stats.cut_weight.z / each);
+    }
     std::printf("  lines walked a pixel by path: camera lines walked from the camera %.3f, chain lines "
                 "%.3f, connections %.3f, reader lattice lines %.3f; row entries a pixel %.1f\n",
                 static_cast<Real>(stats.walked_from_camera) / pixels, static_cast<Real>(stats.chain_lines) / pixels,

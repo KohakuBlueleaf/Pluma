@@ -93,11 +93,11 @@ line says what the folder holds, from its headers.
 | `backend/interface` | faces, parts, open supports, position pieces, entries, the hand-over across a shared part |
 | `backend/empty` | the empty space's table by geometry |
 | `backend/assembly` | the assembled scene: the cells' entries, the global numbering, the hand-over, the table |
-| `backend/carry` | the carrier (a world line from one unified cell to the next), the rays-only walk, the table-only ray part, transmittance of a segment through the cells |
+| `backend/carry` | the carrier (a world line from one unified cell to the next), the rays-only walk, the table-only ray part, transmittance of a segment through the cells, the index of the sources |
 | `backend/channels` | the stored cell-to-cell step of a line, by bundle (the next cell of a line) |
 | `backend/solve` | the solve of the field on unified cells: the cells' operators on the entries, the transport between cells, the entry relation, the coarse level, the structurally dark unknowns, what an entry cannot hold |
-| `backend/lamp` | the lamp side: the right-hand side of the field equation from the sources, the lines of a source, the entry relation by lines, the points of an emitting piece, the particle tally (the truth of the lamp side) |
-| `backend/read` | the read of the solved field to pixels: the reader, the camera as a pencil, the gather, the direct light by connection and by the lamps' maps, the reconstruction, the boundary rule between field and rays, the comparison of two pictures |
+| `backend/lamp` | the lamp side: the right-hand side of the field equation from the sources, the lines of a source, the entry relation by lines, the points of an emitting piece, the light no line of a read finds (docs/read_halves.md 3a), the particle tally (the truth of the lamp side) |
+| `backend/read` | the read of the solved field to pixels: the front half of the Ray read and what Flight reads of the light (`front/`) and the instrument, the reader of the others, the camera as a pencil, the gather, the direct light by connection and by the lamps' maps, the reconstruction, the boundary rule between field and rays, the comparison of two pictures |
 | `backend/frame` | the back end's frame and its one entry: unified cells to the solved field, each other operation a stage once before or once after the loop; the registry of named products, the cost by stage, the deferred correction |
 | `backend/pencil` | a pencil of regular lines (the camera's, a light's) and its visibility map, by lines and by raster of the lent triangles, and the look-up in it |
 | `pathtracer` | the reference path tracer: the control (path tracing over all surfaces), the traced estimator through the cells, the light particles and their count by entry, the stored reference of a scene, the caustic's truth |
@@ -107,7 +107,8 @@ A module is `include/bolt/<path>/` and `src/<path>/`. `apps/<path>/` holds the p
 module, one a stage, and `apps/<path>/properties/` its property programs (below); `apps/common/` holds what several
 programs share (their scenes included); `checks/material/` holds the implementation checks of the material laws
 (`tools/backend_includes.py` keeps the layering rule of the back end); `cmake/bolt.cmake` the build functions; `configs/` an
-example of a numerics file; `examples/` a script that reads one scene under several solver settings.
+example of a numerics file; `examples/` a script that reads one scene under several solver settings; `scenes/` the script
+that writes the street scenes (`docs/scenes.md`).
 
 Where things go: a new kind of cell is a folder `frontend/<kind>/` (it produces unified cells; the
 build finds it by its folder); a new stage of the back end is a folder `backend/<stage>/`, which
@@ -127,6 +128,7 @@ with the exit codes of "Build and run". The programs that take `key=value` pairs
 keys of `apps/common/read_keys.hpp` (below). The last column marks the programs outside `pathtracer/` that use it
 (`uses pathtracer`).
 
+<!-- BEGIN programs -->
 | program | area | what it does | usage | chain |
 | --- | --- | --- | --- | --- |
 | `base_colour_view` | `scene` | the base colour of the surface seen at each pixel: a picture of a scene's textures laid on its surfaces, with no lighting and not through the path tracer | `SCENE WIDTH HEIGHT` | |
@@ -150,19 +152,32 @@ keys of `apps/common/read_keys.hpp` (below). The last column marks the programs 
 | `pencil_lamp_end` | `backend/pencil` | use (c): the power a light's regular lattice lays on each piece its lines meet first, by the map against the same by lines Keys: `light=point\|spot\|directional` (default point), `pos=x,y,z` (default: in front of the brightest emitter), `dir=x,y,z` (the way a spot points or a directional light travels), `outer=DEG` (a spot's outer angle, default 40), `size=N` (the lattice side, default 128), `glass=1`, `tag=NAME`. | `SCENE WIDTH HEIGHT [glass=...] [size=...] [tag=...] [light=...] [pos=...] [dir=...] [outer=...]` | |
 | `render_unified` | `backend/read` | the whole chain on a hand-written arrangement: assemble, operators, lamp side, solve, then the read for every boundary of a list, beside the rays-only truth's picture | `ARRANGEMENT WIDTH HEIGHT [e[,e...] [g [samples]]] [key=value ...]` | |
 | `read_scene` | `backend/read` | the read of a scene by carriers: the scene cut into cells, the field solved, the camera read by look-up or by lines, with the predicted size of each class of error per pixel | `SCENE WIDTH HEIGHT [key=value ...]` | |
+| `read_halves` | `backend/read` | the cut of the Ray read: the world destroyed after it was asked and the solution after it was read, the picture against `read_scene`'s bit by bit, the times of the parts and the record's size | `SCENE WIDTH HEIGHT reader=ray [key=value ...]` | |
 | `read_bench` | `backend/read` | the bench of the read's forms: one frame built and solved once, the read made on it many times, one setting each | `SCENE WIDTH HEIGHT ref=SETTING list='SETTING;SETTING;...' [box=x0,y0,x1,y1]` | |
 | `read_combine` | `backend/read` | the batches of a reference read made apart (`read_scene batch=B read=lines`) averaged into one reference with its standard error by pixel | `WIDTH HEIGHT OUT_BASE BATCH_BASE [BATCH_BASE ...]` | |
 | `read_stats` | `backend/read` | the statistics of one configuration: R runs of `read_scene` with different `batch=` against the reference's batches, read by pixel | `WIDTH HEIGHT OUT_BASE prefix=P count=R [first=0] ref=BASE [tag=TEXT]` | |
 | `read_table` | `backend/read` | error against cost beside path tracing: for a list of pictures with their cost files, the error against the reference split by scale | `WIDTH HEIGHT ref=BASE [lowpass=4] pic=LABEL:BASE ...` | |
+| `render_gaze` | `backend/gaze` | the gaze (`docs/gaze.md`) and the full solve side by side: one scene, one read and one set of keys, and the solve asked for (`by=gaze` or `by=full`), or the gaze and the read, Ray or Flight, in one frame (`by=fused`); the picture, the weight the solved light could not answer, the counts and the seconds of each step. `quality=` sets three counts of the gaze together, `then=` gives further views, each from nothing but the cells' assets | `SCENE WIDTH HEIGHT [by=gaze\|full\|fused] [quality=fast\|normal\|fine] [then=SCENE\|cam:...]... [key=value ...]` | |
+| `gaze_region` | `backend/gaze` | the measurement and the region of the gaze, a line for each price: the cells, faces and entries asked, the waves, the work, and one random light measured from both sides of the equation | `SCENE n K prices=P,... held=SHARE line_price=P tries=N beam=DEGREES side=N look=N points=N steps=N target=W waves=N stream=N` | |
+| `gaze_look` | `backend/gaze` | what the in-entries of a scene see by the gaze's look beside the full solve's tables, by directions a side, and its work when the world is made larger | `SCENE n K [sides] [every]` | |
+| `gaze_raster` | `backend/gaze` | what the entries of a face see by the raster of points beside the exact division of each piece, and the time a direction takes | `SCENE n K [faces] [reference]` | |
+| `gaze_through` | `backend/gaze` | what comes through a glass ball and through a doorway by the gaze's lines, against lines followed by hand | `[lines] [n] [K] [looks] [side] [points]` | |
+| `gaze_turned` | `backend/gaze` | the light that a cell's own sharp surfaces turn onto its broad ones, beside the full solve's entry relation of the same cell alone in the empty space | `SCENE n K [least]` | |
+| `gaze_world` | `backend/gaze` | the gaze's cells, assets and indices beside the assembly of all cells; with `again`, the assets a second world makes of the scene made anew, moved and turned | `SCENE n K [again]` | |
 | `render_control` | `pathtracer` | the control: path tracing over one list of all surfaces; SCENE is any name or a glTF path, `cam=ex,ey,ez,tx,ty,tz,fov[,v]` sets the camera, `--events=N` ends the walk after N surface vertices (an option, off by default: 0, no cap; a path of the control counts every scattering, so a cap of 8 loses 0.4 to 1.8 % of the light and the reference must be the truth), `--roulette-from=N` lets the first N events of a path never end by the unbiased roulette (default 3), and `--batch=BASE --first-sample=N` writes a batch (`BASE.npy`, `BASE_sumsq.npy`, `BASE_samples.txt`) that `read_combine` adds up with the others into a reference | `[--progress=SECONDS] [--batch=BASE] [--events=N] [--first-sample=N] [--roulette-from=N] SCENE WIDTH HEIGHT SAMPLES [ROW0 ROW1] [cam=...]` | |
 | `render_traced` | `pathtracer` | the traced estimator: the control's estimator with every ray followed through the cells | `SCENE WIDTH HEIGHT SAMPLES [cam=...]` | |
-| `control_segments` | `pathtracer` | the control's segments a pixel at a number of samples (continuation and shadow rays apart), for a cost line; takes `cam=` as `render_control` does | `SCENE WIDTH HEIGHT SAMPLES [cam=...]` | |
+| `control_segments` | `pathtracer` | the control's segments a pixel at a number of samples (continuation and shadow rays apart), for a cost line; takes `cam=` as `render_control` does | `[--roulette-from=N] SCENE WIDTH HEIGHT SAMPLES [cam=...]` | |
 | `stage_times` | `pathtracer` | the time of each stage of a reference picture and the walk's count of segments and primitive tests | `SCENE WIDTH HEIGHT SAMPLES [cam=...]` | |
 | `render_reference` | `pathtracer` | the reference picture: the traced estimator with each pixel's standard error | `SCENE WIDTH HEIGHT SAMPLES [cam=...]` | |
 | `render_reference_caustic` | `pathtracer` | the reference with the caustic's truth: the traced estimator without the family seen directly, plus that family by light tracing | `SCENE WIDTH HEIGHT SAMPLES PARTICLES [cam=...]` | |
 | `rough_entry_truth` | `pathtracer` | a third count of the flux by entry (the adjoint count, by the path tracer's own estimate) and the weights of the rough law's draw | `SCENE [key=value ...]` | |
 | `reference_store` | `pathtracer` | makes the reference of a scene once: the cell-free particles' crossings of every region face, written to a store that the other programs read | `SCENE OUT [particles=N] [batches=B] [first=F] [key=value ...]` | |
 <!-- END programs -->
+
+`tools/gaze_evidence.py pictures|moved|worlds|held` runs `render_gaze` on the street scenes and writes a sheet of pictures
+and a table for each: beside the full solve and the path tracer, after an object, a lamp or the camera moved, in worlds 1
+to 8 times as large, and at several shares of the demand held. Its text says what each takes. Every run is made with
+`render_gaze`'s own `quality=normal` unless `--set` names another (`--set quality=fine`).
 
 ## Property programs and implementation checks
 
@@ -197,14 +212,29 @@ scenes".) The property programs (built for double precision only, as `bolt_prope
 | `lamp_side` | `backend/lamp/properties` | the lamp side against closed forms (a diffuse slab under a point light: S = rho I Omega; under an environment: S = rho L pi A) with the lines' own scatter, and its ledger of the emitted power |
 | `slab_closed_forms` | `backend/carry/properties` | the rays-only walk's picture of a diffuse slab under a point light and under a constant environment against the closed-form radiance |
 | `closed_room` | `backend/read/properties` | a closed room with a constant in-field L0 and no source: every pixel is rho L0, at e = infinity and at e = 0.02 |
+| `unknown_cells` | `backend/read/properties` | the read of a solution that holds the light of some cells only: no bit changes with every cell known, and the weight written to `unknown` is that of the rows not read |
 | `source_ledger` | `backend/solve/properties` | the whole source's energy into the field: sink, absorbed, cut, lost, unresolved before and in the field add up to the emitted power |
+| `gaze_truths` | `backend/gaze/properties` | the light on cells made by hand (two facing cells, furnaces with a box, a mirror and a glass ball, an opening, a lamp in a mirror, a glass ball under a lamp, a spot light, a chain of rooms, boards, a room, a furnace and an open cell under a sky, a lamp turned by mirrors and glass onto a floor) against closed forms and hand calculations; the truths themselves against the path tracer through the cells, then a solve against the truths, piece by piece |
+| `gaze_furnace` | `backend/gaze/properties` | the white furnace: with radiance 1 from every face, what each in-entry receives and what each out-entry and private unknown sends (the four sums of `docs/gaze.md` 2), as distributions by cell, on a scene or a hand-made case |
+| `gaze_grown` | `backend/gaze/properties` | the world grown: a closed world with unrelated closed rooms added behind, beside and far away, to two, four and eight times its cells: the mean change of the light on its own cells over streams, with its standard error and the size from which a change is told; the change by one stream beside its noise; the counters that moved |
+| `gaze_fresh` | `backend/gaze/properties` | the frame from nothing: a world solved after a cell, a lamp or the camera moved, against the same world solved by a process that never saw the first, to the bit |
+| `gaze_late` | `backend/gaze/properties` | what only the last waves let in: on chains of panes whose demand is a sum by hand, a pair of prices about every price at which a side is asked or a pane joins, so that it happens many waves after its neighbours took part: the region and the light against the sums; and a clear pane before a lamp that joins last, with the light just before and after |
+| `gaze_repeat` | `backend/gaze/properties` | one frame made again, at one thread and at many: held against the first stage by stage, to the bit, so that the stage where two runs part is seen |
 
-The back end's property programs (the last seven rows) print every statement as one line `statement | condition: ... |
+The back end's property programs from `interface_rigid_motion` to `source_ledger` print every statement as one line `statement | condition: ... |
 measured: ... | theory: ... | error: ...` (`apps/common/property_line.hpp`) and judge nothing; the others print their numbers in
 their own form (some still end a line with `ok` or `FAIL`: the word is a mark of the measurement, not an exit status). An **implementation check** holds an implementation to a closed form or a quadrature, and
 is a program under `checks/<path>/` registered with `bolt_check` and run by `ctest`: the material laws (`medium_law`,
 `rough_law`, `glass_law`, `frosted_law`, `opacity_law`, `clearcoat_law`, `shading_law`, `normal_map_law`, in
-`checks/material/`: reciprocity, energy and the sampling density against quadrature).
+`checks/material/`: reciprocity, energy and the sampling density against quadrature), the medium that a closed glass
+displaces in the path tracer (`displaced_medium`, in `checks/pathtracer/`) and in the line-built kind (`glass_in_medium`,
+in `checks/frontend/triangles/`), the fit of the read's surface
+reconstruction (`spatial_fit`, in `checks/backend/read/`), its repetitions of a line that crosses a medium by a draw
+(`medium_repetitions`, there too: a slab that emits and a black one before a sky against their closed forms), the light a medium sends
+to the floor beside it (`medium_light`, there too: with a lamp in it and without, against a quadrature), a plate seen through the fog of its own cell (`surface_in_medium`, there too) and the gaze's (in `checks/backend/gaze/`: `product_rows`,
+`demand_hand`, `gaze_drive`, `seen_polygon`, `own_lines`, `connections`, `gaze_sources`, `laid_anew`, `asset_description`: its rows,
+waves, connections and sources against closed forms and quadratures on systems and cells made by hand, and what an
+asset is made from).
 
 ## Build and run
 
@@ -300,8 +330,9 @@ estimate of its difference from the complementary field corrects only that field
 direct connection or the turned-line contribution. This adds row reads and spatial work,
 not another lattice. The reconstruction depends on visible samples and can introduce bias.
 Use `eshare=0` (default) for the separated tail. Without a usable partition the ordinary
-transport expansion remains available. `chart=0` and `chart=2` are diagnostic ablations,
-not quality presets.
+transport expansion remains available. `chart` is refused here but at its default 1: Flight reads
+the scattered light alone, from a record made once a frame, always on the surface charts. For Field and Hybrid
+`chart=0` is a diagnostic ablation, not a quality preset.
 
 Ray and Hybrid use `push=1 gather=split leaves=0` and default to `g=2 gd=1 lobes=1 shell=2`.
 For example, `reader=hybrid g=4 shell=1` changes the fallback ray rule, not the fit.
@@ -362,7 +393,7 @@ key with no effect in the chosen read (`read=lines` or `read=lookup`) are refuse
 | `read` | `lookup` | lookup \| lines: the read |
 | `solve` | `standard` | standard \| compressed: field iteration |
 | `reader` | `flight` (`rank` with `read=lines`) | flight \| hybrid \| ray \| field: observations of one solution (read=lookup); rank \| direct: legacy readers |
-| `chart` | `1` | surface reconstruction: 1 enabled, 0 raw; 2 Flight ablation without separated line tails |
+| `chart` | `1` | surface reconstruction of the readers field and hybrid: 1 enabled, 0 raw; flight takes 1 only |
 | `spatial` | `1` | reader=field only: 1 spatial reconstruction, 0 raw event row |
 | `arrival` | `map` | map \| connect: how a pushed event takes the sources (read=lookup) |
 | `push` | `1` (`0` with `read=lines`) | the read's expansion count: the pixel's weight goes through K integrating events before a solved value is read (read=lookup; 0 the row of the camera's own event) |
@@ -389,9 +420,9 @@ key with no effect in the chosen read (`read=lines` or `read=lookup`) are refuse
 | `cammap` | `raster` | raster \| lines: the realisation of the camera's map (read=lookup) |
 | `arrangement` | `0` | 1: SCENE is a hand-written arrangement (room_product, room_field_only, ...) |
 | `compare` | `0` | 1: also the camera's map by lines and the identity against it (read=lookup) |
-| `e` | `0.02` | the lines read's boundary rule (0: never reads the field: with read=lines, path tracing by the cells) |
+| `e` | `0.02` | the lines read's boundary rule (0: never reads the field: with read=lines, path tracing by the cells; as a reference with `me=0`) |
 | `g` | `2` (`4` with `read=lines`) | the lattice side at an event or a shared site |
-| `gd` | `1` (`4` with `read=lines`) | the lattice of points a source |
+| `gd` | `1` (`4` with `read=lines`) | the lattice of points a source; of a sky with a sun, the sun's (the sky has `skyn`) |
 | `gs` | `1` | the lattice of points a surface source takes at a line that goes on: gs x gs (1: one point) |
 | `me` | `8` | the most events a path of the read has, from the camera's event; the last is read as any other and what it would have spawned is lost (0: no cap of its own, the scene's bound `events`); the solve's walks are not touched |
 | `samples` | `16` | samples a pixel (read=lines) |
@@ -400,8 +431,14 @@ key with no effect in the chosen read (`read=lines` or `read=lookup`) are refuse
 | `batch` | `0` | the run's keyed shifts are batch B's (the picture is written with its sample count and per-pixel sums of squares for read_combine, read=lines) |
 | `ref` | (empty) | a reference picture BASE.npy and BASE_error.npy of the same size |
 | `cam` | (empty) | ex,ey,ez,tx,ty,tz,fov[,v]: a camera of our own for a file with none (the field of view in degrees, horizontal or with v vertical) |
+| `unfoundside` | `48` | reader=ray and flight, the light by a mirror or smooth glass that no line of the read finds: the cells a side of the lattice of a point, a spot or a sun over each cell that turns light |
+| `unfoundbranch` | `0.05` | a line of it that has lost its beam goes on by a draw below this share of its lattice cell's light |
+| `unfounddirs` | `256` | where it comes from is kept apart, by patch, by N x N directions on each face of a cube |
+| `unfoundmost` | `16` | the most such places a camera event takes of its patch, drawn by strength where there are more; 0: all |
+| `lampdraws` | `0` | 0: an event takes every lamp of the world; N: it spends N connections on lamps at most: every lamp once where the world has no more, else the near ones, and the rest as draws by place among the others |
+| `lampnear` | `0.25` | with lampdraws: the share of the hemisphere a lamp must span to be taken for itself |
 | `skyd` | `0` | the sky's lattice of parallel pencils: 2 D^2 directions (8: 128 pencils, to compare with; 0: no pencils, the sky is sampled at the receiver, `skyn` draws an event) |
-| `skyn` | `16` | the draws of the sky's broad part at an event, used with `skyd=0` (the default): a power of two from 4 to 256, independent of `g` (the draws are a rank-one lattice, `docs/implementation.md` 4, "broad part") |
+| `skyn` | `16` | the draws of the sky at an event, beside the sun's own (`gd`), used with `skyd=0` (the default) and `push` 1 or more, else refused: a power of two from 4 to 256, independent of `g` (the draws are a rank-one lattice, `docs/implementation.md` 4, "broad part") |
 | `lp` | `1` | the builder's and the formula kind's regular lines a side |
 | `ld` | `1` | the builder's and the formula kind's directions a side |
 | `lu` | `4` | the formula kind's law's lattice |

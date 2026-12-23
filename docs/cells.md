@@ -37,7 +37,9 @@ The cell must be a **legal operator** (`unified/legal.hpp`, run by the programs 
   shortcut has an identity that it equals the general path.
 - **Callbacks** (`callbacks`): private items the cell declares by name, each saying when it runs (once before
   the loop, inside it, once after it), what it takes and which named products it makes. The back end calls by
-  the declaration and knows no content.
+  the declaration and knows no content. An item may also say what one element of a product is made of (`row`): the
+  weights on the cell's in-entries and private unknowns, and on what lines laid on a private unknown. It is what a
+  stage uses that needs a row of the cell before there is a solution (the gaze, [`gaze.md`](gaze.md) 3).
 - **Costs** (`declaration.costs`): the most entries of a row, the most lines of an event, the lines an entry
   was made with.
 

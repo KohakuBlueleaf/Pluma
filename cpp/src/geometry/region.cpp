@@ -1,9 +1,12 @@
 #include "bolt/geometry/region.hpp"
 
-#include "bolt/core/numerics.hpp"
-
 #include <algorithm>
+#include <cmath>
 #include <limits>
+#include <utility>
+
+#include "bolt/core/numerics.hpp"
+#include "bolt/geometry/plane_index.hpp"
 
 namespace bolt {
 
@@ -246,23 +249,37 @@ namespace bolt {
 
     FacesAcross faces_across(const std::vector<Region>& regions) {
         FacesAcross across(regions.size());
+        std::vector<PlaneItem> planes;
+        std::vector<std::pair<int, int>> whose;
+        std::vector<Real> scale;
         for (std::size_t a = 0; a < regions.size(); ++a) {
             across[a].resize(static_cast<std::size_t>(regions[a].face_count()));
+            scale.push_back(region_scale(regions[a]));
             for (int f = 0; f < regions[a].face_count(); ++f) {
-                const Region::Plane fa = regions[a].plane(f);
-                for (std::size_t b = 0; b < regions.size(); ++b) {
-                    if (b == a) {
-                        continue;
-                    }
-                    const Real tol =
-                        numerics().face_across_distance * std::max(region_scale(regions[a]), region_scale(regions[b]));
-                    for (int g = 0; g < regions[b].face_count(); ++g) {
-                        const Region::Plane fb = regions[b].plane(g);
-                        if (dot(fa.normal, fb.normal) < -1.0 + numerics().face_across_normal &&
-                            std::abs(dot(fb.point - fa.point, fa.normal)) <= tol) {
-                            across[a][static_cast<std::size_t>(f)].push_back({static_cast<int>(b), g});
-                        }
-                    }
+                const Region::Plane plane = regions[a].plane(f);
+                planes.push_back({plane.normal, plane.point});
+                whose.push_back({static_cast<int>(a), f});
+            }
+        }
+        // Two unit normals with a . b < -1 + e are within sqrt(2 e) of being opposite.
+        const PlaneIndex index(planes, std::sqrt(2.0 * numerics().face_across_normal));
+        const Real largest = scale.empty() ? Real(0) : *std::max_element(scale.begin(), scale.end());
+        std::vector<int> found;
+        for (std::size_t k = 0; k < planes.size(); ++k) {
+            const auto [a, f] = whose[k];
+            const PlaneItem& fa = planes[k];
+            index.near(-fa.normal, fa.point, numerics().face_across_distance * largest, &found);
+            for (const int other : found) {
+                const auto [b, g] = whose[static_cast<std::size_t>(other)];
+                if (b == a) {
+                    continue;
+                }
+                const PlaneItem& fb = planes[static_cast<std::size_t>(other)];
+                const Real tol = numerics().face_across_distance *
+                                 std::max(scale[static_cast<std::size_t>(a)], scale[static_cast<std::size_t>(b)]);
+                if (dot(fa.normal, fb.normal) < -1.0 + numerics().face_across_normal &&
+                    std::abs(dot(fb.point - fa.point, fa.normal)) <= tol) {
+                    across[static_cast<std::size_t>(a)][static_cast<std::size_t>(f)].push_back({b, g});
                 }
             }
         }

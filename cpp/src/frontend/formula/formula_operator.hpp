@@ -15,7 +15,9 @@
 // entries are reciprocal and, where B is diagonal (a uniform side), so are the others.
 #pragma once
 
+#include <functional>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -47,6 +49,18 @@ namespace bolt {
             // S_x and from the solved leaving fluxes by S_z.
             std::vector<Colour> field_flux(const std::vector<Colour>& in_flux,
                                            const std::vector<Colour>& leaving_flux) const;
+            // One row of field_flux: calls in(column, S_x) and leaving(column, S_z) for the arriving state
+            // `a`. The places of a row's values are found at the first call and kept.
+            void field_row(int a, const std::function<void(int, Real)>& in,
+                           const std::function<void(int, Real)>& leaving) const;
+
+        private:
+            // By arriving state: the places in the tables of its row's values, `first` where they begin.
+            struct ByRow {
+                std::vector<int> first, place;
+            };
+            mutable ByRow sx_by_row_, sz_by_row_;
+            mutable std::once_flag by_row_;
         };
 
         struct Operator {

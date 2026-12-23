@@ -4,7 +4,7 @@
 #include "formula_patches.hpp"
 #include "bolt/core/sum.hpp"
 namespace bolt {
-    void detail::PatchSet::form_charts() {
+    inline void detail::PatchSet::form_charts() {
         for (auto& p : patches_)
             p.chart = -1;
         // Connectivity and support are different. A patch touching a dark patch is
@@ -170,7 +170,7 @@ namespace bolt {
     // The metric of every chart whose support is stretched by a dark strip, at the physical spacing `pitch`, by the
     // chart's id: the one `receiver_metric` that the chart's cubature uses, so that nodes made on the chart's
     // observations (the broad correction's) have no node in common across the strip.
-    static std::vector<std::pair<int, SurfaceMetric>> receiver_barriers(const detail::PatchSet& set, Real pitch) {
+    inline std::vector<std::pair<int, SurfaceMetric>> receiver_barriers(const detail::PatchSet& set, Real pitch) {
         std::vector<std::pair<int, SurfaceMetric>> result;
         if (!(pitch > 0)) {
             return result;
@@ -198,12 +198,16 @@ namespace bolt {
 
     static std::vector<SurfaceChart> surface_cubature(const detail::PatchSet& set, const std::vector<Colour>& field,
                                                       const std::vector<Colour>& slopes,
-                                                      const std::vector<Colour>& mean, bool directional = false) {
+                                                      const std::vector<Colour>& mean, const std::vector<char>& open,
+                                                      bool directional = false) {
         std::vector<SurfaceChart> result;
         std::map<int, std::vector<int>> groups;
         for (int i = 0; i < set.count(); ++i) {
             const auto& p = set.patch(i);
             if (directional ? p.uniform : (!p.uniform && (!p.diffuse_average || mean.empty())))
+                continue;
+            const auto state = static_cast<std::size_t>(set.arriving_first(i));
+            if (p.uniform && state < open.size() && open[state] != 0)
                 continue;
             if (p.chart >= 0)
                 groups[p.chart].push_back(i);
@@ -258,7 +262,7 @@ namespace bolt {
                     Colour e = p.diffuse_average ? mean.at(i)
                                                  : field.at(j) + dot(d, p.frame.t1) * slopes.at(2 * j) +
                                                        dot(d, p.frame.t2) * slopes.at(2 * j + 1);
-                    chart.points.push_back({x, area, e});
+                    chart.points.push_back({x, area, e, j});
                 };
                 auto triangle = [&](auto&& self, Vec3 u, Vec3 v, Vec3 w, int depth) -> void {
                     if (depth > 0) {

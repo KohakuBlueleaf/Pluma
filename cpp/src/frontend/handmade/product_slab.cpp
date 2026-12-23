@@ -35,6 +35,15 @@ namespace bolt {
             }
             (*v.products)["irradiance"] = std::move(E);
         };
+        irradiance.row = [box](int, int element, Colour weight, Receiver& row) {
+            const CellEntries& e = box->entries;
+            const auto p = static_cast<std::size_t>(element);
+            const EntryGroup g = e.in_group.at(p);
+            for (int k = 0; k < g.count; ++k) {
+                row.add({{SetKind::IN, 0}, g.first + k}, (1.0 / e.pieces[p].area) * weight);
+            }
+            return true;
+        };
         h.cell.callbacks.add("irradiance", irradiance);
         const int product = 0;  // the index of "irradiance" in product_names()
         const RayPart rays = diffuse_rays(box, rho, product, true);

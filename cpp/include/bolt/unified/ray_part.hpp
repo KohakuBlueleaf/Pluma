@@ -21,12 +21,13 @@ namespace bolt {
     struct Handle {
         std::array<std::uint64_t, 4> word{};
         // Three typed fields beside the words, for a cell whose record holds more than the
-        // words say (the back end copies them with the words and reads none): `lines`, the
+        // words say (the back end copies them with the words and reads `collision` alone): `lines`, the
         // number of lines of the cell's own law at the event when the answer gives fewer
         // (an event whose density part the cell writes as a row keeps the law's number, so
         // that `line` tells its branches from the density part), -1 where the cell sets none;
         // `collision`, that the record is a collision in a medium, not a surface event (the
-        // words then hold its point and the direction of the line that met it); `carried`, the
+        // words then hold its point and the direction of the line that met it), whose value no connection
+        // ever took (Source::volume); `carried`, the
         // weight the line carried into the event per unit weight it had when it was answered
         // (what the cell's content did to it on the way, a medium's passage), which the lines
         // `line` gives from the event carry, 1 where the cell sets none.
@@ -191,14 +192,31 @@ namespace bolt {
         // includes the point albedo (possibly textured) and path throughput.
         bool flight_diffuse_row = false;
         int flight_chart = -1;  // opaque connected surface, side and material
-        // A complete directional row: arriving field times the local kernel
-        // plus projected landed radiance (already responded). No sharp slots.
+        // A complete directional row of the event's broad response: arriving field times the local kernel
+        // plus projected landed radiance (already responded). What the sharp slots carry is not in it.
         bool flight_directional_row = false;
+        // The number of the cell's own patch the event lies on, side by side: the same for every line whose event lies
+        // there, of light or of radiance. Set only on a side the cell holds by direction squares, whose unknowns do not
+        // keep where light came from, and that has a response with a density; -1 on any other.
+        int patch = -1;
+        // The area of the cell's patch the event lies on, of any kind (0: the cell has none, or does not say).
+        Real patch_area = 0.0;
         // This clean first event (its handle, its visibility and its row) does not depend on the line's key: asked
         // again from the same start with another key the cell gives the same event and the same row. Set only by a
         // cell that has shown it, for an event with no value, no line, no lattice of narrow lobes and no medium;
         // never implied by a PASS.
         bool repeatable_event = false;
+        // This answer, of any kind, hung on a number drawn with the line's key: asked again with another key it may be
+        // another, so a read may not let it stand for the line's repetitions. A cell sets it wherever it drew, a line
+        // that passed a medium by the draw included, and not where it gave an expectation (a medium's row and the
+        // weight of the passage). It is not the opposite of `repeatable_event`: `drawn` false says that nothing was
+        // drawn, which holds for a PASS as for an event; `repeatable_event` says more, of one kind of event only
+        // (its row and its record whole, nothing left to follow), and most answers say neither. No answer says both.
+        bool drawn = false;
+        // The event's continuous response, its kernel and every slot's `line_kernel`, is 0 toward every direction that
+        // does not lie on the side of `visibility.geometric_normal`. Set only by a cell that knows it; false says
+        // nothing: light may be taken from both sides (frosted glass, a collision).
+        bool front_side_only = false;
 
         // EMIT (met an emitter): the radiance toward the line (already times the line's
         // weight), the point on the emitter (in `point`), the cosine of the emitter's
@@ -229,15 +247,17 @@ namespace bolt {
     };
 
     // The fields of a repeatable EVENT answer that a read uses, kept in the size they need (an answer is 248 bytes)
-    // for a read that asks the same event again. An event answer has every other field at its default: no face,
-    // direction or weight (PASS), no value, no line, no row items, no radiance, no unresolved weight.
+    // for a read that asks the same event again. An event answer has every other field at its default: nothing
+    // drawn, no face, direction or weight (PASS), no value, no line, no row items, no radiance, no unresolved weight.
     struct RepeatedEvent {
         Real distance = 0.0;
         Vec3 point{};
         Handle handle;
         Visibility visibility;
         int flight_chart = -1;
-        bool diffuse_row = false, directional_row = false;
+        int patch = -1;
+        Real patch_area = 0.0;
+        bool diffuse_row = false, directional_row = false, front_side_only = false;
         Answer::Fine fine;
 
         static RepeatedEvent of(const Answer& a) {
@@ -246,8 +266,11 @@ namespace bolt {
                     a.handle,
                     a.visibility,
                     a.flight_chart,
+                    a.patch,
+                    a.patch_area,
                     a.flight_diffuse_row,
                     a.flight_directional_row,
+                    a.front_side_only,
                     a.fine};
         }
         Answer answer() const {
@@ -258,9 +281,12 @@ namespace bolt {
             a.handle = handle;
             a.visibility = visibility;
             a.flight_chart = flight_chart;
+            a.patch = patch;
+            a.patch_area = patch_area;
             a.flight_diffuse_row = diffuse_row;
             a.flight_directional_row = directional_row;
             a.repeatable_event = true;
+            a.front_side_only = front_side_only;
             a.fine = fine;
             return a;
         }
@@ -299,7 +325,8 @@ namespace bolt {
 
     // The cell's response at an event toward a direction or a point.
     struct KernelValue {
-        // The value of the response (cosine included), a channel each.
+        // The value of the response (cosine included), a channel each, per unit weight the line had when it was
+        // answered: with what the cell's content did to it on the way (Handle::carried).
         Colour value{};
         // The density with which the cell's own law would have drawn that direction
         // (solid angle).
@@ -360,10 +387,22 @@ namespace bolt {
         int slots = 0;
     };
 
+    // A patch of a side held by direction squares that a line of light falls on (Answer::patch), its area, and the
+    // share of the line's light it takes.
+    struct PatchShare {
+        int patch = -1;
+        Real area = 0.0;
+        Real share = 1.0;
+    };
+
     struct RayPart {
         // The line's first event (or its leaving the cell, or its end), the row of an
         // event written to the receiver.
         std::function<Answer(const Line&, Receiver&)> answer;
+        // For the event `answer` of a line of light on a side held by direction squares: the patches the line falls on,
+        // by the overlap of its beam (Line::beam_u and the rest) or the one hit; the shares sum to 1. Empty: the cell
+        // numbers no patch.
+        std::function<std::vector<PatchShare>(const Line&, const Answer&)> patches;
         // The i-th line from an event (u two numbers in [0, 1)).
         std::function<LineDraw(const Handle&, int i, Vec2 u)> line;
         // The response at an event toward a direction or a point.

@@ -11,6 +11,7 @@
 #include <map>
 #include <mutex>
 #include <optional>
+#include <set>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -214,7 +215,8 @@ namespace bolt {
             // The FOOTPRINT of a line that carries light, split among the patches (FormulaCounts::deposit
             // = FOOTPRINT): the line's beam (Line::beam_u, beam_v and their growth) at its hit, a
             // parallelogram of the cross-section perpendicular to its direction, is clipped against the
-            // fragments of every uniform patch of the hit patch's support that face the line (the
+            // fragments of every patch of the hit patch's support of its own kind (uniform, or held by
+            // squares) that face the line (the
             // patches of the same connected surface, side and material within one part of a face: the
             // support of the light rows) projected along the direction onto the same plane, and a
             // patch gets its overlap area over the beam's; the part of the beam that falls on none
@@ -248,7 +250,7 @@ namespace bolt {
                 Real overlapped = 0.0;
                 for (const int r : set.patch(p).row_neighbours) {
                     const detail::Patch& R = set.patch(r);
-                    if (!R.uniform) {
+                    if (R.uniform != set.patch(p).uniform) {
                         continue;
                     }
                     Real sum = 0.0;
@@ -756,7 +758,7 @@ namespace bolt {
         if (medium != nullptr && medium->g != 0.0) {
             state->sphere = std::make_shared<const detail::SphereSquares>(lines.geometry.K, counts.l_u);
         }
-        bool emits = false;
+        bool emits = false, branches = false;
         for (Piece pc : pieces) {
             for (Vec3& p : pc.p) {
                 p = p - state->world_origin;
@@ -766,6 +768,7 @@ namespace bolt {
             // (the triangle kind's rule for a transmitting or a partly covered surface).
             pc.two_sided = pc.two_sided || (m.gltf && m.transmission > 0.0) || m.opacity.partial();
             emits = emits || m.emitted.x > 0.0 || m.emitted.y > 0.0 || m.emitted.z > 0.0;
+            branches = branches || detail::PatchSet::has_branch(m);
             state->pieces.push_back(std::move(pc));
         }
         {
@@ -841,7 +844,66 @@ namespace bolt {
             FieldPart part = std::move(state->made->part);
             return part;
         };
-        if (emits) {
+        // A lobe the cell sends on by lines and not by its row (respond_by_scale's NARROW lines) is a branch for
+        // this purpose, and the cell is asked by the lines its table is made by: at an event of each material that
+        // has a law of lobes, for every one of the K x K squares of directions an arrival can come from (nine points
+        // of the square, the most slanting included: a lobe's projected angle shrinks toward the grazing), by a probe
+        // from above a piece of the material along that direction.
+        if (emits && !branches) {
+            struct Discard : Receiver {
+                void add(const Unknown&, Colour) override {}
+            } discard;
+            const int K = state->lines.geometry.K;
+            std::set<int> asked;
+            for (std::size_t i = 0; i < state->pieces.size() && !branches; ++i) {
+                const Piece& pc = state->pieces[i];
+                const Material& m = scene->materials[static_cast<std::size_t>(pc.material)];
+                if (detail::PatchSet::uniform_surface(*scene, m,
+                                                      scene->triangles[static_cast<std::size_t>(pc.triangle)]) ||
+                    !asked.insert(pc.material).second) {
+                    continue;
+                }
+                const Real reach = 0.25 * std::sqrt(0.5 * length(cross(pc.p[1] - pc.p[0], pc.p[2] - pc.p[0])));
+                const Vec3 centroid = (1.0 / 3.0) * (pc.p[0] + pc.p[1] + pc.p[2]);
+                // (the table's lines fall anywhere in a square: 3 x 3 points of it, near its corners and its middle)
+                for (int at = 0; at < 9 * K * K && !branches; ++at) {
+                    const int square = at / 9, sub = at % 9;
+                    const Real sx = (static_cast<Real>(sub % 3) + 0.5) / 3, sy = (static_cast<Real>(sub / 3) + 0.5) / 3;
+                    const Vec3 up = face_square_direction(
+                        pc.frame, {(static_cast<Real>(square % K) + sx) / K, (static_cast<Real>(square / K) + sy) / K},
+                        true);
+                    Line probe;
+                    probe.carries = Line::Carries::LIGHT;
+                    probe.weight = {1.0, 1.0, 1.0};
+                    if (pc.face >= 0) {
+                        probe.start = Line::Start::ENTER;
+                        probe.face = pc.face;
+                        probe.st = state->lines.geometry.faces[static_cast<std::size_t>(pc.face)].coords(centroid);
+                    } else {
+                        probe.start = Line::Start::INSIDE;
+                        probe.origin = centroid + reach * up;
+                    }
+                    probe.direction = -1.0 * up;
+                    const Answer met = state->lines.rays.answer(probe, discard);
+                    if (met.kind != Answer::Kind::EVENT ||
+                        static_cast<int>(met.visibility.key) != static_cast<int>(i)) {
+                        continue;
+                    }
+                    int narrow_count = 0;
+                    detail::respond_by_scale(state->lines.rays, met.handle, met.lines, counts.l_u, K, pc.frame.m,
+                                             nullptr, nullptr, &narrow_count, nullptr);
+                    branches = branches || narrow_count > 0;
+                }
+            }
+        }
+        // A lamp in a cell that sends any light on by lines (a mirror, glass, a coat, a straight pass, a narrow
+        // lobe) has no form on the private unknowns and no pencils: its light meets what the cell's answers carry
+        // exactly as lines and the matrix B holds as a bin average, and the cell asks for its rays (5.5).
+        const bool lamp_by_lines = emits && branches;
+        if (lamp_by_lines) {
+            cell.declaration.source = SourceAsks::RAYS;
+        }
+        if (emits && !lamp_by_lines) {
             cell.abilities.set(Ability::SOURCE_FIELD);
             cell.callbacks.express_source = [state](const CellEntries& entries) {
                 if (!state->made || !state->entries || state->entries->in_count() != entries.in_count() ||
@@ -1008,6 +1070,48 @@ namespace bolt {
             the_ledger.arrival_worst_seconds = std::max(the_ledger.arrival_worst_seconds, arrival_seconds);
             the_ledger.arrival_callbacks += 1;
         };
+        // What `run` computes of a product, of one element. With the first-moment correction the products
+        // hold its signed sources too, and the cell says none of them.
+        if (counts.order == 0) {
+            const auto place = [&](const char* name) {
+                return static_cast<int>(std::find(arrival.products.begin(), arrival.products.end(), name) -
+                                        arrival.products.begin());
+            };
+            const int field = place("arrival_field"), landed = place("leaving_landed"), slopes = place("slopes");
+            arrival.row = [state, field, landed, slopes](int product, int element, Colour weight, Receiver& row) {
+                if (!state->made || !state->patches) {
+                    throw std::logic_error("formula cell: a row of a product before its operator");
+                }
+                const detail::ArrivalTables& t = *state->made->arrival;
+                const auto laid = [&](int leaving, Real factor) {
+                    row.add_incident({{SetKind::PRIVATE, 0}, leaving}, factor * weight);
+                };
+                if (product == field) {
+                    const auto a = static_cast<std::size_t>(element);
+                    const Real area = t.area.at(a);
+                    if (!(area > 0.0)) {
+                        return true;
+                    }
+                    const Real inv_area = 1.0 / area;
+                    t.field_row(
+                        element, [&](int i, Real s) { row.add({{SetKind::IN, 0}, i}, (inv_area * s) * weight); },
+                        [&](int l, Real s) { row.add({{SetKind::PRIVATE, 0}, l}, (inv_area * s) * weight); });
+                    if (t.uniform[a] != 0) {
+                        laid(t.leaving_of[a], inv_area);
+                    }
+                    return true;
+                }
+                if (product == landed) {
+                    const auto a = static_cast<std::size_t>(state->patches->arriving_of(element));
+                    if (t.uniform.at(a) == 0 && t.area[a] > 0.0) {
+                        laid(element, static_cast<Real>(state->patches->square_count()) / PI / t.area[a]);
+                    }
+                    return true;
+                }
+                // Without the correction the slopes are zero.
+                return product == slopes;
+            };
+        }
         cell.callbacks.add("arrival", arrival);
         // Before the solve: the frame says which private unknowns nothing can ever put light on (the
         // structurally dark ones), and the patches' supports are fixed by it (PatchSet::fix_support):
@@ -1108,6 +1212,7 @@ namespace bolt {
             }
             const int side = a.visibility.side;
             const int p = patches.find(piece, side, a.point, entry_piece);
+            a.patch_area = p >= 0 ? patches.patch(p).area : Real(0.0);
             const int n = a.lines;
             if (st.counts.report) {
                 ++st.events;
@@ -1242,18 +1347,22 @@ namespace bolt {
                 base, a.handle, n, st.counts.l_u, st.lines.geometry.K, patches.patch(p).frame.m, nullptr, &narrow,
                 &narrow_lines, st.lobe ? &st.lobe : nullptr);
             a.handle.narrow = narrow;
+            if (narrow != 0 || !response.density.empty()) {
+                a.patch = p;  // it answers light toward a direction, not by branches alone
+            }
             if (narrow != 0) {
                 const std::uint64_t key = flight_key(line, a.point);
                 a.handle.shift = {keyed_uniform(key, 0, 0, PURPOSE_LATTICE_U),
                                   keyed_uniform(key, 0, 0, PURPOSE_LATTICE_V)};
+                a.drawn = true;
             }
             a.lines = static_cast<int>(detail::split_law(base, a.handle, n).branches.size()) +
                       narrow_lines * st.counts.l_u * st.counts.l_u;
             a.handle.lattice = narrow_lines * st.counts.l_u * st.counts.l_u;
             a.flight_directional_row =
-                !light && !a.lines && !a.segment_row_items && !a.value && !patches.sigma() && !response.density.empty();
+                !light && !a.segment_row_items && !a.value && !patches.sigma() && !response.density.empty();
             a.flight_chart = patches.patch(p).chart;
-            a.repeatable_event = a.flight_directional_row && !a.handle.narrow;
+            a.repeatable_event = a.flight_directional_row && !a.lines && !a.handle.narrow;
             if (a.flight_directional_row && patches.patch(p).chart >= 0 &&
                 std::all_of(response.density.begin(), response.density.end(),
                             [&](const auto& d) { return (dot(d.direction, pc.frame.m) >= 0 ? 1 : -1) == side; }) &&
@@ -1375,10 +1484,12 @@ namespace bolt {
                 }
                 flight += interval.second - interval.first;
             }
+            a.drawn = true;
             if (!(flight < a.distance)) {
                 return a;
             }
             Answer c;
+            c.drawn = true;
             c.kind = Answer::Kind::EVENT;
             c.distance = flight;
             c.point = start + flight * line.direction;
@@ -1636,15 +1747,16 @@ namespace bolt {
         }
         // THE KERNEL is the response of what has no ray slot: the contract's own sentence (what has no line is in
         // the kernel). At an event with the field form it is the WIDE part (`wide_response`: the base's field-law term
-        // and every wide lobe), so that kernel + the sum of the slots' `line_kernel` / carried is the whole
-        // continuous response of the law there; a handle with no field form and a collision keep the base's.
+        // and every wide lobe), a handle with no field form and a collision keep the base's; and like every line of
+        // the event it holds what the cell's content did to the line on its way there (`Handle::carried`, a medium's
+        // passage; a collision's is 1), so that kernel + the sum of the slots' `line_kernel` is the whole continuous
+        // response to the weight the line had when it was answered.
         {
             const RayPart whole = cell.rays;
             cell.rays.kernel = [whole, wide_response](const Handle& h, const Toward& to) {
-                if (h.collision || h.lines <= 0) {
-                    return whole.kernel(h, to);
-                }
-                return wide_response(h, to).k;
+                KernelValue k = h.collision || h.lines <= 0 ? whole.kernel(h, to) : wide_response(h, to).k;
+                k.value = h.carried * k.value;
+                return k;
             };
         }
         // The density of the event's field-law line toward a direction (the read's gather asks it at an
@@ -1675,6 +1787,19 @@ namespace bolt {
                 return out;
             };
         }
+        cell.rays.patches = [state](const Line& line, const Answer& a) {
+            const detail::PatchSet& patches = *state->patches;
+            std::vector<std::pair<int, Real>> where;
+            state->footprint_shares(line, a, a.patch, &where);
+            if (where.empty()) {
+                where.push_back({a.patch, Real(1.0)});
+            }
+            std::vector<PatchShare> out;
+            for (const auto& [r, share] : where) {
+                out.push_back({r, patches.patch(r).area, share});
+            }
+            return out;
+        };
         // THE CONTINUOUS RESPONSE OF A RAY SLOT toward a point or a direction (`RayPart::line_kernel`, 5.1): the
         // back end connects such a lobe to a lamp itself. A slot is supported where it is one of the lattice's
         // slots of a NARROW lobe of the law (the lobe's response is continuous, its lines are fixed directions) or a
@@ -1759,6 +1884,29 @@ namespace bolt {
         cell.rays.medium_row = [state](Vec3 origin, Vec3 direction, Real length, Colour weight, Receiver& row) {
             state->write_medium_row(origin, direction, length, weight, false, row);
         };
+        // What this kind adds to the cell under it: its counts, and the medium, which that cell was made without.
+        {
+            const auto& [l_p, l_d, l_u, emitter_points, order, direction_tent, deposit, report, balance_sweeps,
+                         fine_reference, certify] = counts;
+            for (std::uint64_t* id : {&cell.declaration.content, &cell.declaration.form}) {
+                const auto add = [id](std::uint64_t w) { *id = mix64(*id ^ w); };
+                add(0x666f726d756c61ULL);
+                for (const int i :
+                     {l_p, l_d, l_u, emitter_points, order, direction_tent ? 1 : 0, static_cast<int>(deposit),
+                      report ? 1 : 0, balance_sweeps, fine_reference, certify ? 1 : 0, medium != nullptr ? 1 : 0}) {
+                    add(static_cast<std::uint64_t>(i));
+                }
+                if (medium != nullptr) {
+                    const auto& [region, extinction, albedo, g, emitted] = *medium;
+                    static_cast<void>(region);  // which region it fills, not what it is
+                    for (const Real r :
+                         {extinction, g, albedo.x, albedo.y, albedo.z, emitted.x, emitted.y, emitted.z}) {
+                        add(bits_of(r));
+                    }
+                }
+                *id += *id == 0 ? 1 : 0;
+            }
+        }
         cell.declaration.gives = Gives::BOTH;
         // The emitters of the region are the `e` of the kind's equation (EXT-SYS) where every
         // surface that emits is a uniform side (the field form holds the whole source). They are
@@ -1768,7 +1916,7 @@ namespace bolt {
         // lamp, whichever way the lamp's light enters the solve); the field vectors (`express_source`)
         // and the ray form (`emit`) stay beside them, and the declaration states no preference for
         // either. Any other emitter is carried by its lines.
-        if (emits) {
+        if (emits && !lamp_by_lines) {
             bool all_uniform = true;
             for (const Piece& pc : state->pieces) {
                 const Material& m = scene->materials[static_cast<std::size_t>(pc.material)];
@@ -1784,11 +1932,24 @@ namespace bolt {
                 // emitters' lines (the base cell's), for the back end that does not take pencils.
                 cell.source.emit_rest = nullptr;
                 cell.source.rest_power = Colour{};
+                // The sides that emit: every front, and the back of a two-sided triangle where it is this cell's (the
+                // condition of the emitters' lines, region_emitters.cpp), wound the other way round.
+                std::vector<Piece> sides;
                 for (const Piece& pc : state->pieces) {
-                    const Material& m = scene->materials[static_cast<std::size_t>(pc.material)];
-                    if (!(m.emitted.x > 0.0 || m.emitted.y > 0.0 || m.emitted.z > 0.0)) {
+                    const Colour emitted = scene->materials[static_cast<std::size_t>(pc.material)].emitted;
+                    if (!(emitted.x > 0.0 || emitted.y > 0.0 || emitted.z > 0.0)) {
                         continue;
                     }
+                    sides.push_back(pc);
+                    if (pc.triangle >= 0 && scene->triangles[static_cast<std::size_t>(pc.triangle)].two_sided &&
+                        (pc.face < 0 || (pc.two_sided && !pc.back_across))) {
+                        sides.push_back(pc);
+                        std::swap(sides.back().p[1], sides.back().p[2]);
+                        sides.back().frame.m = -1.0 * pc.frame.m;
+                    }
+                }
+                for (const Piece& pc : sides) {
+                    const Material& m = scene->materials[static_cast<std::size_t>(pc.material)];
                     // THE POINTS OF A PIECE: the centres of the p^2 congruent triangles of its edge
                     // subdivision, each a Lambert point (the whole hemisphere about the normal to
                     // the horizon, the cosine law, its power exactly pi x the strength). The count p
@@ -1908,8 +2069,8 @@ namespace bolt {
                     slopes.assign(2 * field.size(), Colour{});
             };
             cell.abilities.project_directions = [state](std::span<const Colour> arriving,
-                                                        std::span<const Colour> leaving) {
-                return detail::project_directions(*state->patches, arriving, leaving);
+                                                        std::span<const Colour> leaving, std::span<const char> open) {
+                return detail::project_directions(*state->patches, arriving, leaving, open);
             };
             cell.abilities.directional_landed = [state](std::span<const Colour> flux) {
                 const auto& t = *state->made->arrival;
@@ -1934,8 +2095,8 @@ namespace bolt {
             };
             cell.abilities.surface_cubature = [state](const std::vector<Colour>& arrival,
                                                       const std::vector<Colour>& slopes,
-                                                      const std::vector<Colour>& mean) {
-                return surface_cubature(*state->patches, arrival, slopes, mean);
+                                                      const std::vector<Colour>& mean, const std::vector<char>& open) {
+                return surface_cubature(*state->patches, arrival, slopes, mean, open);
             };
             cell.abilities.diffuse_point = [state](const Handle& handle) -> std::optional<DiffuseSurfacePoint> {
                 if (!state->patches || !state->entries || !state->locator) {

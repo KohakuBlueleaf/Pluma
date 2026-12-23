@@ -75,6 +75,12 @@ namespace bolt {
         std::vector<std::string> products;
         // The item itself.
         std::function<void(CellVectors&)> run;
+        // `weight` times element `element` of the item's product `product` (its place in `products`), as
+        // what it is made of: `add` takes the weights on the in-entries and the private unknowns, and
+        // `add_incident` those on what lines laid on a private unknown (the light before the response, which
+        // the cell states by Receiver::add_incident; the laid light itself where it states none). False: the
+        // cell cannot say that product. Empty: it can say none.
+        std::function<bool(int product, int element, Colour weight, Receiver& row)> row;
     };
 
     struct Callbacks {

@@ -41,7 +41,8 @@ namespace bolt {
         // pieces it owns (own_scene, in the world); `n` and `K` the cell's bins;
         // `blocked` by face the cross-section of the closed meshes (blocked_sets);
         // `plane_tolerance` the length within which a point lies on a surface's plane
-        // (numerics' plane_group_distance of the scene's size); `medium`, when given, fills the
+        // (numerics' plane_group_distance of the scene's size); `texture_numbers` texture_number of
+        // each of the scene's textures; `medium`, when given, fills the
         // region (the scene's medium of that region: a line in the cell is cut by it between
         // its surfaces, a scattering is an event); `bodies` by face the sections of the
         // transmitting closed meshes (body_sections): a line that enters by a face inside one is
@@ -49,7 +50,8 @@ namespace bolt {
         // in the cell (empty: none, a scene with no glass). Throws std::invalid_argument for a
         // count below 1.
         TriangleRegion(std::shared_ptr<const Scene> scene, int region, const std::vector<Piece>& pieces, int n, int K,
-                       std::vector<ConvexSet> blocked, Real plane_tolerance, const Medium* medium = nullptr,
+                       std::vector<ConvexSet> blocked, Real plane_tolerance,
+                       const std::vector<std::uint64_t>& texture_numbers, const Medium* medium = nullptr,
                        std::vector<std::vector<BodySection>> bodies = {});
 
         // The unified cell. Its closures share the region's content with this object

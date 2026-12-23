@@ -207,6 +207,11 @@ namespace bolt {
         }
 
         Real RegionContent::length_inside(const LineSegment& s) const {
+            const auto [t0, t1] = part_inside(s);
+            return t1 > t0 ? t1 - t0 : Real(0.0);
+        }
+
+        std::pair<Real, Real> RegionContent::part_inside(const LineSegment& s) const {
             Real t0 = 0.0, t1 = s.length;
             for (const FaceGeometry& f : geometry_.faces) {
                 const Vec3 m = f.normal();
@@ -214,7 +219,7 @@ namespace bolt {
                 const Real rate = dot(s.direction, m);
                 if (rate == 0.0) {
                     if (height >= 0.0) {
-                        return 0.0;
+                        return {0.0, 0.0};
                     }
                     continue;
                 }
@@ -225,7 +230,7 @@ namespace bolt {
                     t0 = std::max(t0, t);
                 }
             }
-            return t1 > t0 ? t1 - t0 : Real(0.0);
+            return {t0, t1};
         }
 
         Real RegionContent::passes(const LineSegment& s) const {

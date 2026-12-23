@@ -272,6 +272,9 @@ namespace bolt {
         ~PencilWork();
         PencilWork(const PencilWork&) = delete;
         PencilWork& operator=(const PencilWork&) = delete;
+        // Makes that part now. After it maps of this kind (the lamp end's or not) may be made with the work by
+        // several threads at once.
+        void prepare(const Carrier& carrier, bool lamp_end, PencilCounts* counts);
         struct Impl;
         std::unique_ptr<Impl> impl;
     };

@@ -15,6 +15,13 @@ path tracing as a special case), then [`contract.md`](contract.md) (what a cell 
 candidates compared), then [`architecture.md`](architecture.md) (where each part is in the code) and
 [`implementation.md`](implementation.md) (what each stage computes and by which identity it is checked).
 
+**You want figures to play with.** The [tutorial](https://kblueleaf-pluma-tutorial.htmlshare.site/?lang=en) (English and
+Traditional Chinese) goes from the first lamp and wall to the whole of Pluma, and the page on
+[Gaze](https://kblueleaf-pluma-gaze.htmlshare.site/) (Traditional Chinese) tells why and how the solve starts from the camera.
+
+**You want the solve that starts from the camera.** [`gaze.md`](gaze.md), and [`read_halves.md`](read_halves.md) for how the
+read joins it.
+
 **You want to choose a solver.** [`backend_choices.md`](backend_choices.md): `solve=standard|compressed`, what each is
 (the page also describes a direct reader that has been abandoned).
 
@@ -47,6 +54,9 @@ claimed. The programs and their arguments are in [`../cpp/README.md`](../cpp/REA
 | [`getting_started.md`](getting_started.md) | prerequisites, build (with its time), the two real types and the numerics file, the order of a command line and the exit codes, the first picture and the programs one runs after it, what a run writes and how to look at it, pictures of a few scenes in under a minute, the cost table's columns. |
 | [`architecture.md`](architecture.md) | the chain as data flow, the answer of each kind of cell to each question of the cell contract, the folder rules. |
 | [`cells.md`](cells.md) | how a kind of cell is written. |
+| [`gaze.md`](gaze.md) | the solve that starts from the camera: which cells join, which sources give light, the waves of demand and of light, what the read is given, the gaze and the read in one frame. |
+| [`read_halves.md`](read_halves.md) | the Ray and the Flight read in two halves, what asks the world and what reads the light, the record between them, the instrument. |
+| [`read_presets.md`](read_presets.md) | the presets of the two reads, and how they were found. |
 | [`scenes.md`](scenes.md) | the eighteen scenes of the gallery, the other named scenes, the toy scenes with their closed forms, how two regions share a face, what of glTF is read and what is not. |
 | [`results.md`](results.md) | the eighteen pictures against their reference and the toy scenes against their closed forms, with the method and the tools that make the tables. |
 | [`limits.md`](limits.md) | what is not built, what is refused, what is known not to work as it should (with the numbers and the runs they are from), the read-out's place, the implementation's departures from its own rules, and the directions that follow. |

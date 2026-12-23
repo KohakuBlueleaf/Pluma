@@ -17,6 +17,7 @@
 #include "bolt/backend/read/reader.hpp"
 #include "bolt/frontend/triangles/scene_unified.hpp"
 #include "bolt/unified/build_field.hpp"
+#include "read_presets.hpp"
 
 namespace bolt::setup {
 
@@ -88,7 +89,7 @@ namespace bolt::setup {
              "flight | hybrid | ray | field: observations of one solution (read=lookup); rank | direct: legacy "
              "readers"},
             {"chart", 'i', "1",
-             "surface reconstruction: 1 enabled, 0 raw; 2 Flight ablation without separated line tails"},
+             "surface reconstruction of the readers field and hybrid: 1 enabled, 0 raw; flight takes 1 only"},
             {"spatial", 'i', text_of(reader.spatial), "reader=field only: 1 spatial reconstruction, 0 raw event row"},
             {"arrival", 'w', reader.arrival == ArrivalMode::MAP ? "map" : "connect",
              "map | connect: how a pushed event takes the sources (read=lookup)"},
@@ -152,13 +153,18 @@ namespace bolt::setup {
             {"arrangement", 'i', "0", "1: SCENE is a hand-written arrangement (room_product, room_field_only, ...)"},
             {"compare", 'i', "0", "1: also the camera's map by lines and the identity against it (read=lookup)"},
             {"e", 'r', text_of_real(reader.e),
-             "the lines read's boundary rule (0: never reads the field: with read=lines, path tracing by the cells)"},
+             "the lines read's boundary rule (0: never reads the field: with read=lines, path tracing by the cells; "
+             "as a reference with `me=0`)"},
+            {"preset", 'w', "",
+             "P1 to P9 | R1 to R8: sets g, gd, gs, dq, lobes and skyn where they are not given (P found for "
+             "reader=flight, R for reader=ray, from the cheapest up; docs/read_presets.md)"},
             {"g", 'i',
              split  ? "2"
              : rank ? "8"
                     : text_of(reader.g),
              "the lattice side at an event or a shared site"},
-            {"gd", 'i', ray_rule ? "1" : text_of(reader.g_direct), "the lattice of points a source"},
+            {"gd", 'i', ray_rule ? "1" : text_of(reader.g_direct),
+             "the lattice of points a source; of a sky with a sun, the sun's"},
             {"gs", 'i', text_of(reader.g_direct_surface),
              "the lattice of points a surface source takes at a line that goes on: gs x gs (1: one point)"},
             {"samples", 'i', "16", "samples a pixel (read=lines)"},
@@ -174,13 +180,29 @@ namespace bolt::setup {
             {"cam", 'w', "",
              "ex,ey,ez,tx,ty,tz,fov[,v]: a camera of our own for a file with none (the field of view in degrees, "
              "horizontal or with v vertical)"},
+            {"unfoundside", 'i', "48",
+             "reader=ray and flight, the light by a mirror or smooth glass that no line of the read finds: "
+             "the cells a side of the lattice of a point, a spot or a sun over each cell that turns light"},
+            {"unfoundbranch", 'r', "0.05",
+             "a line of it that has lost its beam goes on by a draw below this share of its lattice cell's light"},
+            {"unfounddirs", 'i', "256",
+             "where it comes from is kept apart, by patch, by N x N directions on each face of a cube"},
+            {"unfoundmost", 'i', text_of(reader.place_draws),
+             "the most such places a camera event takes of its patch, drawn by strength where there are more; 0: all"},
+            {"lampdraws", 'i', text_of(reader.lamp_draws),
+             "0: an event takes every lamp of the world; N: it spends N connections on lamps at most: every lamp once "
+             "where the world has no more, else the near ones, and the rest as draws by place among the others"},
+            {"lampnear", 'r', text_of_real(reader.lamp_near),
+             "with lampdraws: the share of the hemisphere a lamp must span to be taken for itself"},
             {"skyn", 'i', text_of(reader.sky_draws),
-             "the draws of the sky's broad part at an event (skyd=0): a power of two from 4 to 256, independent of g"},
+             "the draws of the sky at an event (skyd=0), beside a sun's own: a power of two from 4 to 256, independent "
+             "of g"},
             {"skyd", 'i', text_of(kind.sky_d),
              "the sky's lattice of parallel pencils: 2 D^2 directions (0: its lines)"},
             {"lp", 'i', text_of(build.l_p), "the builder's and the formula kind's regular lines a side"},
             {"ld", 'i', text_of(build.l_d), "the builder's and the formula kind's directions a side"},
-            {"lu", 'i', text_of(kind.lattice.l_u), "the formula kind's law's lattice"},
+            {"lu", 'i', given.contains("K") ? given.at("K") : text_of(kind.lattice.l_u),
+             "the formula kind's law's lattice (not given: K, so that the law's draws fill the direction squares)"},
             {"ep", 'i', text_of(kind.lattice.emitter_points),
              "the kind's emitters are P x P cone pencils a piece (0: lines)"},
             {"breport", 'i', "0",
@@ -347,7 +369,8 @@ namespace bolt::setup {
     };
 
     inline ReadKeys make_read_keys(const std::map<std::string, std::string>& given) {
-        return {given, key_table(given)};
+        const std::map<std::string, std::string> keys = with_preset(given);
+        return {keys, key_table(keys)};
     }
 
     inline void report_read_selection(const ReadKeys& k) {
@@ -408,6 +431,13 @@ namespace bolt::setup {
                 return false;
             }
         }
+        const std::string preset = rk.word("preset");
+        if (!preset.empty() &&
+            (read_preset(preset) == nullptr || (rk.word("reader") != "flight" && rk.word("reader") != "ray"))) {
+            std::fprintf(err, "the key preset is P1 to P9 or R1 to R8, with reader=flight or reader=ray: '%s' is not\n",
+                         preset.c_str());
+            return false;
+        }
         const std::string read = rk.word("read"), arrival = rk.word("arrival"), cammap = rk.word("cammap"),
                           share = rk.word("share"), gather = rk.word("gather");
         const std::string reader = rk.word("reader");
@@ -424,8 +454,10 @@ namespace bolt::setup {
             std::fprintf(err, "reader=field needs read=lookup push=0 and no gather\n");
             return false;
         }
-        if (rk.key("chart") == 2 && reader != "flight") {
-            std::fprintf(err, "chart=2 requires reader=flight\n");
+        if (rk.key("chart") != 1 && reader == "flight") {
+            std::fprintf(err,
+                         "chart=%ld is refused with reader=flight: it reads the scattered light alone, on the charts\n",
+                         rk.key("chart"));
             return false;
         }
         if (rk.given("spatial") && reader != "field") {
@@ -520,22 +552,24 @@ namespace bolt::setup {
             const char* name;
             long least, most;
         };
-        static const Range ranges[] = {{"gk", 1, 1000000},      {"gr", 0, 1000000},     {"push", 0, 1000},
-                                       {"nodes", 0, 1000000},   {"leaves", 0, 1000000}, {"patch", 0, 1000000},
-                                       {"edge", 0, 1},          {"recon", 0, 2},        {"lat", 1, 1000},
-                                       {"reps", 1, 1000000},    {"arrangement", 0, 1},  {"compare", 0, 1},
-                                       {"g", 1, 1000},          {"gd", 1, 1000},        {"samples", 1, 1000000000},
-                                       {"skyd", 0, 1000000},    {"lp", 1, 1000},        {"ld", 1, 1000},
-                                       {"lu", 1, 1000},         {"ep", 0, 1000},        {"breport", 0, 1},
-                                       {"bsweeps", 0, 1000000}, {"bfine", 0, 100000},   {"certify", 0, 1},
-                                       {"order", 0, 100},       {"tent", 0, 1},         {"n", 1, 1000},
-                                       {"K", 1, 1000},          {"hm", 1, 1000},        {"lamp", 0, 1000000000000},
-                                       {"lampd", 1, 1000000},   {"rounds", 1, 1000000}, {"events", 0, 1000000},
-                                       {"steps", 0, 100000000}, {"edepth", 0, 1000},    {"ejoin", 0, 10000},
-                                       {"emax", 1, 1000},       {"diag", 0, 1},         {"cost", 0, 1},
-                                       {"shell", 1, 16},        {"spacing", 1, 1000},   {"lobes", 0, 1000000},
-                                       {"exchange", 0, 1},      {"spatial", 0, 1},      {"chart", 0, 2},
-                                       {"gs", 1, 1000},         {"dq", 1, 1000},        {"me", 0, 1000000}};
+        static const Range ranges[] = {{"gk", 1, 1000000},       {"gr", 0, 1000000},     {"push", 0, 1000},
+                                       {"nodes", 0, 1000000},    {"leaves", 0, 1000000}, {"patch", 0, 1000000},
+                                       {"edge", 0, 1},           {"recon", 0, 2},        {"lat", 1, 1000},
+                                       {"reps", 1, 1000000},     {"arrangement", 0, 1},  {"compare", 0, 1},
+                                       {"g", 1, 1000},           {"gd", 1, 1000},        {"samples", 1, 1000000000},
+                                       {"skyd", 0, 1000000},     {"lp", 1, 1000},        {"ld", 1, 1000},
+                                       {"lu", 1, 1000},          {"ep", 0, 1000},        {"breport", 0, 1},
+                                       {"bsweeps", 0, 1000000},  {"bfine", 0, 100000},   {"certify", 0, 1},
+                                       {"order", 0, 100},        {"tent", 0, 1},         {"n", 1, 1000},
+                                       {"K", 1, 1000},           {"hm", 1, 1000},        {"lamp", 0, 1000000000000},
+                                       {"lampd", 1, 1000000},    {"rounds", 1, 1000000}, {"events", 0, 1000000},
+                                       {"steps", 0, 100000000},  {"edepth", 0, 1000},    {"ejoin", 0, 10000},
+                                       {"emax", 1, 1000},        {"diag", 0, 1},         {"cost", 0, 1},
+                                       {"shell", 1, 16},         {"spacing", 1, 1000},   {"lobes", 0, 1000000},
+                                       {"exchange", 0, 1},       {"spatial", 0, 1},      {"chart", 0, 1},
+                                       {"lampdraws", 0, 4096},   {"gs", 1, 1000},        {"unfounddirs", 1, 65536},
+                                       {"dq", 1, 1000},          {"me", 0, 1000000},     {"unfoundmost", 0, 65536},
+                                       {"unfoundside", 1, 16384}};
         for (const Range& r : ranges) {
             const long v = rk.key(r.name);
             if (v < r.least || v > r.most) {
@@ -575,6 +609,22 @@ namespace bolt::setup {
         }
         // A key with no effect in the chosen read is refused, not accepted and ignored.
         const bool lookup = read == "lookup";
+        const bool nodes_gathered = gather == "raster" && rk.key("push") > 0;
+        for (const char* control : {"gk", "gr", "gm", "gform", "gdetect"}) {
+            if (lookup && rk.given(control) && !nodes_gathered) {
+                std::fprintf(err,
+                             "the key %s is the raster gather's (gather=raster, push 1 or more): it has no effect "
+                             "here\n",
+                             control);
+                return false;
+            }
+        }
+        if (lookup && rk.given("skyn") && (rk.key("skyd") > 0 || rk.key("push") == 0)) {
+            std::fprintf(err, "the key skyn has no effect here: %s\n",
+                         rk.key("skyd") > 0 ? "with skyd above 0 the sky is laid as pencils, not drawn"
+                                            : "a read with push=0 takes the sources from the solved field");
+            return false;
+        }
         for (const char* dead :
              lookup ? std::vector<const char*>(std::begin(DEAD_WITH_LOOKUP), std::end(DEAD_WITH_LOOKUP))
                     : std::vector<const char*>(std::begin(DEAD_WITH_LINES), std::end(DEAD_WITH_LINES))) {

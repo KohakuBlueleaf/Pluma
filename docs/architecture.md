@@ -82,8 +82,9 @@ From `../CLAUDE.md` and `../cpp/README.md`:
   tests a primitive or reads a material: it asks the cell.
 - One responsibility a module; a folder holds about a dozen files at most; a file holds one scoped thing
   and its name says what; one cell, one check, one program a file.
-- One realisation a stage, the plainest that is exact or converges to the exact value: no mode, preset or
-  tuning knob; a count a scene or a program takes is an argument.
+- One realisation a stage, the plainest that is exact or converges to the exact value: the library has no mode,
+  preset or tuning knob, and a count is an argument. A program may offer presets that only set such counts; a
+  count given by hand wins.
 - Every real is a `Real`; every threshold that exists because of rounding or truncation is a named member
   of the numerics table; no ray is offset to get off a surface or through a face.
 - Every stage writes its product to files and runs alone from the files before it.

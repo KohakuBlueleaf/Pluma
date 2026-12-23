@@ -63,6 +63,11 @@ namespace bolt {
     enum class GatherMode { LINES, RASTER, RANK, ANGULAR, SHARED, SPLIT };
     struct SiteBatch;
     struct SpatialSample;
+    class SurfaceCharts;
+    namespace front {
+        class Lamps;
+        struct Event;
+    }  // namespace front
     // How a solved field is observed, independent of the direction quadrature.
     enum class ReadStrategy { RAY, FIELD, FLIGHT, HYBRID };
 
@@ -96,7 +101,6 @@ namespace bolt {
     struct ReadOptions {
         ReadStrategy strategy = ReadStrategy::RAY;
         bool chart_read = true;
-        bool flight_lines = true;
         bool spatial = true;  // additional field reconstruction, not the row's own reconstruction
         // The boundary between field and rays (section 7): 0 never reads (path tracing
         // through the cells), infinity reads at the first face (the bare field). The
@@ -112,6 +116,16 @@ namespace bolt {
         // The draws of the broad part of a source at an event (`Source::toward_broad`, used where the sky has no
         // pencils): a power of two from 4 to 256, independent of g. The key `skyn` of the programs.
         int sky_draws = 16;
+        // How an event takes the lamps with extent. 0: every lamp of the world, by its map or a connection. N: the most
+        // it spends on them. Where the world has no more than N, every lamp as with 0; else those that span at least
+        // `lamp_near` of the hemisphere so, and the rest of N (one at least) as draws from ReadInputs::lamps for all
+        // the others.
+        // The sky and the sources without extent are taken as ever. The keys `lampdraws` and `lampnear`.
+        int lamp_draws = 0;
+        Real lamp_near = 0.25;
+        // The most places that a camera event takes of the light no line finds (ReadInputs::unfound): a patch that has
+        // more gives this many, drawn by strength; 0: all. The key `unfoundmost`.
+        int place_draws = 16;
         // A path is cut after this many events and this many answers.
         int max_events = 0, max_steps = 0;
         // The most events a path of the READ has, counted from the camera's event (the key `me`): the last event is
@@ -201,6 +215,12 @@ namespace bolt {
                               ObservationQuery&) const = 0;
     };
 
+    // Whether a camera line that meets the cell ends on its faces: a cell with no ray part, or that gives the field
+    // only (its bins are its resolution).
+    inline bool ends_on_faces(const UnifiedCell& cell) {
+        return !cell.rays.present() || cell.declaration.gives == Gives::FIELD_ONLY;
+    }
+
     class Reader {
     public:
         // The carrier's cells and `inputs.scene`, the assembly of those same cells in the
@@ -234,56 +254,43 @@ namespace bolt {
         SkyFirstEvents certify_first_events(int lines, const std::function<FirstMeeting(int)>& meeting,
                                             ReadStats* stats) const;
 
-        // What a Flight read of one camera line keeps of its first repetition for the later ones: the
-        // line's first event and the arrival read at it, and the light of the sources' maps there where that is
-        // fixed too. All of it is a function of the solved field and of where the line starts, none of a draw. The
-        // caller owns one for each fine camera line of a picture (176 bytes each, none when there is one
-        // repetition); the first repetition fills it, the later ones read it, the one thread that reads the line
-        // each time; it lives as long as the picture's read.
-        struct FlightPrefix {
-            RepeatedEvent event;
-            Colour field{}, fixed{};
-            int cell = -1;
-            bool mapped = false;
-        };
-
         // One line of the read by look-up (7.1): the camera's line of key `line` (replicate
         // `rep`: the keys of the parts made by lines) from its first meeting; what its row
-        // events predict of their own error is added to *tally. Counts go to *stats. `prefix`: the line's
-        // slot of a repeated Flight read, if the read is one.
+        // events predict of their own error is added to *tally. Counts go to *stats.
         Colour sample_meeting(const FirstMeeting& meeting, std::uint64_t line, int rep, ReadStats* stats,
-                              LookupTally* tally, SiteBatch* batch = nullptr, SpatialSample* sample = nullptr,
-                              FlightPrefix* prefix = nullptr) const;
+                              LookupTally* tally, SiteBatch* batch = nullptr, SpatialSample* sample = nullptr) const;
+        const ReadInputs& inputs() const { return in_; }
+        const ReadOptions& options() const { return options_; }
+        // Whether the read is the Ray read, which goes by its two halves (docs/read_halves.md).
+        bool parted() const {
+            return options_.strategy == ReadStrategy::RAY && options_.gather == GatherMode::SPLIT &&
+                   options_.push == 1 && in_.split == nullptr;
+        }
         bool spatial() const {
             return options_.strategy == ReadStrategy::HYBRID ||
                    (options_.strategy == ReadStrategy::FIELD && options_.spatial);
         }
-        bool chart_read() const { return options_.chart_read && (flight() || spatial()); }
+        bool chart_read() const { return options_.chart_read && spatial(); }
         // The events a path of the read has at most: the read's own cap where it is set and lower than the scene's.
         int event_limit() const {
             return options_.max_read_events > 0 ? std::min(options_.max_read_events, options_.max_events)
                                                 : options_.max_events;
         }
+        // What the solution holds of the cell's light (ReadInputs::known).
+        char held(int cell) const {
+            return in_.known == nullptr ? ReadInputs::KNOWN : (*in_.known)[static_cast<std::size_t>(cell)];
+        }
+        bool known(int cell) const { return held(cell) != ReadInputs::NOT_KNOWN; }
+        // Field and Hybrid: the charts of the solved light.
         void prepare_surface();
-        bool surface_value(int cell, int arrival, Vec3 point, Colour& value, ReadStats& stats) const;
-        Real surface_pitch(int cell, int chart) const;
-        struct SurfaceTable;
-        std::shared_ptr<const SurfaceTable> surfaces_;
-        struct DirectionalRow {
-            std::vector<Colour> arriving, leaving;
-            DirectionalProjection projection;
-        };
-        std::vector<DirectionalRow> directional_;
-        bool split_flight() const { return flight() && chart_read() && options_.flight_lines; }
+        Real surface_pitch(int cell, int chart, ReadStats& stats) const;
+        std::shared_ptr<const SurfaceCharts> surfaces_;
         bool flight() const { return options_.strategy == ReadStrategy::FLIGHT; }
         bool hybrid() const { return options_.strategy == ReadStrategy::HYBRID; }
         bool shared() const { return options_.gather == GatherMode::SHARED && options_.push == 1; }
         int spacing() const { return options_.spacing; }
         bool exchange() const { return options_.exchange && spacing() > 1; }
 
-        // Whether a camera line that meets the cell ends on its faces: a cell with no ray part,
-        // or that gives the field only (its bins are its resolution).
-        bool ends_on_faces(int cell) const;
 
         // Makes the gather's rasters and the fragments' light for the camera's frame (the lattice of
         // directions, one layered raster a direction, B a fragment, `push` passes over the fragments).
@@ -301,6 +308,7 @@ namespace bolt {
         const ReadStats& gather_stats() const { return build_stats_; }
         // What the direct term's forms counted so far (all threads).
         DirectCounts direct_counts() const { return lights_.direct_counts(); }
+        const LightMaps& light_maps() const { return lights_; }
         std::size_t gather_nodes() const { return field_ ? field_->nodes().size() : 0; }
         int gather_cells() const { return field_ ? field_->cells_a_side() : 0; }
 
@@ -308,7 +316,7 @@ namespace bolt {
         struct Packet;
         struct Run;
         Colour trace_meeting(const FirstMeeting&, std::uint64_t line, int rep, ReadStats*, LookupTally*, SiteBatch*,
-                             SpatialSample*, std::uint64_t stream, FlightPrefix* = nullptr) const;
+                             SpatialSample*, std::uint64_t stream) const;
         Packet meeting_packet(const FirstMeeting&, Run&, ReadStats*) const;
         class RowSum;
         class LookupRow;
@@ -450,6 +458,8 @@ namespace bolt {
         bool connectable_ = true;
         // Surface emitters whose direct hits and connections have matching support.
         std::vector<int> surface_sources_;
+        // The lamps taken by place, where the options ask for draws; else none and every lamp is taken.
+        std::shared_ptr<const front::Lamps> lamps_by_place_;
         // By direction of the gather's lattice: the radiance of the environment toward it where no source
         // term of an event takes that source (a source with no `toward`), else 0: the light of a node whose
         // line leaves the scene.
@@ -474,8 +484,6 @@ namespace bolt {
         // The gather's lattice of directions and rasters (built by build_gather), and what building
         // them counted.
         std::unique_ptr<GatherField> field_;
-        // Exact zero-tail optimization only. Zero sampled flux is NOT a certificate.
-        bool flight_no_turns_ = false;
         ReadStats build_stats_;
         // The patches of the gather at nodes, by (cell, triangle key), and their tables of nodes.
         std::vector<Patch> patches_;

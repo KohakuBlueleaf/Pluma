@@ -169,6 +169,11 @@ namespace bolt {
                     groups_.push_back({t.p[0], t.p[0], {}, mit->second});
                 }
                 Group& g = groups_[static_cast<std::size_t>(it->second)];
+                mesh_transmits_.resize(mesh_index.size(), 0);
+                if (transmitting(static_cast<int>(i))) {
+                    mesh_transmits_[static_cast<std::size_t>(g.mesh)] = 1;
+                    displaced_ = !scene.media.empty();
+                }
                 g.triangles.push_back(static_cast<int>(i));
                 for (const Vec3& p : t.p) {
                     g.lo = {std::min(g.lo.x, p.x), std::min(g.lo.y, p.y), std::min(g.lo.z, p.z)};
@@ -464,13 +469,84 @@ namespace bolt {
             scene_.materials[static_cast<std::size_t>(scene_.triangles[static_cast<std::size_t>(i)].material)], length);
     }
 
-    int ControlTracer::flight(Vec3 o, Vec3 d, Real t_max, Real* depth, Real* t) const {
+    std::vector<ControlTracer::Stretch> ControlTracer::in_solids(Vec3 o, Vec3 d, const Resume& from) const {
+        struct Crossing {
+            Real t;
+            bool out;
+        };
+        std::map<int, std::vector<Crossing>> of_mesh;
+        for (const Group& g : groups_) {
+            if (g.mesh < 0 || !mesh_transmits_[static_cast<std::size_t>(g.mesh)] || !may_meet(o, d, g.lo, g.hi)) {
+                continue;
+            }
+            for (const int i : g.triangles) {
+                const std::size_t k = static_cast<std::size_t>(i);
+                Real t;
+                if (plane_[k] != from.plane && ray_triangle(o, d, scene_.triangles[k].p, t)) {
+                    of_mesh[g.mesh].push_back({t, dot(d, frame_[k].m) > 0.0});
+                }
+            }
+        }
+        std::vector<Stretch> all;
+        for (auto& [mesh, crossings] : of_mesh) {
+            (void)mesh;
+            std::sort(crossings.begin(), crossings.end(),
+                      [](const Crossing& a, const Crossing& b) { return a.t < b.t; });
+            // A crossing given twice (an edge two triangles share) changes nothing.
+            bool in = crossings.front().out;
+            Real entered = 0.0;
+            for (const Crossing& c : crossings) {
+                if (in && c.out) {
+                    all.push_back({entered, c.t});
+                } else if (!in && !c.out) {
+                    entered = c.t;
+                }
+                in = !c.out;
+            }
+        }
+        // A solid in another: their union.
+        std::sort(all.begin(), all.end(), [](const Stretch& a, const Stretch& b) { return a.from < b.from; });
+        std::vector<Stretch> out;
+        for (const Stretch& s : all) {
+            if (!out.empty() && s.from <= out.back().to) {
+                out.back().to = std::max(out.back().to, s.to);
+            } else {
+                out.push_back(s);
+            }
+        }
+        return out;
+    }
+
+    std::vector<ControlTracer::Stretch> ControlTracer::outside(Stretch whole, const std::vector<Stretch>& solids) {
+        std::vector<Stretch> out;
+        for (const Stretch& s : solids) {
+            if (s.to <= whole.from) {
+                continue;
+            }
+            if (s.from >= whole.to) {
+                break;
+            }
+            if (s.from > whole.from) {
+                out.push_back({whole.from, s.from});
+            }
+            whole.from = s.to;
+        }
+        if (whole.from < whole.to) {
+            out.push_back(whole);
+        }
+        return out;
+    }
+
+    int ControlTracer::flight(Vec3 o, Vec3 d, Real t_max, const Resume& from, Real* depth, Real* t) const {
+        const std::vector<Stretch> solids = displaced_ ? in_solids(o, d, from) : std::vector<Stretch>{};
         std::vector<std::tuple<Real, Real, int>> along;
         for (std::size_t m = 0; m < scene_.media.size(); ++m) {
             const Medium& md = scene_.media[m];
             Real t0, t1;
             if (region_interval(scene_.regions[static_cast<std::size_t>(md.region)], o, d, t_max, &t0, &t1)) {
-                along.emplace_back(t0, t1, static_cast<int>(m));
+                for (const Stretch& free : outside({t0, t1}, solids)) {
+                    along.emplace_back(free.from, free.to, static_cast<int>(m));
+                }
             }
         }
         std::sort(along.begin(), along.end());
@@ -487,13 +563,16 @@ namespace bolt {
         return -1;
     }
 
-    Real ControlTracer::transmittance(Vec3 o, Vec3 d, Real t_max) const {
+    Real ControlTracer::transmittance(Vec3 o, Vec3 d, Real t_max, const Resume& from) const {
+        const std::vector<Stretch> solids = displaced_ ? in_solids(o, d, from) : std::vector<Stretch>{};
         Real tr = 1.0;
         for (const Medium& md : scene_.media) {
             Real t0, t1;
             if (region_interval(scene_.regions[static_cast<std::size_t>(md.region)], o, d, t_max, &t0, &t1)) {
                 guard::touch();
-                tr *= bolt::transmittance(md.extinction, t1 - t0);
+                for (const Stretch& free : outside({t0, t1}, solids)) {
+                    tr *= bolt::transmittance(md.extinction, free.to - free.from);
+                }
             }
         }
         return tr;
@@ -569,11 +648,11 @@ namespace bolt {
             if (!scene_.media.empty()) {
                 // The media before the surface met (13).
                 if (depth < 0.0) {
-                    const Real tr = transmittance(o, d, t);
+                    const Real tr = transmittance(o, d, t, from);
                     pass.weight = pass.weight * Colour{tr, tr, tr};
                 } else {
                     Real ts;
-                    const int m = flight(o, d, t, &depth, &ts);
+                    const int m = flight(o, d, t, from, &depth, &ts);
                     if (m >= 0) {
                         PathEvent e = scattering(m, o + ts * d, d);
                         pass.emitted = pass.emitted + pass.weight * scene_.media[static_cast<std::size_t>(m)].emitted;
@@ -727,7 +806,7 @@ namespace bolt {
         }
         Vec3 o = from.surface.point;
         Resume resume = resume_from(from, d);
-        Real keep = scene_.media.empty() ? Real(1.0) : transmittance(o, d, t_max);
+        Real keep = scene_.media.empty() ? Real(1.0) : transmittance(o, d, t_max, resume);
         Real left = t_max;
         while (true) {
             Real t;

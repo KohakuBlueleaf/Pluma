@@ -59,6 +59,8 @@ namespace bolt {
             // emitter): the leaving light is ONE number and so is the arriving light.
             bool uniform = false;
             bool diffuse_average = false;
+            // The material of the patch has a branch (PatchSet::has_branch).
+            bool branch = false;
             // The albedo (the area mean of the base colour at the fragments' centroids) and the
             // emitted radiance toward the side.
             Colour rho{}, emitted{};
@@ -198,6 +200,10 @@ namespace bolt {
             // response, and so its leaving light, uniform in direction: a plain Lambert surface or
             // emitter), as a patch of it is.
             static bool uniform_surface(const Scene& scene, const Material& material, const Triangle& triangle);
+
+            // Whether the response of this material has a BRANCH, a delta in direction: a mirror, the smooth
+            // dielectric, the clear coat's own reflection, the straight pass of a partly covered surface.
+            static bool has_branch(const Material& material);
 
             // The exact measure of the state of leaving unknown `l` IN THE TABLES' BASIS: pi times the
             // patch's AREA for a uniform side (also under deposit=weights: the lines land on the

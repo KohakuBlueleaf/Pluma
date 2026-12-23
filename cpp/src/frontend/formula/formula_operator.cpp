@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <numeric>
 #include <map>
 
 #include "bolt/core/squares.hpp"
@@ -23,6 +24,39 @@ namespace bolt {
                     sz_val[k] * leaving_flux[static_cast<std::size_t>(sz_col[k])];
             }
             return out;
+        }
+
+        void ArrivalTables::field_row(int a, const std::function<void(int, Real)>& in,
+                                      const std::function<void(int, Real)>& leaving) const {
+            std::call_once(by_row_, [this] {
+                const auto order = [this](const std::vector<int>& row) {
+                    ByRow by;
+                    by.first.assign(static_cast<std::size_t>(arriving) + 1, 0);
+                    for (const int r : row) {
+                        ++by.first[static_cast<std::size_t>(r) + 1];
+                    }
+                    std::partial_sum(by.first.begin(), by.first.end(), by.first.begin());
+                    std::vector<int> next(by.first.begin(), by.first.end() - 1);
+                    by.place.resize(row.size());
+                    for (std::size_t k = 0; k < row.size(); ++k) {
+                        by.place[static_cast<std::size_t>(next[static_cast<std::size_t>(row[k])]++)] =
+                            static_cast<int>(k);
+                    }
+                    return by;
+                };
+                sx_by_row_ = order(sx_row);
+                sz_by_row_ = order(sz_row);
+            });
+            const auto give = [a](const ByRow& by, const std::vector<int>& cols, const std::vector<Real>& vals,
+                                  const std::function<void(int, Real)>& to) {
+                const auto r = static_cast<std::size_t>(a);
+                for (int k = by.first.at(r); k < by.first.at(r + 1); ++k) {
+                    const auto at = static_cast<std::size_t>(by.place[static_cast<std::size_t>(k)]);
+                    to(cols[at], vals[at]);
+                }
+            };
+            give(sx_by_row_, sx_col, sx_val, in);
+            give(sz_by_row_, sz_col, sz_val, leaving);
         }
 
         Operator form_operator(const Tau& tau, const PatchSet& patches, const CellEntries& entries) {
@@ -164,12 +198,20 @@ namespace bolt {
             e.arrival_class = 0;
             e.values.assign(static_cast<std::size_t>(nL), Colour{});
             // The form is the whole of the cell's light or it is not given: where a side emits that is not uniform
-            // (partly covered) the cell's lines carry all of it.
-            bool emits = false, whole = true;
+            // (partly covered) the cell's lines carry all of it; and where the cell holds a surface with a branch
+            // (a mirror, glass, a coat, a straight pass) the lamp's light meets it, and the matrix B, a bin
+            // average of the response over the squares of directions, is not what carries a branch: its lines do.
+            // The table itself says it: where any line of an in-entry's first event went on as a line (a first ray,
+            // a branch or a narrow lobe, at whatever point and direction the table's lines fell), the form is not
+            // given.
+            bool emits = false, whole = true, rays_out = false;
+            for (const Colour& r : *op.part.first_rays) {
+                rays_out = rays_out || r.x > 0.0 || r.y > 0.0 || r.z > 0.0;
+            }
             for (int p = 0; p < patches.count(); ++p) {
                 const Patch& P = patches.patch(p);
                 const bool lit = P.emitted.x > 0.0 || P.emitted.y > 0.0 || P.emitted.z > 0.0;
-                whole = whole && (P.uniform || !lit);
+                whole = whole && (P.uniform || !lit) && !P.branch;
                 if (P.uniform && lit) {
                     const Real flux = PI * P.measure;
                     e.values[static_cast<std::size_t>(patches.leaving_first(p))] = {
@@ -177,7 +219,7 @@ namespace bolt {
                     emits = true;
                 }
             }
-            if (emits && whole) {
+            if (emits && whole && !rays_out) {
                 op.source.push_back(std::move(e));
             }
             op.arrival = arrival;

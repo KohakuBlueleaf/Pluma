@@ -11,6 +11,8 @@
 #include "bolt/frontend/triangles/guard.hpp"
 #include "bolt/frontend/triangles/primitive.hpp"
 #include "bolt/core/numerics.hpp"
+#include "bolt/geometry/box_index.hpp"
+#include "bolt/geometry/plane_index.hpp"
 #include "bolt/geometry/polygon.hpp"
 #include "bolt/geometry/region.hpp"
 
@@ -197,6 +199,33 @@ namespace bolt {
             return -1;
         }
 
+        Box3 box_of(const std::array<Vec3, 3>& p) {
+            Box3 box = empty_box();
+            for (const Vec3& v : p) {
+                widen(&box, v);
+            }
+            return box;
+        }
+
+        // For each region a box that holds every point no farther than twice `tol` beyond each of its faces: of a
+        // triangle outside it the region owns nothing, not a sliver. With h the half-thickness the region scaled about
+        // its centre by 1 + t / h holds all points within t of its faces: (d the distance beyond a face, d(centre) <=
+        // -h) d(c + s (x - c)) = s d(x) + (1 - s) d(c).
+        std::vector<Box3> reaches(const std::vector<Region>& regions, Real tol) {
+            std::vector<Box3> out;
+            for (const Region& r : regions) {
+                const Real s = 1.0 + 2.0 * tol / std::max(half_thickness(r), numerics().region_scale_floor);
+                Box3 box = empty_box();
+                for (int f = 0; f < r.face_count(); ++f) {
+                    for (const Vec3& v : r.polygon(f)) {
+                        widen(&box, r.centre + s * (v - r.centre));
+                    }
+                }
+                out.push_back(padded(box, numerics().region_tree_pad * length(box.hi - box.lo)));
+            }
+            return out;
+        }
+
         // The polygon clipped to the inside of face f's plane: points within tol of the
         // plane are inside and are never cut. Sets *cut when a corner lay outside.
         std::vector<Vec3> clip(const std::vector<Vec3>& poly, const Region& r, int f, Real tol, bool* cut) {
@@ -238,41 +267,25 @@ namespace bolt {
         for (std::size_t i = 0; i < n; ++i) {
             frames[i] = triangle_frame(s.triangles[i].p);
         }
-        // Candidates by normal: |m_i . m_j| >= 1 - plane_group_normal puts m_j within
-        // sqrt(2 plane_group_normal) of m_i or of -m_i, so the cells of a grid of
-        // plane_group_grid (larger) next to theirs hold every candidate; the greedy
-        // rule over them is the one over all pairs (the same groups).
-        const Real cell = numerics().plane_group_grid;
-        auto key = [&](Vec3 v) {
-            return std::array<long, 3>{std::lround(std::floor(v.x / cell)), std::lround(std::floor(v.y / cell)),
-                                       std::lround(std::floor(v.z / cell))};
-        };
-        std::map<std::array<long, 3>, std::vector<int>> by_normal;
+        // Candidates by normal and offset: |m_i . m_j| >= 1 - plane_group_normal puts m_j within
+        // sqrt(2 plane_group_normal) of m_i or of -m_i, half the grid; the greedy rule over them
+        // is the one over all pairs (the same groups).
+        std::vector<PlaneItem> planes;
         for (std::size_t i = 0; i < n; ++i) {
-            by_normal[key(frames[i].m)].push_back(static_cast<int>(i));
+            planes.push_back({frames[i].m, s.triangles[i].p[0]});
         }
+        const PlaneIndex index(planes, 0.5 * numerics().plane_group_grid);
         int count = 0;
-        std::vector<int> candidates;
+        std::vector<int> candidates, opposite;
         for (std::size_t i = 0; i < n; ++i) {
             if (group[i] >= 0) {
                 continue;
             }
             group[i] = count;
             const Vec3 m = frames[i].m, o = s.triangles[i].p[0];
-            candidates.clear();
-            for (const Vec3 v : {m, -1.0 * m}) {
-                const std::array<long, 3> k = key(v);
-                for (long a = -1; a <= 1; ++a) {
-                    for (long b = -1; b <= 1; ++b) {
-                        for (long c = -1; c <= 1; ++c) {
-                            const auto it = by_normal.find({k[0] + a, k[1] + b, k[2] + c});
-                            if (it != by_normal.end()) {
-                                candidates.insert(candidates.end(), it->second.begin(), it->second.end());
-                            }
-                        }
-                    }
-                }
-            }
+            index.near(m, o, tol, &candidates);
+            index.near(-m, o, tol, &opposite);
+            candidates.insert(candidates.end(), opposite.begin(), opposite.end());
             std::sort(candidates.begin(), candidates.end());
             candidates.erase(std::unique(candidates.begin(), candidates.end()), candidates.end());
             for (const int cj : candidates) {
@@ -293,6 +306,8 @@ namespace bolt {
         return group;
     }
 
+    static void refuse_surfaces_twice(const Scene& s, const std::vector<int>& plane);
+
     void refuse_invalid(const Scene& s) {
         guard::CellScope scope;
         for (std::size_t m = 0; m < s.materials.size(); ++m) {
@@ -304,12 +319,23 @@ namespace bolt {
                 }
             }
         }
-        const std::vector<int> plane = plane_groups(s);
+        refuse_surfaces_twice(s, plane_groups(s));
+    }
+
+    static void refuse_surfaces_twice(const Scene& s, const std::vector<int>& plane) {
         std::map<int, std::vector<int>> by_plane;
         for (std::size_t i = 0; i < s.triangles.size(); ++i) {
             by_plane[plane[i]].push_back(static_cast<int>(i));
         }
+        // Two triangles of one plane that overlap have boxes that meet, each widened by the distance of a plane.
+        const Real off = 2.0 * numerics().plane_group_distance * scene_size(s);
+        std::vector<int> near;
         for (const auto& [g, members] : by_plane) {
+            std::vector<Box3> boxes;
+            for (const int m : members) {
+                boxes.push_back(padded(box_of(s.triangles[static_cast<std::size_t>(m)].p), off));
+            }
+            const BoxIndex index(boxes);
             for (std::size_t a = 0; a < members.size(); ++a) {
                 const auto& ta = s.triangles[static_cast<std::size_t>(members[a])].p;
                 const Frame fa = triangle_frame(ta);
@@ -321,7 +347,12 @@ namespace bolt {
                     return counter_clockwise(q);
                 };
                 const Polygon pa = flat(ta);
-                for (std::size_t b = a + 1; b < members.size(); ++b) {
+                index.meeting(boxes[a], &near);
+                for (const int other : near) {
+                    const auto b = static_cast<std::size_t>(other);
+                    if (b <= a) {
+                        continue;
+                    }
                     const auto& tb = s.triangles[static_cast<std::size_t>(members[b])].p;
                     if (dot(triangle_frame(tb).m, fa.m) <= 0.0) {
                         continue;  // facing the other way: each just behind its plane
@@ -465,11 +496,15 @@ namespace bolt {
         own.owned_area.assign(n, 0.0);
         own.area.assign(n, 0.0);
         own.dropped_area.assign(n, 0.0);
+        const BoxIndex index(reaches(s.regions, numerics().owner_face_plane * scene_size(s)));
+        std::vector<int> met;
         for (std::size_t i = 0; i < n; ++i) {
             const Triangle& tri = s.triangles[i];
             const Frame front = triangle_frame(tri.p);
             own.area[i] = triangle_area(tri.p);
-            for (std::size_t ri = 0; ri < s.regions.size(); ++ri) {
+            index.meeting(box_of(tri.p), &met);
+            for (const int region : met) {
+                const auto ri = static_cast<std::size_t>(region);
                 const Region& r = s.regions[ri];
                 Real tol = 0.0;
                 const int face = face_holding(planes[ri], tri.p, &tol);
@@ -560,10 +595,19 @@ namespace bolt {
         // the OTHER orientation's piece in the cell across. A piece whose other side is covered (to UNOWNED_SHARE) by
         // the pieces of the opposite orientation of the same triangle in other regions has it owned across; one
         // covered in part is refused (the other side is in part in the empty space: A3, per side).
+        // The sides of one triangle lie together: they were made triangle by triangle.
+        std::size_t begin = 0, end = 0;
         for (const Side& a : sides) {
+            if (end == 0 || sides[begin].triangle != a.triangle) {
+                begin = end;
+                while (end < sides.size() && sides[end].triangle == a.triangle) {
+                    ++end;
+                }
+            }
             Real covered = 0.0;
-            for (const Side& b : sides) {
-                if (b.triangle == a.triangle && b.region != a.region && b.flipped != a.flipped) {
+            for (std::size_t k = begin; k < end; ++k) {
+                const Side& b = sides[k];
+                if (b.region != a.region && b.flipped != a.flipped) {
                     covered += area(intersect_convex(a.poly, b.poly));
                 }
             }

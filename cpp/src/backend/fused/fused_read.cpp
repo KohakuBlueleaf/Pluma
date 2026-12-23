@@ -1,0 +1,600 @@
+#include "bolt/backend/fused/fused_read.hpp"
+
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <cstdio>
+#include <exception>
+#include <functional>
+#include <initializer_list>
+#include <map>
+#include <optional>
+#include <set>
+#include <stdexcept>
+#include <utility>
+
+#include "asked_cells.hpp"
+#include "bolt/backend/gaze/row.hpp"
+#include "bolt/backend/read/camera_lines.hpp"
+#include "bolt/backend/read/flight_read.hpp"
+#include "bolt/backend/read/front/ask.hpp"
+#include "bolt/backend/read/front/lamp_index.hpp"
+#include "bolt/backend/read/front/light.hpp"
+#include "bolt/backend/read/lights.hpp"
+#include "bolt/backend/read/picture.hpp"
+#include "bolt/backend/read/ray_read.hpp"
+#include "bolt/core/squares.hpp"
+
+namespace bolt::fused {
+
+    namespace {
+
+        // The pixels whose beams are a task of their own.
+        constexpr int BLOCK = 64;
+
+        // Runs each(k) for k below n on all threads, and throws again what the first of them threw.
+        void in_parallel(std::size_t n, const std::function<void(std::size_t k)>& each) {
+            std::exception_ptr failure;
+#pragma omp parallel for schedule(dynamic, 1)
+            for (std::size_t k = 0; k < n; ++k) {
+                try {
+                    each(k);
+                } catch (...) {
+#pragma omp critical(bolt_fused_failure)
+                    if (!failure) {
+                        failure = std::current_exception();
+                    }
+                }
+            }
+            if (failure) {
+                std::rethrow_exception(failure);
+            }
+        }
+
+        // The beams of view of one frame and what stands where they landed, in blocks of pixels.
+        class Beams {
+        public:
+            Beams(gaze::World& world, const CarryCamera& camera, const ReadOptions& options, int lattice, int reps)
+                : world_(world), options_(options), picture_(blank_picture(camera.width, camera.height, lattice, reps)),
+                  lines_(world.carrier(), camera, lattice, PencilMode::RASTER, picture_.map, picture_.map_counts),
+                  blocks_(static_cast<std::size_t>((camera.width * camera.height + BLOCK - 1) / BLOCK)),
+                  landings_(blocks_), records_(blocks_ * passes(options, reps)), first_sky_(records_.size()),
+                  other_sky_(records_.size()), counts_(blocks_) {
+                picture_.stats.primary_walks += picture_.map_counts.traced_points + picture_.map_counts.merged_lines;
+                if (options_.strategy == ReadStrategy::FLIGHT) {
+                    flight_ = std::make_unique<FlightLines>(lines_, picture_);
+                }
+            }
+
+            // The one walk from the camera. `lamps`: the index alone.
+            void land(const front::LampIndex& lamps) {
+                make_first_cells();
+                AskedCells cells(world_);
+                const LightMaps no_maps(world_.carrier(), {}, true, 0, options_.direct);
+                front::WorldInputs in;
+                in.maps = &no_maps;
+                in.lamps = &lamps;
+                in.unfound = world_.has_narrow_sources();
+                in.asks = true;
+                in.cells = [&cells](int c) -> const UnifiedCell& { return cells.at(c); };
+                const front::World front(world_.carrier(), in, options_);
+                world_.in_parallel(blocks_, [&](std::size_t b) {
+                    // Again from nothing where an asset was missing.
+                    landings_[b].clear();
+                    counts_[b] = {};
+                    if (flight_) {
+                        flight_->land(front, begin(b), end(b), landings_[b], counts_[b].first);
+                    } else {
+                        land_pixels(front, lines_, begin(b), end(b), picture_, landings_[b], counts_[b]);
+                    }
+                });
+            }
+
+            // What the picture asks (docs/gaze.md 3): the rows that the cells wrote for the beams, in the unit of a
+            // beam of `degrees` a side. They are summed as they were written, and each sum is put on the unknowns once.
+            gaze::Measurement ask(Real degrees) {
+                std::vector<std::map<int, Asked>> parts(blocks_);
+                in_parallel(blocks_, [&](std::size_t b) { parts[b] = asked_in(b, degrees); });
+                std::map<int, std::vector<const Asked*>> by_cell;
+                for (const std::map<int, Asked>& part : parts) {
+                    for (const auto& [cell, asked] : part) {
+                        by_cell[cell].push_back(&asked);
+                    }
+                }
+                gaze::Measurement out;
+                out.beams = lines_.fine.width * lines_.fine.height;
+                out.lines = out.beams;
+                for (const RayCounts& c : counts_) {
+                    out.segments += c.first.steps;
+                }
+                std::vector<int> cells;
+                for (const auto& [cell, some] : by_cell) {
+                    cells.push_back(cell);
+                }
+                out.events.resize(cells.size());
+                in_parallel(cells.size(), [&](std::size_t n) {
+                    std::map<std::pair<int, int>, Colour> sum;
+                    gaze::FirstEvent& event = out.events[n];
+                    event.cell = cells[n];
+                    for (const Asked* asked : by_cell.at(cells[n])) {
+                        event.weight += asked->weight;
+                        for (const front::Weight& w : asked->row) {
+                            Colour& to = sum[{w.set, w.index}];
+                            to = to + w.weight;
+                        }
+                    }
+                    gaze::RowItems items;
+                    for (const auto& [place, weight] : sum) {
+                        // (A weight of 0 asks nothing.)
+                        if (weight.x > 0 || weight.y > 0 || weight.z > 0) {
+                            items.push_back({front::Weight{place.first, place.second, {}}.unknown(), weight});
+                        }
+                    }
+                    const gaze::Asset& asset = world_.asset(event.cell);
+                    event.row = gaze::row_on_unknowns(asset.bound, asset, items).on;
+                });
+                return out;
+            }
+
+            // The lamps' light of every record and its continued lines, on the cells as they are handed; all but the
+            // connections to the broad part of the sky.
+            // `before`: what the region says of the scattered light, for Flight.
+            void serve(const Carrier& carrier, const LightMaps& maps, const gaze::Handed& handed,
+                       const front::LampIndex& lamps, const Unfound* unfound, const front::ScatteredBefore& before) {
+                front::WorldInputs in;
+                in.scene = &handed.scene;
+                in.maps = &maps;
+                in.known = &handed.known;
+                in.lamps = &lamps;
+                in.unfound = unfound != nullptr;
+                in.arrivals = unfound != nullptr ? &unfound->arrivals : nullptr;
+                in.scattered = &before;
+                const front::World front(carrier, in, options_);
+                std::vector<long> unsolved(blocks_);
+                in_parallel(blocks_, [&](std::size_t b) {
+                    unsolved[b] = pixels_in_unsolved_medium(landings_[b], handed.known);
+                    if (flight_) {
+                        flight_->serve(front, 0, begin(b), end(b), landings_[b], records_[b], counts_[b].first,
+                                       &first_sky_[b]);
+                        landings_[b] = {};
+                        return;
+                    }
+                    serve_pixels(front, lines_, begin(b), end(b), picture_, landings_[b], records_[b], counts_[b],
+                                 &first_sky_[b], &other_sky_[b]);
+                    landings_[b] = {};
+                });
+                for (const long n : unsolved) {
+                    in_unsolved_medium_ += n;
+                }
+                // Flight calibrates over all lines of a repetition, so each has records of its own; what the first has
+                // kept is there for all of them.
+                const front::Landing none;
+                for (int rep = 1; flight_ && rep < picture_.reps; ++rep) {
+                    in_parallel(blocks_, [&](std::size_t b) {
+                        const std::size_t at = blocks_ * static_cast<std::size_t>(rep) + b;
+                        flight_->serve(front, rep, begin(b), end(b), none, records_[at], counts_[b].repeated,
+                                       &other_sky_[at]);
+                    });
+                }
+                if (flight_) {
+                    flight_->take_nodes(carrier, &handed.known);
+                }
+            }
+
+            // Those connections, once the light says where the sky stands open.
+            void take_sky(const Carrier& carrier, const LightMaps& maps, const gaze::Handed& handed,
+                          const front::LampIndex& lamps) {
+                front::WorldInputs in;
+                in.scene = &handed.scene;
+                in.maps = &maps;
+                in.known = &handed.known;
+                in.lamps = &lamps;
+                const front::World front(carrier, in, options_);
+                // (By block, for its counts are its own.)
+                in_parallel(blocks_, [&](std::size_t b) {
+                    for (std::size_t at = b; at < records_.size(); at += blocks_) {
+                        front.sky(first_sky_[at], records_[at], counts_[b].first);
+                        front.sky(other_sky_[at], records_[at], counts_[b].repeated);
+                        first_sky_[at] = {};
+                        other_sky_[at] = {};
+                    }
+                });
+            }
+            long skies_left() const {
+                long sum = 0;
+                for (std::size_t b = 0; b < records_.size(); ++b) {
+                    sum += static_cast<long>(first_sky_[b].events.size() + other_sky_[b].events.size());
+                }
+                return sum;
+            }
+
+            // By cell: whether a record reads its light.
+            std::vector<char> named() const {
+                std::vector<char> out(static_cast<std::size_t>(world_.carrier().count()));
+                for (const front::Record& r : records_) {
+                    r.name_cells(&out);
+                }
+                return out;
+            }
+
+            // The records read the light, and the back half makes the pixels of their answers.
+            LookupPicture read(const Carrier& carrier, const gaze::Handed& handed, const Unfound* unfound) {
+                const front::LightInputs in{&handed.scene, &handed.solution, &handed.known, &handed.unanswered,
+                                            unfound};
+                const bool flight = flight_ != nullptr;
+                if (flight) {
+                    read_flight(carrier, in, handed.complement);
+                } else {
+                    const front::Light light(carrier, in, options_);
+                    in_parallel(blocks_, [&](std::size_t b) {
+                        std::vector<LineAnswer> answers;
+                        read_record(light, nullptr, records_[b], answers, counts_[b]);
+                        weigh_pixels(answers, begin(b), end(b), picture_);
+                        records_[b] = {};
+                    });
+                }
+                for (const RayCounts& c : counts_) {
+                    picture_.stats.add(c.first);
+                    picture_.repeated_stats.add(c.repeated);
+                    picture_.lines += flight ? 0 : c.lines;  // (FlightLines counts its own.)
+                    picture_.repeated_lines += c.repeats;
+                }
+                return std::move(picture_);
+            }
+
+            std::size_t landing_bytes() const {
+                std::size_t sum = 0;
+                for (const front::Landing& l : landings_) {
+                    sum += l.bytes();
+                }
+                return sum;
+            }
+            std::size_t record_bytes() const {
+                std::size_t sum = flight_ ? flight_->bytes() : 0;
+                for (const front::Record& r : records_) {
+                    sum += r.bytes();
+                }
+                for (std::size_t b = 0; b < records_.size(); ++b) {
+                    sum += first_sky_[b].bytes() + other_sky_[b].bytes();
+                }
+                return sum;
+            }
+            // Where the records stand.
+            std::vector<Vec3> places() const {
+                std::vector<Vec3> out;
+                for (const front::Landing& l : landings_) {
+                    for (const front::Landed& at : l.events) {
+                        out.push_back(at.point);
+                    }
+                }
+                return out;
+            }
+            long landed() const {
+                long sum = 0;
+                for (const front::Landing& l : landings_) {
+                    sum += static_cast<long>(l.events.size());
+                }
+                return sum;
+            }
+            long in_unsolved_medium() const { return in_unsolved_medium_; }
+
+        private:
+            // How often the records of all blocks stand beside each other: Ray's hold every repetition of their lines.
+            static std::size_t passes(const ReadOptions& options, int reps) {
+                return options.strategy == ReadStrategy::FLIGHT ? static_cast<std::size_t>(reps) : 1;
+            }
+
+            // D, T and C of every line, and the calibration of C over all lines of a repetition.
+            void read_flight(const Carrier& carrier, const front::LightInputs& in, const front::Complement& scattered) {
+                const front::Scattered reading(carrier, scattered);
+                const front::FlightLight light(carrier, in, reading, options_);
+                for (int rep = 0; rep < picture_.reps; ++rep) {
+                    in_parallel(blocks_, [&](std::size_t b) {
+                        front::Record& record = records_[blocks_ * static_cast<std::size_t>(rep) + b];
+                        flight_->read(light, rep, begin(b), end(b), record,
+                                      rep == 0 ? counts_[b].first : counts_[b].repeated);
+                        record = {};
+                    });
+                    flight_->finish(rep, rep == 0 ? picture_.stats : picture_.repeated_stats);
+                }
+                flight_.reset();
+            }
+
+            // What the beams of a block ask of one cell: the weights of its rows, each unknown once, and theirs in it.
+            struct Asked {
+                std::vector<front::Weight> row;
+                Real weight = 0;
+            };
+            std::map<int, Asked> asked_in(std::size_t b, Real degrees) const {
+                const front::Landing& landing = landings_[b];
+                std::map<int, std::vector<front::Weight>> rows;
+                std::map<int, Asked> out;
+                std::size_t q = 0;
+                for (std::size_t line = 0; line < landing.path.lines.size(); ++line) {
+                    const Real beam = beam_of(b, line, degrees);
+                    for (; q < landing.first_question_after(line); ++q) {
+                        const front::Question& asks = landing.questions[q];
+                        const Real share = beam * asks.share;
+                        out[asks.cell].weight += share * asks.weight;
+                        std::vector<front::Weight>& row = rows[asks.cell];
+                        for (std::size_t k = asks.first; k < asks.first + static_cast<std::size_t>(asks.count); ++k) {
+                            front::Weight w = landing.path.weights[k];
+                            w.weight = share * w.weight;
+                            row.push_back(w);
+                        }
+                    }
+                }
+                for (auto& [cell, row] : rows) {
+                    const auto place = [](const front::Weight& w) { return std::pair(w.set, w.index); };
+                    std::stable_sort(row.begin(), row.end(), [&](const front::Weight& x, const front::Weight& y) {
+                        return place(x) < place(y);
+                    });
+                    std::vector<front::Weight>& to = out[cell].row;
+                    for (const front::Weight& w : row) {
+                        if (!to.empty() && place(to.back()) == place(w)) {
+                            to.back().weight = to.back().weight + w.weight;
+                        } else {
+                            to.push_back(w);
+                        }
+                    }
+                }
+                return out;
+            }
+            // The solid angle that a line of the block stands for, over that of a beam.
+            Real beam_of(std::size_t b, std::size_t line, Real degrees) const {
+                const int per_pixel = picture_.lattice * picture_.lattice;
+                const int p = begin(b) + static_cast<int>(line) / per_pixel, k = static_cast<int>(line) % per_pixel;
+                const int i = (p % picture_.width) * picture_.lattice + k % picture_.lattice,
+                          j = (p / picture_.width) * picture_.lattice + k / picture_.lattice;
+                const CarryCamera& camera = lines_.fine;
+                const Real side = 2 * std::tan(camera.fov_x_degrees * PI / 360) / static_cast<Real>(camera.width);
+                const Real cosine = dot(camera.direction(i, j), normalize(camera.forward));
+                const Real width = degrees * PI / 180;
+                return side * side * cosine * cosine * cosine / (width * width);
+            }
+
+            int begin(std::size_t b) const { return static_cast<int>(b) * BLOCK; }
+            int end(std::size_t b) const { return std::min(picture_.width * picture_.height, begin(b) + BLOCK); }
+
+            // The cells that the lines meet first get their assets at once; one met later is made by the line that
+            // meets it.
+            void make_first_cells() {
+                std::vector<std::set<int>> met(blocks_);
+                const int lines = lines_.fine.width * lines_.fine.height, share = lines / static_cast<int>(blocks_) + 1;
+                in_parallel(blocks_, [&](std::size_t b) {
+                    const int first = static_cast<int>(b) * share;
+                    for (int q = first; q < std::min(lines, first + share); ++q) {
+                        const int c = lines_.first_meeting(q).cell;
+                        if (c >= 0 && world_.cell(c).geometry.has_region()) {
+                            met[b].insert(c);
+                        }
+                    }
+                });
+                std::set<int> all;
+                for (std::set<int>& m : met) {
+                    all.merge(m);
+                }
+                world_.make_assets({all.begin(), all.end()});
+            }
+
+            // A medium's row is the mean of what a line crosses; a cell that is not solved is asked by lines alone when
+            // it is known not to be, and there the line is stopped by a draw instead.
+            long pixels_in_unsolved_medium(const front::Landing& landing, const std::vector<char>& known) const {
+                const int lines = picture_.lattice * picture_.lattice;
+                long pixels = 0;
+                for (std::size_t l = 0; l < landing.path.lines.size(); l += static_cast<std::size_t>(lines)) {
+                    const std::size_t last =
+                        std::min(landing.path.lines.size(), l + static_cast<std::size_t>(lines)) - 1;
+                    bool found = false;
+                    for (auto r = static_cast<std::size_t>(landing.path.lines[l].first_run);
+                         r < static_cast<std::size_t>(landing.path.runs_end(last)); ++r) {
+                        for (std::uint32_t s = landing.path.runs[r].first_step; s < landing.path.steps_end(r); ++s) {
+                            const front::Step& step = landing.path.steps[s];
+                            found = found || (step.kind == front::Step::Kind::ROW &&
+                                              known[static_cast<std::size_t>(landing.path.rows[step.at].cell)] ==
+                                                  ReadInputs::NOT_KNOWN);
+                        }
+                    }
+                    pixels += found ? 1 : 0;
+                }
+                return pixels;
+            }
+
+            gaze::World& world_;
+            const ReadOptions options_;
+            LookupPicture picture_;
+            CameraLines lines_;
+            const std::size_t blocks_;
+            std::vector<front::Landing> landings_;
+            // One after the other for the repetitions (`passes`), as the connections to the sky that are left.
+            std::vector<front::Record> records_;
+            // The connections to the sky still to be made, of the first repetitions and of the others.
+            std::vector<front::OpenSky> first_sky_, other_sky_;
+            std::vector<RayCounts> counts_;
+            long in_unsolved_medium_ = 0;
+            std::unique_ptr<FlightLines> flight_;
+        };
+
+    }  // namespace
+
+    FusedRead solve_and_read(gaze::World& world, const CarryCamera& camera, const gaze::GazeCounts& counts,
+                             const ReadCounts& read) {
+        const ReadOptions& options = read.options;
+        const bool flight = options.strategy == ReadStrategy::FLIGHT;
+        if ((options.strategy != ReadStrategy::RAY && !flight) || options.shell > 1) {
+            throw std::invalid_argument("fused: the read is Ray or Flight, without a control of its lines");
+        }
+        if (counts.history != flight) {
+            throw std::invalid_argument("fused: the light is kept by its history for Flight and for no other read");
+        }
+        using Clock = std::chrono::steady_clock;
+        auto start = Clock::now();
+        const auto lap = [&start] {
+            const auto now = Clock::now();
+            const Real seconds = std::chrono::duration<Real>(now - start).count();
+            start = now;
+            return seconds;
+        };
+        FusedRead out;
+        // 1. The beams land.
+        front::LampIndex lamps;
+        lamps.index = options.lamp_draws > 0 ? &world.source_index() : nullptr;
+        Beams beams(world, camera, options, read.lattice, read.reps);
+        beams.land(lamps);
+        out.records = beams.landed();
+        out.landing_bytes = beams.landing_bytes();
+        out.seconds.land = lap();
+        // 2 to 4. They ask, the region answers, and the sources lay their light on it.
+        gaze::Measurement measurement = beams.ask(counts.beam_degrees);
+        out.seconds.ask = lap();
+        gaze::Frame& frame = out.frame;
+        frame = gaze::lit_frame(world, std::move(measurement), counts);
+        out.seconds.region = frame.seconds.region;
+        out.seconds.sources = frame.seconds.sources;
+        lap();
+        // 4. In the same step the records get theirs: what the region knows now is all they need.
+        gaze::Handed handed = gaze::hand_cells(world, frame.region);
+        std::vector<const UnifiedCell*> cells;
+        for (int c = 0; c < world.carrier().count(); ++c) {
+            cells.push_back(&world.cell(c));
+        }
+        for (std::size_t k = 0; k < frame.region.cells.size(); ++k) {
+            cells[static_cast<std::size_t>(frame.region.cells[k])] = &handed.bound[k];
+        }
+        for (const auto& [c, cell] : handed.passed) {
+            cells[static_cast<std::size_t>(c)] = &cell;
+        }
+        // The lamps that a record takes for itself, by the records: each repetition takes them again.
+        LampMaps lamp_maps(read.maps.side > 0 ? gaze::lamps_for_themselves(world, frame.sources.taken, beams.places(),
+                                                                           options.lamp_draws, options.lamp_near)
+                                              : std::vector<gaze::OwnLamp>{},
+                           static_cast<Real>(read.reps), gaze::asked_pieces(handed, frame.region), read.maps, &cells);
+        const Carrier carrier(cells);
+        lamp_maps.make(carrier);
+        out.maps = read.maps.side > 0 ? lamp_maps.report(frame.sources.taken.size()) : std::string();
+        out.seconds.maps = lap();
+        const UnfoundDeposits deposits = gaze::unfound_deposits(carrier, handed, frame);
+        const std::unique_ptr<Unfound> unfound =
+            deposits.empty()
+                ? nullptr
+                : unfound_places(static_cast<std::size_t>(carrier.count()), deposits, frame.unfound_directions);
+        if (options.lamp_draws > 0) {
+            lamps.seen = gaze::seen_lamps(world, frame.region);
+        }
+        const LightMaps maps(carrier, lamp_maps.given(), read.edge, read.patch_split, options.direct);
+        // For Flight, which cells will have a record of the scattered light and which states of it may be open.
+        const front::ScatteredBefore before =
+            flight ? gaze::scattered_before(world, frame.region) : front::ScatteredBefore{};
+        beams.serve(carrier, maps, handed, lamps, unfound.get(), before);
+        out.pixels_in_unsolved_medium = beams.in_unsolved_medium();
+        out.record_bytes = beams.record_bytes();
+        out.seconds.serve = lap();
+        // 5. The light is driven.
+        frame.light = gaze::drive(world, frame.region, frame.sources, counts);
+        out.seconds.light = lap();
+        // 6 and 7. Of the light only what the records name is made ready.
+        const std::vector<char> named = beams.named();
+        for (const int c : frame.region.cells) {
+            out.cells_named += named[static_cast<std::size_t>(c)] != 0 ? 1 : 0;
+        }
+        gaze::hand_light(world, frame, &named, &handed);
+        if (unfound) {
+            give_unfound_field(carrier, handed.scene, handed.solution, deposits, unfound.get());
+        }
+        out.seconds.hand = lap();
+        // The one thing that asks the world after the light: where to look for the sky is known best from the light
+        // that came by the ways that look at it.
+        std::unique_ptr<const front::SkySeen> sky;
+        if (const long left = beams.skies_left(); left > 0) {
+            out.skies = left;
+            sky = gaze::seen_sky(world, carrier, handed, frame.region, counts);
+            lamps.sky = sky.get();
+            beams.take_sky(carrier, maps, handed, lamps);
+        }
+        out.seconds.sky = lap();
+        out.picture = beams.read(carrier, handed, unfound.get());
+        out.seconds.read = lap();
+        out.operations = operations(frame, out.picture, false, &lamp_maps);
+        return out;
+    }
+
+    std::string operations(const gaze::Frame& frame, const LookupPicture& picture, bool measured,
+                           const LampMaps* maps) {
+        const gaze::Measurement& m = frame.measurement;
+        const gaze::LookCounts& looks = frame.region.looks;
+        const gaze::Sources& sources = frame.sources;
+        const auto both = [&](auto of) {
+            return static_cast<long long>(of(picture.stats)) + static_cast<long long>(of(picture.repeated_stats));
+        };
+        const long long steps = both([](const ReadStats& s) { return s.steps; }),
+                        landing = both([](const ReadStats& s) { return s.landing_steps; });
+        std::string text;
+        const auto line = [&text](const char* what, std::initializer_list<std::pair<const char*, long long>> counts) {
+            text += "operations: ";
+            text += what;
+            const char* between = ": ";
+            for (const auto& [name, count] : counts) {
+                text += between + std::to_string(count) + " " + name;
+                between = ", ";
+            }
+            text += "\n";
+        };
+        line("the measurement's lines from the camera",
+             {{"lines", measured ? m.lines : 0},
+              {"segments", measured ? m.segments : 0},
+              {"events", measured ? static_cast<long long>(m.events.size()) : 0}});
+        line("the read's lines from the camera",
+             {{"lines", picture.lines + picture.repeated_lines},
+              {"segments", landing},
+              {"events", both([](const ReadStats& s) { return s.camera_events; })}});
+        line("looks of the faces", {{"entries", looks.looks},
+                                    {"directions of faces", looks.directions},
+                                    {"points", looks.points},
+                                    {"lines", looks.lines},
+                                    {"segments", looks.segments}});
+        line("sources to the faces", {{"connections", sources.connections},
+                                      {"lines", sources.lines},
+                                      {"lines that only find the way", sources.pilots},
+                                      {"segments of both", sources.segments}});
+        line("lamps and sky at the camera's events",
+             {{"connections", both([](const ReadStats& s) { return s.connections; })},
+              {"blocked", both([](const ReadStats& s) { return s.blocked; })},
+              {"of them to the sky", both([](const ReadStats& s) { return s.broad_walks; })}});
+        line("the lamps' maps", {{"maps", maps != nullptr ? static_cast<long long>(maps->count()) : 0},
+                                 {"lattice points", maps != nullptr ? maps->lattice_points() : 0},
+                                 {"events that look them up", both([](const ReadStats& s) { return s.arrival_map; })}});
+        line("continued lines", {{"lines", both([](const ReadStats& s) { return s.lattice_lines; })},
+                                 {"segments", steps - landing},
+                                 {"places read", both([](const ReadStats& s) { return s.lookup_events; })}});
+        const long long taken = both([](const ReadStats& s) { return s.flight_hits + s.flight_chain; });
+        if (taken > 0) {
+            line("the scattered light by patch",
+                 {{"events", taken},
+                  {"of them behind a turn", both([](const ReadStats& s) { return s.flight_chain; })},
+                  {"in doubt before the light", both([](const ReadStats& s) { return s.flight_doubted; })},
+                  {"read by the Ray rule for want of it", both([](const ReadStats& s) { return s.flight_refused; })}});
+        }
+        return text;
+    }
+
+    std::string FusedRead::report() const {
+        char text[1024];
+        const auto shown = [](auto v) { return static_cast<double>(v); };
+        const Real pixels = static_cast<Real>(picture.width) * static_cast<Real>(picture.height);
+        std::snprintf(
+            text, sizeof text,
+            "fused: %ld records where %ld beams landed; held at most %.3f GB of landings, then %.3f GB of "
+            "records\n"
+            "fused: %ld of the %zu cells in the solve are read; %ld of %.0f pixels cross the medium of a cell "
+            "that is not; %ld events took the sky after the light\n"
+            "seconds: frame %.3f: beams land %.3f, they ask %.3f, region %.3f, sources %.3f, lamps' maps %.3f, records "
+            "served "
+            "%.3f, light %.3f, handed over %.3f, their sky %.3f, records read %.3f\n",
+            records, picture.lines, shown(landing_bytes) / 1e9, shown(record_bytes) / 1e9, cells_named,
+            frame.region.cells.size(), pixels_in_unsolved_medium, shown(pixels), skies, shown(seconds.whole()),
+            shown(seconds.land), shown(seconds.ask), shown(seconds.region), shown(seconds.sources), shown(seconds.maps),
+            shown(seconds.serve), shown(seconds.light), shown(seconds.hand), shown(seconds.sky), shown(seconds.read));
+        return maps + operations + text;
+    }
+
+}  // namespace bolt::fused

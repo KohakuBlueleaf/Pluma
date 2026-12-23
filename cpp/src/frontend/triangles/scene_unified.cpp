@@ -63,6 +63,10 @@ namespace bolt {
         const Ownership own = own_scene(*scene);
         const MeshIndex meshes = mesh_index(scene->triangles);
         const Real tolerance = numerics().plane_group_distance * scene_size(*scene);
+        std::vector<std::uint64_t> texture_numbers;
+        for (const Texture& t : scene->textures) {
+            texture_numbers.push_back(texture_number(t));
+        }
         UnifiedScene out;
         for (std::size_t c = 0; c < scene->regions.size(); ++c) {
             const Region& r = scene->regions[c];
@@ -73,8 +77,8 @@ namespace bolt {
                                                      : "the line-built kind was asked for";
             // The formula kind adds the medium itself (9.5): its triangle cell is the surfaces only.
             const TriangleRegion region(scene, static_cast<int>(c), own.cells[c], cell_n, cell_K,
-                                        blocked_sets(meshes, r), tolerance, refusal.empty() ? nullptr : medium_of[c],
-                                        body_sections(*scene, meshes, r));
+                                        blocked_sets(meshes, r), tolerance, texture_numbers,
+                                        refusal.empty() ? nullptr : medium_of[c], body_sections(*scene, meshes, r));
             if (refusal.empty()) {
                 out.cells.push_back(formula_cell(region.unified_cell(), scene, own.cells[c], kind.lattice, medium_of[c],
                                                  r.name, region.lobe_of(), region.event_place(), region.event_start(),

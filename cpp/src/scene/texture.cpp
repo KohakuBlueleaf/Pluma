@@ -1,7 +1,11 @@
 #include "bolt/scene/texture.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstring>
+
+#include "bolt/core/keyed.hpp"
 
 namespace bolt {
 
@@ -43,6 +47,23 @@ namespace bolt {
             return t;
         }();
         return table[static_cast<std::size_t>(code)];
+    }
+
+    std::uint64_t texture_number(const Texture& texture) {
+        const auto& [image, wrap_u, wrap_v, nearest] = texture;
+        const auto& [width, height, channels, bytes] = image;
+        std::uint64_t h = mix64(0x74657874757265ULL);
+        const auto add = [&h](std::uint64_t w) { h = mix64(h ^ w); };
+        for (const int i :
+             {width, height, channels, static_cast<int>(wrap_u), static_cast<int>(wrap_v), nearest ? 1 : 0}) {
+            add(static_cast<std::uint64_t>(i));
+        }
+        for (std::size_t at = 0; at < bytes.size(); at += sizeof(std::uint64_t)) {
+            std::uint64_t w = 0;
+            std::memcpy(&w, bytes.data() + at, std::min(sizeof w, bytes.size() - at));
+            add(w);
+        }
+        return h;
     }
 
     Colour texture_colour(const Texture& t, Vec2 uv) {

@@ -39,6 +39,13 @@ namespace bolt {
         // its solid angle, uniform in the pixel's solid angle: u.x chooses the row (and
         // places the draw in it), u.y the column given the row (and places it there).
         Draw draw(Vec2 u) const;
+        // A direction uniform in the solid angle of the pixel (row, column), by the place in it; the density is
+        // draw()'s.
+        Draw within(int row, int column, Vec2 place) const;
+        // The chance that draw() takes the pixel.
+        Real chance(int row, int column) const;
+        // The row and the column of the pixel that holds the unit direction d.
+        void pixel_of(Vec3 d, int* row, int* column) const;
         // The density per solid angle with which draw() draws the pixel that holds d
         // (0 for a pixel of no luminance).
         Real density(Vec3 d) const;

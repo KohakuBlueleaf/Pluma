@@ -12,9 +12,21 @@ Each of these is a refusal the code makes where it is met.
 
 - **Materials.** A transmitting surface that is neither the smooth nor the frosted dielectric is refused
   (`cpp/src/frontend/triangles/surface_event.cpp`); a clear coat over a mirror or over a dielectric is refused (the
-  same file). The reference path tracer refuses the frosted dielectric.
+  same file). Of the reference tracers `render_control` renders the frosted dielectric (`frosted_control` measures it);
+  its realisation on NVIDIA GPUs (`render_control_optix`) refuses it, and so does the traced estimator through the cells
+  (`render_traced`, `render_reference`).
 - **Media.** A medium that emits is refused by the formula kind (`formula_cell.cpp`: "the medium emits"); the
-  line-built kind has it. The reference path tracer's light particles do not start in an emitting medium.
+  line-built kind has it, in the picture's lines and in the solve (`implementation.md` 5.2, "The medium's emission").
+  Three things are without it: the gaze refuses the scene (a collision of the line-built kind writes no row), the kind
+  of cell that is a medium alone (`frontend/medium`, made by the program `fog_kind`) has no source, and the reference
+  path tracer's light particles do not start in an emitting medium. In the line-built kind the read's paths go on
+  through the medium by lines, so its cap of 8 events (`me`) takes light where glass stands in a fog: 4 to 10 % through
+  a glass ball, by colour (within .7 % with `me=0`).
+  In the formula kind a box of the medium that an open surface cuts (a plate, a thin sheet: no closed solid) has one
+  state on both sides of it, so light collided above a plate is scattered under it too. In a cell 2.45 high with .05 of
+  fog under its plate and a sun above, the picture is 1.5 % too dark at 8 to 32 bins; with .001 under it, .05 % at 8
+  bins and .6 % at 16. More bins remove it only once a box is thinner than the gap. The fog's light also arrives in the
+  squares of direction: under an area lamp above such a cell 5 to 8 % are missing at `K=4`, 1 % at `K=8`.
 - **Content shared between cells.** Stored sides inside a cell and their look-up, and instances sharing one operator
   beyond what the builder's cache shares by the equal numbers of the cell in its own frame; each would enter as one
   kind of cell or one module behind the contract, with its own identity.
@@ -55,6 +67,11 @@ Each of these is a refusal the code makes where it is met.
   A proof that a closed class of events cannot reach its exit, or a periodic sum over it, is not
   built. In the pictures, the plate of glass lying on a floor (`gs_plate` at 240 x 135, `read_scene` at its defaults)
   shows a dense grain on the plate's top where the glass touches the surface under it (seen in the run of this page).
+- **Glossy metal that faces a pane or a mirror and is itself lit by a sun.** In one test (metal of base .8 and roughness .2, a pane over half
+  of it, the camera on the flank of the lobe) Ray is 113.2 +- 1.0 % of the first light, the mean of twelve streams, where a sum by hand gives
+  about 109.4 % and a little more for further round trips: some 3 % too bright, in specks. The light no line finds (`read_halves.md` 3a) agrees
+  there with the sum by hand; what is left lies with the camera's own lines, from the metal by the pane to the metal and from there to the sun. Whether they
+  count something twice or the sum lacks a path is open.
 - **The shared reflectance tables.** The metallic-roughness law's budgets are read from tables shared by all
   materials, with nodes at `cos = (i/47)^2` and `roughness = (j/47)^2`, interpolated. Against a fine quadrature of the law's own integral (`breport=1 bfine=512` on `coat_ball`, `mat_metal`, `blog_phen_metal`, `mat_plastic`, run for this page) a lobe's budget differs by up to 2.1e-3 absolute (a ratio of 0.9997 to 1.0026). This is a stated limit of the first version; it is not refined.
 - **Under a coat.** The base's budgets under a clear coat are capped where the tables' interpolation passes the law's
@@ -86,7 +103,7 @@ Each of these is a refusal the code makes where it is met.
   is reported as refused, and nothing moves to double precision by itself (double precision is the research type, built only
   with `-DBOLT_RESEARCH_FP64=ON` and run with `--dtype=fp64`). The plane-grouping tolerances (two surfaces in one plane), the tolerance of a surface lying in a region's face and the tolerances of a polygon's vertices (merged, on a line) are the rounding bounds of the quantities they test;
   the other thresholds that guard rounding are a stated convention (the square root of epsilon for the tolerances of
-  geometric tests), supported only by the scenes that run with them. Run for this page at 160 x 90: single and double precision agree in the mean to 0.1 % on `blog_bleed` (0.04631 against 0.04636) and on `two_lamps` (0.11492 in both); the eighteen pictures of the gallery are the evidence that the scenes of the gallery run to the end in single precision.
+  geometric tests), supported only by the scenes that run with them. Run for this page at 160 x 90: single and double precision agree in the mean to 0.1 % on `blog_bleed` (0.04631 against 0.04636) and on `two_lamps` (0.11492 in both); the eighteen pictures of the gallery are the evidence that the scenes of the gallery run to the end in single precision. In a narrow rough lobe the law itself loses digits: a metal of roughness 0.15 has the albedo 0.8990 in single precision where double precision has 0.8995 (0.06 % darker), and its density adds up to 0.0005 less than it should (0.99891 against 0.99940, `rough_law` at the cosine 0.75), so that check fails there; at roughness 0.3 it passes.
 - **Reproducibility.** The programs are not bit-reproducible from run to run: parallel sums are added in the threads'
   order. Two runs of `room` at 96 x 54 in single precision differ in the mean over the pixels by 3e-8 relative and in a pixel by at most 3e-7; 65 % of the values are equal. A comparison is within that, never bit for bit.
 
@@ -98,11 +115,20 @@ The read takes one solution and makes a picture of it; what the solution does no
   a connection takes few samples of a lamp. The turned light is sparse bright points where a glass or a mirror focuses a lamp,
   since a continuation has to find that path; `g` and `reps` close both. The complement is smooth and can be too bright or too
   dark over a whole surface; the calibration by the lines corrects the mean over a node, and a soft shadow narrower than
-  a node stays missing (the wall beside the vases of `arcade`).
+  a node stays missing (the wall beside the vases of `arcade`). Where the complement is joined across patches it smooths a
+  contact shadow too: the floor under the sofa of `reading_room` is too light at its edge.
+- **Clear glass at one line a side.** The table that a cell of the formula kind states for its first events loses light
+  behind clear glass with one line a side (`lp`, `ld`): a pane that takes nothing gives out .990 of what arrives at n 4,
+  K 4, .982 at n 8, K 4, .959 at n 4, K 8, and .973 where it is thick. With two lines a side it is .9999 or more in all
+  four; the full solve and the gaze have the same table.
 - **Where the calibration is weak.** It uses the receivers the camera sees directly. A narrow surface, or a surface seen
   only in a mirror, gives few samples or none, and keeps the field's own answer.
 - **Patches of light and dark on small surfaces.** A surface that few of the builder's lines reach carries their scatter in its
   field (the box of `blog_mirror`). More samples of the read do not remove it; more builder directions do (`ld=2`).
+- **The sky through an opening, by a full solve.** The gaze tells the read where the sky stands open, and the draws go
+  there. A full solve knows it by whole direction squares only, so its read draws the sky by the sky's brightness
+  alone: in a room with a window nearly all draws end on a wall, and the few that pass are bright points until `skyn`
+  or `reps` is large.
 - **The floor.** With more samples the error of 8 x 8 blocks settles at the precision of the field. Ray ends its lines one
   expansion later and settles a little lower; path tracing has no such floor.
 - **The direction integrals** (`gather=rank`, `gather=angular`) integrate the whole hemisphere at every event. Neighbouring

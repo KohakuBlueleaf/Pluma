@@ -11,6 +11,8 @@ bolt_property(pathtracer/properties environment bolt_pathtracer)
 bolt_property(pathtracer/properties medium bolt_pathtracer bolt_material bolt_scene)
 bolt_property(pathtracer/properties rough_control bolt_pathtracer)
 
+bolt_check(pathtracer displaced_medium bolt_pathtracer bolt_material bolt_scene)
+
 bolt_app(pathtracer render_control bolt_pathtracer bolt_io)
 bolt_app(pathtracer render_traced bolt_pathtracer bolt_io)
 bolt_app(pathtracer control_segments bolt_pathtracer bolt_scene)

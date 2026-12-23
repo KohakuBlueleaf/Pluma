@@ -72,6 +72,9 @@ namespace bolt {
                     order_[k] = static_cast<int>(k);
                 }
                 build_node(0, static_cast<int>(list_.size()));
+                if (list_.size() <= kGroupedMax) {
+                    make_groups();
+                }
             }
         }
 
@@ -124,26 +127,49 @@ namespace bolt {
             }
             // Lowers *least to emitter k's reported density; false when x is in front of it and it has no draw (not
             // proved).
+            const auto in_front = [&](const Emitter& e) {
+                return dot(cross(e.p[1] - e.p[0], e.p[2] - e.p[0]), x - e.p[0]) > 0.0;
+            };
             auto exact = [&](std::size_t k, Real* least) {
                 const Emitter& e = list_[k];
                 Vec3 point{};
                 Real omega = 0.0;
                 if (triangle_point_seen(e.p, x, {0.5, 0.5}, &point, &omega)) {
                     *least = std::min(*least, share_[k] / omega);
-                } else if (dot(cross(e.p[1] - e.p[0], e.p[2] - e.p[0]), x - e.p[0]) > 0.0) {
+                } else if (in_front(e)) {
                     return false;
                 }
                 return true;
             };
             const Real keep = 1.0 - 64.0 * eps;
             if (list_.size() <= kExactMax) {
+                std::array<Real, kExactMax> light;
+                const Real all = seen_from(x, &light);
                 Real least = inf;
                 for (std::size_t k = 0; k < list_.size(); ++k) {
-                    if (!exact(k, &least)) {
+                    if (light[k] > 0.0) {
+                        least = std::min(least, channel_sum(list_[k].radiance));
+                    } else if (in_front(list_[k])) {
                         return 0.0;
                     }
                 }
-                return std::isfinite(least) ? keep * least : Real(0.0);
+                return all > 0.0 && std::isfinite(least) ? keep * (least / all) : Real(0.0);
+            }
+            if (!groups_.empty()) {
+                Real all = 0.0, least = inf;
+                for (const Group& g : groups_) {
+                    const Real light = estimate(g, x);
+                    if (!(light > 0.0)) {
+                        continue;
+                    }
+                    all += light;
+                    const Real dx = std::max({g.lo.x - x.x, x.x - g.hi.x, Real(0.0)});
+                    const Real dy = std::max({g.lo.y - x.y, x.y - g.hi.y, Real(0.0)});
+                    const Real dz = std::max({g.lo.z - x.z, x.z - g.hi.z, Real(0.0)});
+                    const Real near = dx * dx + dy * dy + dz * dz, r2 = squared_distance(g, x);
+                    least = std::min(least, g.least * std::max(near / r2, light / (Real(2.0) * PI * g.radiance)));
+                }
+                return all > 0.0 ? keep * (least / all) : Real(0.0);
             }
             // The reported solid angle is within relative 8 eps of the true one plus an absolute eps / 100
             // (triangle_point_seen takes the triple product from h: the largest error measured is 1.1 eps relative
@@ -287,6 +313,150 @@ namespace bolt {
             return static_cast<int>(i);
         }
 
+        Real EmitterSet::seen_from(Vec3 x, std::array<Real, kExactMax>* light) const {
+            Real all = 0.0;
+            for (std::size_t k = 0; k < list_.size(); ++k) {
+                (*light)[k] = channel_sum(list_[k].radiance) * triangle_solid_angle(list_[k].p, x);
+                all += (*light)[k];
+            }
+            return all;
+        }
+
+        void EmitterSet::make_groups() {
+            // The branches of the tree of at most as many emitters as can be asked one by one.
+            std::vector<int> open{0}, cut;
+            while (!open.empty()) {
+                const int k = open.back();
+                open.pop_back();
+                const Node& n = nodes_[static_cast<std::size_t>(k)];
+                if (n.count > static_cast<int>(kExactMax) && n.left >= 0) {
+                    open.push_back(n.right);
+                    open.push_back(n.left);
+                } else {
+                    cut.push_back(k);
+                }
+            }
+            for (const int c : cut) {
+                const Node& n = nodes_[static_cast<std::size_t>(c)];
+                Group g;
+                g.first = n.first;
+                g.count = n.count;
+                g.lo = n.lo;
+                g.hi = n.hi;
+                g.centre = Real(0.5) * (n.lo + n.hi);
+                g.radius = Real(0.5) * length(n.hi - n.lo);
+                g.least = std::numeric_limits<Real>::infinity();
+                for (int t = g.first; t < g.first + g.count; ++t) {
+                    const Emitter& e = list_[static_cast<std::size_t>(order_[static_cast<std::size_t>(t)])];
+                    const Real radiance = channel_sum(e.radiance);
+                    g.axis = g.axis + (radiance * e.area) * e.normal;
+                    g.radiance += radiance;
+                    g.power += radiance * e.area;
+                    g.least = std::min(g.least, radiance);
+                }
+                const Real along = length(g.axis);
+                if (along > 0.0) {
+                    g.axis = (1.0 / along) * g.axis;
+                    g.cos_cone = 1.0;
+                    for (int t = g.first; t < g.first + g.count; ++t) {
+                        const Emitter& e = list_[static_cast<std::size_t>(order_[static_cast<std::size_t>(t)])];
+                        g.cos_cone = std::min(g.cos_cone, dot(g.axis, e.normal));
+                    }
+                    g.sin_cone = std::sqrt(std::max<Real>(0.0, 1.0 - g.cos_cone * g.cos_cone));
+                }
+                groups_.push_back(g);
+            }
+        }
+
+        Real EmitterSet::squared_distance(const Group& g, Vec3 x) {
+            return std::max(dot(x - g.centre, x - g.centre), g.radius * g.radius);
+        }
+
+        // Radiance x area over the squared distance, times the cosine at the emitters as large as any of them can have
+        // it: the angle to the axis less the cone of the normals and the angle the sphere takes.
+        Real EmitterSet::estimate(const Group& g, Vec3 x) {
+            const Vec3 to = x - g.centre;
+            const Real r2 = dot(to, to), wide2 = g.radius * g.radius;
+            Real cosine = 1.0;
+            if (r2 > wide2 && g.cos_cone > 0.0) {
+                const Real r = std::sqrt(r2), sin_size = g.radius / r, cos_size = std::sqrt(1.0 - sin_size * sin_size);
+                // The two cones together, then the angle to the axis less theirs.
+                const Real cos_both = g.cos_cone * cos_size - g.sin_cone * sin_size,
+                           sin_both = g.sin_cone * cos_size + g.cos_cone * sin_size;
+                const Real cos_axis = std::clamp<Real>(dot(g.axis, to) / r, -1.0, 1.0);
+                if (cos_axis < cos_both) {
+                    const Real sin_axis = std::sqrt(std::max<Real>(0.0, 1.0 - cos_axis * cos_axis));
+                    cosine = cos_axis * cos_both + sin_axis * sin_both;
+                    // Not surely turned away while rounding could make it so.
+                    if (cosine <= -64.0 * std::numeric_limits<Real>::epsilon()) {
+                        return 0.0;
+                    }
+                    cosine = std::max<Real>(cosine, 64.0 * std::numeric_limits<Real>::epsilon());
+                }
+            }
+            return g.power * cosine / squared_distance(g, x);
+        }
+
+        EmitterSet::Choice EmitterSet::choose(Vec3 x, Real number) const {
+            Choice out;
+            if (list_.size() > kGroupedMax) {
+                out.emitter = static_cast<std::size_t>(pick(number, &out.within));
+                out.density = share_[out.emitter];
+                return out;
+            }
+            // One of `count` by their weights: the number goes on within it. The last that has a weight takes what
+            // rounding leaves over.
+            std::array<Real, kGroupsMost> weight;
+            const auto draw = [&](std::size_t count, Real all) {
+                Real left = number * all;
+                std::size_t last = 0;
+                for (std::size_t i = 0; i < count; ++i) {
+                    if (weight[i] > 0.0) {
+                        last = i;
+                        if (left < weight[i]) {
+                            break;
+                        }
+                        left -= weight[i];
+                    }
+                }
+                number = std::clamp<Real>(left / weight[last], 0.0, 1.0);
+                return last;
+            };
+            Real chance = 1.0;
+            std::size_t first = 0, count = list_.size();
+            if (!groups_.empty()) {
+                Real all = 0.0;
+                for (std::size_t g = 0; g < groups_.size(); ++g) {
+                    weight[g] = estimate(groups_[g], x);
+                    all += weight[g];
+                }
+                if (!(all > 0.0)) {
+                    return out;
+                }
+                const std::size_t g = draw(groups_.size(), all);
+                chance = weight[g] / all;
+                first = static_cast<std::size_t>(groups_[g].first);
+                count = static_cast<std::size_t>(groups_[g].count);
+            }
+            const auto member = [&](std::size_t i) {
+                return groups_.empty() ? i : static_cast<std::size_t>(order_[first + i]);
+            };
+            Real all = 0.0;
+            for (std::size_t i = 0; i < count; ++i) {
+                const Emitter& e = list_[member(i)];
+                weight[i] = channel_sum(e.radiance) * triangle_solid_angle(e.p, x);
+                all += weight[i];
+            }
+            if (!(all > 0.0)) {
+                return out;
+            }
+            const std::size_t i = draw(count, all);
+            out.emitter = member(i);
+            out.within = number;
+            out.density = chance * (weight[i] / all);
+            return out;
+        }
+
         void EmitterSet::describe(Abilities* abilities) const {
             for (const Emitter& e : list_) {
                 AnalyticEmitter a;
@@ -365,24 +535,23 @@ namespace bolt {
                 return l;
             };
             s.toward = [self](Vec3 x, Vec2 u) {
-                Real within = 0.0;
-                const int k = self->pick(u.x, &within);
-                const Emitter& e = self->list_[static_cast<std::size_t>(k)];
-                const Real share = (k == 0 ? self->cumulative_[0]
-                                           : self->cumulative_[static_cast<std::size_t>(k)] -
-                                                 self->cumulative_[static_cast<std::size_t>(k) - 1]);
                 SourceToward t;
                 t.reachable = true;
                 t.measure = DensityMeasure::SOLID_ANGLE;
+                const Choice choice = self->choose(x, u.x);
+                if (!(choice.density > 0.0)) {
+                    return t;
+                }
+                const Emitter& e = self->list_[choice.emitter];
                 Vec3 point{};
                 Real omega = 0.0;
-                if (!triangle_point_seen(e.p, x, {within, u.y}, &point, &omega)) {
+                if (!triangle_point_seen(e.p, x, {choice.within, u.y}, &point, &omega)) {
                     return t;
                 }
                 t.point = point;
                 t.normal = e.normal;
                 t.radiance = e.cover ? e.cover(point) * e.radiance : e.radiance;
-                t.density = share / omega;
+                t.density = choice.density / omega;
                 return t;
             };
             return s;

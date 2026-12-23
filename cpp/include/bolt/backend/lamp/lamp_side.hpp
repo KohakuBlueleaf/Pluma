@@ -45,6 +45,7 @@
 #include "bolt/backend/assembly/assembled.hpp"
 #include "bolt/backend/carry/carrier.hpp"
 #include "bolt/backend/channels/channels.hpp"
+#include "bolt/backend/lamp/piece_scale.hpp"
 #include "bolt/backend/lamp/lamp_pencil.hpp"
 #include "bolt/backend/pencil/visibility_map.hpp"
 #include "bolt/unified/build_field.hpp"
@@ -349,6 +350,16 @@ namespace bolt {
     // The result is in the order the read needs: by cell, and within a cell in the order of its
     // `source.pencils`, so that the k-th map of a cell is the k-th of its pencils.
     std::vector<LampSide::LightMap> read_light_maps(const Carrier& carrier, const AssembledScene& scene,
+                                                    const LampCounts& counts,
+                                                    const std::vector<SourceCarrier>& carriers,
+                                                    std::vector<LampSide::LightMap> lamp_maps, PencilCounts* made);
+    // How many maps a side of a piece a lamp has whose maps would take the place of `lines` lines: the largest of
+    // `most`, half of it, and so on down to 1 whose maps have together no more than `price` lattice points a line; 0,
+    // no map, where 1 has more.
+    int map_side(const UnifiedCell& lamp, const PieceScale& pieces, int most, Real lines, Real price);
+
+    // The same for whoever has no assembled scene: the size of a map by the pieces that are told.
+    std::vector<LampSide::LightMap> read_light_maps(const Carrier& carrier, const PieceScale& pieces,
                                                     const LampCounts& counts,
                                                     const std::vector<SourceCarrier>& carriers,
                                                     std::vector<LampSide::LightMap> lamp_maps, PencilCounts* made);

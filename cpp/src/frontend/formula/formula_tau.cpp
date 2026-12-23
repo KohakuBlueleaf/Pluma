@@ -110,9 +110,29 @@ namespace bolt {
             };
 
             // What one thread collects.
+            // What the lines of one element (an in-entry, a state with lines of its own) add to the sums, in their
+            // order. The elements are taken by many threads and added up one after the other (Collector::take), so
+            // that no sum depends on the threads.
+            struct Booked {
+                int state = 0;
+                Real w = 0.0;
+                bool from_entry = false;
+            };
+            struct Weighed {
+                enum class Into { ALBEDO, RAYS, LAW_X, LAW } into = Into::ALBEDO;
+                int state = 0;
+                std::uint64_t key = 0;  // of the law's pair of states
+                Colour w;
+            };
+
             struct Collector {
                 std::vector<Triple> triples;
                 std::vector<SinkEntry> sinks;
+                // Of an element, until it is taken: its arrivals the law answers, the weights of its response's lines,
+                // and the rounding allowance of each response.
+                std::vector<Booked> booked;
+                std::vector<Weighed> weighed;
+                std::vector<std::pair<int, Real>> allowances;
                 std::vector<Real> arrived, arrived_x, arrived_z;
                 std::vector<Colour> rays_x;
                 // THE TERMS ACCUMULATED, by arriving state, for the rounding bounds of the kind's own tests (nothing
@@ -152,7 +172,97 @@ namespace bolt {
                 // state's own measure that point below the plane they start on.
                 long matter_ends = 0, open_ends = 0;
                 Real matter_weight = 0.0, open_weight = 0.0, below_weight = 0.0;
+
+                // The sums by arriving state, for `states` of them.
+                void begin(std::size_t states) {
+                    for (std::vector<Real>* sum :
+                         {&arrived, &arrived_x, &arrived_z, &x_den_mass, &z_den_mass, &response_allowance}) {
+                        sum->assign(states, 0.0);
+                    }
+                    for (std::vector<long>* count : {&x_den_ops, &z_den_ops, &x_num_terms, &z_num_terms}) {
+                        count->assign(states, 0);
+                    }
+                    rays_x.assign(states, Colour{});
+                    albedo.assign(states, Colour{});
+                }
+                // Adds what one element found.
+                void take(const Collector& c);
             };
+
+            void Collector::take(const Collector& c) {
+                triples.insert(triples.end(), c.triples.begin(), c.triples.end());
+                sinks.insert(sinks.end(), c.sinks.begin(), c.sinks.end());
+                for (const Booked& b : c.booked) {
+                    const std::size_t a = static_cast<std::size_t>(b.state);
+                    arrived[a] += b.w;
+                    (b.from_entry ? arrived_x : arrived_z)[a] += b.w;
+                    (b.from_entry ? x_den_ops : z_den_ops)[a] += 1;
+                    (b.from_entry ? x_den_mass : z_den_mass)[a] += b.w;
+                }
+                for (const Weighed& l : c.weighed) {
+                    const std::size_t a = static_cast<std::size_t>(l.state);
+                    Colour& sum = l.into == Weighed::Into::ALBEDO  ? albedo[a]
+                                  : l.into == Weighed::Into::RAYS  ? rays_x[a]
+                                  : l.into == Weighed::Into::LAW_X ? law_x[l.key]
+                                                                   : law[l.key];
+                    sum = sum + l.w;
+                    if (l.into != Weighed::Into::ALBEDO) {
+                        (l.into == Weighed::Into::LAW ? z_num_terms : x_num_terms)[a] += 1;
+                    }
+                }
+                for (const auto& [state, tolerance] : c.allowances) {
+                    Real& largest = response_allowance[static_cast<std::size_t>(state)];
+                    largest = std::max(largest, tolerance);
+                }
+                for (const auto& [key, acc] : c.by_lobe) {
+                    LobeAccounts& total = by_lobe[key];
+                    total.weight += acc.weight;
+                    total.budget += acc.budget;
+                    total.raw += acc.raw;
+                    total.stored += acc.stored;
+                    total.dropped += acc.dropped;
+                    total.loss += acc.loss;
+                    total.reference_weight += acc.reference_weight;
+                    total.reference_budget += acc.reference_budget;
+                    total.reference_value += acc.reference_value;
+                }
+                for (const auto sum :
+                     {&Collector::unrepresented_no_patch, &Collector::unrepresented_no_square,
+                      &Collector::first_rays_no_patch, &Collector::first_rays_no_square, &Collector::material_weight,
+                      &Collector::material_excess, &Collector::material_shortfall, &Collector::material_loss,
+                      &Collector::z_to_states, &Collector::z_lost, &Collector::x_to_states, &Collector::x_lost,
+                      &Collector::mass_branches, &Collector::mass_wide, &Collector::mass_narrow,
+                      &Collector::matter_weight, &Collector::open_weight, &Collector::below_weight}) {
+                    this->*sum += c.*sum;
+                }
+                for (const auto count :
+                     {&Collector::own_plane_hits, &Collector::lines, &Collector::probes, &Collector::crossings,
+                      &Collector::segments, &Collector::unplaced, &Collector::arrivals, &Collector::law_lost,
+                      &Collector::law_draws, &Collector::matter_ends, &Collector::open_ends}) {
+                    this->*count += c.*count;
+                }
+                response_top = std::max(response_top, c.response_top);
+                if (response_fault.empty()) {
+                    response_fault = c.response_fault;
+                }
+            }
+
+            // Runs `find(k, collector)` for k below n on all threads and adds up what each found in the order of k.
+            // So many at a time that no thread waits long for another and little stands in memory.
+            template <class Find> void in_order(long n, Collector* total, const Find& find) {
+                const long together = 32L * omp_get_max_threads();
+                for (long begin = 0; begin < n; begin += together) {
+                    const long end = std::min(n, begin + together);
+                    std::vector<Collector> found(static_cast<std::size_t>(end - begin));
+#pragma omp parallel for schedule(dynamic, 1)
+                    for (long k = begin; k < end; ++k) {
+                        find(k, found[static_cast<std::size_t>(k - begin)]);
+                    }
+                    for (const Collector& c : found) {
+                        total->take(c);
+                    }
+                }
+            }
 
             struct Discard : Receiver {
                 void add(const Unknown&, Colour) override {}
@@ -437,22 +547,8 @@ namespace bolt {
                 return entries.in_group[static_cast<std::size_t>(r.piece)].first + reversed_square(r.square, K);
             };
 
-            const int threads = omp_get_max_threads();
-            std::vector<Collector> collectors(static_cast<std::size_t>(threads));
-            for (Collector& c : collectors) {
-                c.arrived.assign(static_cast<std::size_t>(nA), 0.0);
-                c.rays_x.resize(static_cast<std::size_t>(nA));
-                c.x_den_ops.assign(static_cast<std::size_t>(nA), 0);
-                c.z_den_ops.assign(static_cast<std::size_t>(nA), 0);
-                c.x_num_terms.assign(static_cast<std::size_t>(nA), 0);
-                c.z_num_terms.assign(static_cast<std::size_t>(nA), 0);
-                c.x_den_mass.assign(static_cast<std::size_t>(nA), 0.0);
-                c.z_den_mass.assign(static_cast<std::size_t>(nA), 0.0);
-                c.response_allowance.assign(static_cast<std::size_t>(nA), 0.0);
-                c.arrived_x.assign(static_cast<std::size_t>(nA), 0.0);
-                c.arrived_z.assign(static_cast<std::size_t>(nA), 0.0);
-                c.albedo.assign(static_cast<std::size_t>(nA), Colour{});
-            }
+            Collector total;
+            total.begin(static_cast<std::size_t>(nA));
 
             using Kind = End::Kind;
             const auto source_of = [&](const End& e) { return e.kind == Kind::IN ? e.index : nin + e.index; };
@@ -738,23 +834,11 @@ namespace bolt {
                 // one of those the matrix is the mean over: its weight would stay in the denominator and the column
                 // would lose that light with no entry in the ledger): it is added when the answer is known, never added
                 // and taken out again (the net of the two is rounding, relative to the magnitudes that were added).
-                const auto book = [&]() {
-                    c.arrived[static_cast<std::size_t>(a)] += w;
-                    if (from_entry) {
-                        c.arrived_x[static_cast<std::size_t>(a)] += w;
-                        c.x_den_ops[static_cast<std::size_t>(a)] += 1;
-                        c.x_den_mass[static_cast<std::size_t>(a)] += w;
-                    } else {
-                        c.arrived_z[static_cast<std::size_t>(a)] += w;
-                        c.z_den_ops[static_cast<std::size_t>(a)] += 1;
-                        c.z_den_mass[static_cast<std::size_t>(a)] += w;
-                    }
-                };
+                const auto book = [&]() { c.booked.push_back({a, w, from_entry}); };
                 const Patch& P = patches.patch(patch);
                 if (P.uniform) {
                     book();
-                    c.albedo[static_cast<std::size_t>(a)] =
-                        c.albedo[static_cast<std::size_t>(a)] + w * albedo_at(piece, point);
+                    c.weighed.push_back({Weighed::Into::ALBEDO, a, 0, w * albedo_at(piece, point)});
                     return;
                 }
                 Answer ans;
@@ -788,9 +872,7 @@ namespace bolt {
                         // R leaves by ray, not a patch state. A transmitting branch can
                         // cross a boundary with no opposite-side leaving state at all.
                         if (from_entry && !density) {
-                            Colour& rx = c.rays_x[static_cast<std::size_t>(a)];
-                            rx = rx + w * line.weight;
-                            c.x_num_terms[static_cast<std::size_t>(a)] += 1;
+                            c.weighed.push_back({Weighed::Into::RAYS, a, 0, w * line.weight});
                             represented = represented + line.weight;
                             // (the account only: where the line goes after the first event needs no state of this cell)
                             const int far_side = dot(line.direction, pc.frame.m) >= 0.0 ? 1 : -1;
@@ -822,15 +904,8 @@ namespace bolt {
                         }
                         represented = represented + line.weight;
                         const std::uint64_t key = (static_cast<std::uint64_t>(l) << 32) | static_cast<std::uint32_t>(a);
-                        if (from_entry) {
-                            Colour& vx = c.law_x[key];
-                            vx = vx + w * line.weight;
-                            c.x_num_terms[static_cast<std::size_t>(a)] += 1;
-                        } else {
-                            Colour& v = c.law[key];
-                            v = v + w * line.weight;
-                            c.z_num_terms[static_cast<std::size_t>(a)] += 1;
-                        }
+                        c.weighed.push_back(
+                            {from_entry ? Weighed::Into::LAW_X : Weighed::Into::LAW, a, key, w * line.weight});
                     }
                 }
                 // THE THREE ACCOUNTS (formula_law.hpp): the lattice's excess and shortfall against the
@@ -849,7 +924,7 @@ namespace bolt {
                     // arrivals and the totals compared.
                     const bool whole = !(r.dropped.x > 0.0 || r.dropped.y > 0.0 || r.dropped.z > 0.0 || lost.x > 0.0 ||
                                          lost.y > 0.0 || lost.z > 0.0);
-                    if (whole && (c.arrivals % MATERIAL_SHIFT_TEST_EVERY) == 0 && c.response_fault.empty()) {
+                    if (whole && ((a + c.arrivals) % MATERIAL_SHIFT_TEST_EVERY) == 0 && c.response_fault.empty()) {
                         const Vec2 other{Real(1.0) - NUMBER_SHIFT.x, Real(1.0) - NUMBER_SHIFT.y};
                         std::uint32_t bits = 0;
                         const Response second = respond_by_scale(lines.rays, ans.handle, ans.lines, counts.l_u, K,
@@ -906,8 +981,7 @@ namespace bolt {
                                      static_cast<Real>(r.density.size() + r.narrow.size() + r.branches.size() + 4) *
                                      std::numeric_limits<Real>::epsilon();
                     const Colour gap = represented + lost + r.dropped - expected;
-                    c.response_allowance[static_cast<std::size_t>(a)] =
-                        std::max(c.response_allowance[static_cast<std::size_t>(a)], tol);
+                    c.allowances.push_back({a, tol});
                     if (c.response_fault.empty()) {
                         if (!(top <= 1.0 + tol) || !(expected.x >= 0.0 && expected.y >= 0.0 && expected.z >= 0.0)) {
                             c.response_fault = "the response of an arrival at state " + std::to_string(a) +
@@ -1276,9 +1350,7 @@ namespace bolt {
                     counts->entry_capacity = std::max(counts->entry_capacity, static_cast<long long>(bytes));
                 }
             }
-#pragma omp parallel for schedule(dynamic, 4)
-            for (long i = 0; i < static_cast<long>(nin); ++i) {
-                Collector& c = collectors[static_cast<std::size_t>(omp_get_thread_num())];
+            in_order(static_cast<long>(nin), &total, [&](long i, Collector& c) {
                 const EntryRef ref = entries.in_ref[static_cast<std::size_t>(i)];
                 const EntryPiece& pc = entries.pieces[static_cast<std::size_t>(ref.piece)];
                 const FaceGeometry& face = geometry.faces[static_cast<std::size_t>(pc.face)];
@@ -1341,7 +1413,7 @@ namespace bolt {
                         }
                     }
                 }
-            }
+            });
 
             // THE STATES' OWN LINES (the two-ended quadrature above). Every state with a surface of its
             // own makes `own_count` points of its support (the fragment the point (j + 1/2) / own_count
@@ -1354,12 +1426,7 @@ namespace bolt {
             // lines (it leaves at once through its face). The states no entry line reached are counted.
             std::vector<char> reached_by_entries(static_cast<std::size_t>(nA), 0);
             {
-                std::vector<Real> reached(static_cast<std::size_t>(nA), 0.0);
-                for (const Collector& c : collectors) {
-                    for (int a = 0; a < nA; ++a) {
-                        reached[static_cast<std::size_t>(a)] += c.arrived[static_cast<std::size_t>(a)];
-                    }
-                }
+                const std::vector<Real>& reached = total.arrived;
                 for (int a = 0; a < nA; ++a) {
                     reached_by_entries[static_cast<std::size_t>(a)] =
                         reached[static_cast<std::size_t>(a)] > 0.0 ? 1 : 0;
@@ -1369,14 +1436,12 @@ namespace bolt {
                     }
                 }
             }
-#pragma omp parallel for schedule(dynamic, 4)
-            for (long a = 0; a < static_cast<long>(nA); ++a) {
-                Collector& c = collectors[static_cast<std::size_t>(omp_get_thread_num())];
+            in_order(static_cast<long>(nA), &total, [&](long a, Collector& c) {
                 const int patch_index = patches.patch_of_arriving(static_cast<int>(a));
                 const Patch& P = patches.patch(patch_index);
                 const int l = patches.leaving_of(static_cast<int>(a));
                 if (own_points[static_cast<std::size_t>(l)] == 0) {
-                    continue;
+                    return;
                 }
                 const Real measure = patches.state_measure(l);
                 const int squares = P.uniform ? K * K : 1;
@@ -1474,7 +1539,7 @@ namespace bolt {
                         }
                     }
                 }
-            }
+            });
 
             // The sums G[d, s], by source, in the order of the source and the destination.
             std::vector<Triple> all;
@@ -1485,15 +1550,15 @@ namespace bolt {
             std::vector<Real> arrived_x(static_cast<std::size_t>(nA), 0.0),
                 arrived_z(static_cast<std::size_t>(nA), 0.0);
             std::map<std::uint64_t, Colour> law, law_x;
-            // The terms accumulated into the sums of each arriving state (the collectors' counts, summed; the
-            // sum of the collectors' partial sums adds one term for each collector).
+            // The terms accumulated into the sums of each arriving state.
             std::vector<long> x_den_ops(static_cast<std::size_t>(nA), 0), z_den_ops(static_cast<std::size_t>(nA), 0),
                 x_num_terms(static_cast<std::size_t>(nA), 0), z_num_terms(static_cast<std::size_t>(nA), 0);
             std::vector<Real> x_den_mass(static_cast<std::size_t>(nA), 0.0),
                 z_den_mass(static_cast<std::size_t>(nA), 0.0), response_allowance(static_cast<std::size_t>(nA), 0.0);
-            const long collector_count = static_cast<long>(collectors.size());
+            constexpr long collector_count = 1;  // the partial sums, each a term more
             tau.first_rays.assign(static_cast<std::size_t>(nA), Colour{});
-            for (Collector& c : collectors) {
+            {
+                Collector& c = total;
                 tau.lines += c.lines;
                 tau.probes += c.probes;
                 tau.crossings += c.crossings;

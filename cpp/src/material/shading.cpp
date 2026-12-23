@@ -28,8 +28,9 @@ namespace bolt {
         }
         const Vec3 x = (1.0 / len) * across;
         const Real ix = dot(wo, x);
-        const Real a = ix * ix + iz * iz, b = 2.0 * (a + iz * t), c = (iz + t) * (iz + t);
-        const Real root = std::sqrt(std::max<Real>(0.0, b * b - 4.0 * a * c));
+        const Real a = ix * ix + iz * iz, b = 2.0 * (a + iz * t);
+        // b^2 - 4 a (iz + t)^2 = 4 ix^2 (a - t^2), without the difference of the two.
+        const Real root = 2.0 * std::abs(ix) * std::sqrt(std::max<Real>(0.0, a - t * t));
         const Real nz2 = ix >= 0.0 ? (b - root) / (4.0 * a) : (b + root) / (4.0 * a);
         const Real nz = std::sqrt(std::max<Real>(0.0, nz2));
         const Real nx = std::sqrt(std::max<Real>(0.0, 1.0 - nz2));

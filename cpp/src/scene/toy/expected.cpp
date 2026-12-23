@@ -235,14 +235,13 @@ namespace bolt {
             out.push_back({"straight transmission (fog alone)", std::exp(-FOG_SIGMA * (FOG_D - FOG_L)),
                            "exp(-sigma (D - L)): no medium inside the closed slab"});
             out.push_back({"with the glass's base colour on two surfaces",
-                           std::exp(-FOG_SIGMA * (FOG_D - FOG_L)) * FOG_TINT * FOG_TINT,
-                           "times 0.99^2 if the material tints its transmission"});
+                           std::exp(-FOG_SIGMA * (FOG_D - FOG_L)) * FOG_TINT,
+                           "times sqrt(0.99) at each of the two surfaces"});
         } else if (name == "toy_fog_sheet") {
             out.push_back({"straight transmission (fog alone)", std::exp(-FOG_SIGMA * FOG_D),
                            "exp(-sigma D): a thin sheet displaces nothing"});
-            out.push_back({"with the glass's base colour on two sides",
-                           std::exp(-FOG_SIGMA * FOG_D) * FOG_TINT * FOG_TINT,
-                           "times 0.99^2 if the material tints its transmission"});
+            out.push_back({"with the glass's base colour on its surface",
+                           std::exp(-FOG_SIGMA * FOG_D) * std::sqrt(FOG_TINT), "times sqrt(0.99) at the one surface"});
         } else if (name == "toy_black_channel") {
             out.push_back({"wall radiance, red", 0.0, "rho_red = 0: exactly 0"});
             out.push_back({"wall radiance, green", 0.6, "rho E / pi"});

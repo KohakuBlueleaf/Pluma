@@ -187,6 +187,8 @@ namespace bolt {
         Real check_glass_law;
         // Check shading_law: the lobes' normals at a hit with vertex normals (relative to 1).
         Real check_shading_law;
+        // Check normal_map_law: the mapped normal and its frame (relative to 1).
+        Real check_normal_map;
         // After a clip, vertices closer than this (relative to the polygon's
         // extent) are one.
         Real polygon_vertex_merge;
@@ -324,6 +326,11 @@ namespace bolt {
         // The solve's two-level iteration stops when the change of a plain
         // round is at most this (relative to the solution's sum, every channel).
         Real solve_stop;
+        // The gaze (docs/gaze.md 2): a row the look of an entry or its lines make, over the entry's measure, may be
+        // above its bound by at most this.
+        Real gaze_row_excess;
+        // Check direction_tent: the weights of a tent sum to 1, and none is negative (absolute).
+        Real check_tent_sum;
         // Check field_form: a column of the field form (F0 + F1 + absorbed + cut +
         // lost) sums to 1 (absolute, a column's share).
         Real check_field_columns;
@@ -357,6 +364,9 @@ namespace bolt {
         // numbers (lengths relative to the cell's scale, polygon coordinates relative to
         // their face's extent, areas to the scale squared) differ by at most this.
         Real field_key_same;
+        // Two cells are one for the gaze's store of assets when their own-frame lengths differ by at most this
+        // times the largest world coordinate either was made from: what moving a cell rounds.
+        Real moved_length;
         // Rounding: the carried walk takes a pass for one that keeps the line's direction
         // (the length of the difference of the two unit directions, absolute).
         Real carry_pass_straight;
@@ -475,6 +485,17 @@ namespace bolt {
         // this share of the sum of the absolute products (the computed dot product is within 2 eps of the
         // exact one, relative to that sum; this is four times it).
         Real support_round;
+        // Two places the light of a source without extent comes from (carry/unfound.hpp) are one where they differ by
+        // no more than this share of their distance: each is made by a turn or some at coordinates of the scene's size.
+        Real unfound_same_place;
+        // Four corners of a beam have met one surface where they lie within this share of their extent from the plane
+        // of the first.
+        Real unfound_flat;
+        // The points a side of a patch at which the light of a beam that covers it is laid.
+        Real unfound_points;
+        // Such light is carried over a patch by the place it comes from where the patch's size is at most this share of
+        // the distance to it.
+        Real unfound_near;
     };
 
     // The defaults for Real.

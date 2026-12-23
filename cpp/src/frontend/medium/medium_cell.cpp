@@ -90,6 +90,7 @@ namespace bolt {
                                     ? flight_distance(keyed_uniform(line_key(line, o), 0, 0, PURPOSE_FLIGHT), c.sigma)
                                     : std::numeric_limits<Real>::infinity();
             Answer a;
+            a.drawn = c.sigma > 0.0;
             if (!(flight < way)) {
                 a.kind = Answer::Kind::PASS;
                 a.distance = way;

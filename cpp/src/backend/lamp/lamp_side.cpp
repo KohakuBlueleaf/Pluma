@@ -227,11 +227,6 @@ namespace bolt {
         // that (R the scene's half extent), and never fewer than pencil_lattice_side_min^2 points or
         // more than pencil_lattice_side_max^2.
 
-
-        struct PieceScale {
-            Real area = 0.0, radius = 0.0;
-        };
-
         PieceScale piece_scale(const AssembledScene& scene) {
             const Interface& itf = scene.faces;
             std::vector<Real> areas;
@@ -514,6 +509,21 @@ namespace bolt {
                         made->crossing_first[vw] = std::move(first);
                         made->crossing_list[vw] = std::move(list);
                     }
+                    // An image line whose first meeting is in the mirror's own cell enters no face of that cell after
+                    // the plane: its start would be the cell's entry face, in the image space, before the plane. Such
+                    // a mirror has no image; the original lines follow it by the cell's answers.
+                    bool lands_in_its_cell = false;
+                    for (std::size_t vw = 0; vw < made->hits.size() && !lands_in_its_cell; ++vw) {
+                        for (const PencilHit& h : made->hits[vw]) {
+                            if (h.kind != PencilHit::Kind::NONE && h.cell == w.cell) {
+                                lands_in_its_cell = true;
+                                break;
+                            }
+                        }
+                    }
+                    if (lands_in_its_cell) {
+                        continue;
+                    }
                     set.descriptions.push_back(std::make_unique<PencilDescription>(img));
                     set.maps.push_back(std::move(made));
                     set.cells.push_back(lp.cell);
@@ -579,6 +589,13 @@ namespace bolt {
 
         Real channel_mean(Colour c) {
             return (c.x + c.y + c.z) / 3.0;
+        }
+
+        // The read's map of a cell's pencil `sp`, which is `world` in the world: the lattice by the pieces' size.
+        PencilDescription describe_read_map(const SourcePencil& world, const SourcePencil& sp,
+                                            const PieceScale& pieces) {
+            const int cap = static_cast<int>(numerics().pencil_lattice_side_max);
+            return describe_pencil(world, std::min(cap, pencil_size(sp, pencil_points_to_resolve(sp, pieces))));
         }
 
         // What a lamp end of `n` lines says of the rule's numbers: E_eff of its S, f_S, f_stay.
@@ -1083,9 +1100,12 @@ namespace bolt {
                         entry.hint = hit.key;
                     }
                     const bool probe = numerics().quad_split_depth >= 0.0;
+                    // An image pencil's lattice cell is not laid over a quad: its corner lines are started from the
+                    // image's origin, behind the mirror's plane, where they meet the mirror from behind.
                     const bool laid =
-                        probe && follower.lay_lattice_cell(l.cell, power, line_key, lattice_lines, cell_a0, cell_a1,
-                                                           cell_b0, cell_b1, hit_cell, origin, direction, entry);
+                        probe && !l.image &&
+                        follower.lay_lattice_cell(l.cell, power, line_key, lattice_lines, cell_a0, cell_a1, cell_b0,
+                                                  cell_b1, hit_cell, origin, direction, entry);
                     Real limit = entry.t;
                     if (!laid) {
                         if (probe && hit_cell >= 0 && !BOLT_RASTER_CONSTRUCTION) {
@@ -1367,7 +1387,41 @@ namespace bolt {
                                                     const LampCounts& counts,
                                                     const std::vector<SourceCarrier>& carriers,
                                                     std::vector<LampSide::LightMap> lamp_maps, PencilCounts* made) {
-        const PieceScale pieces = piece_scale(scene);
+        return read_light_maps(carrier, piece_scale(scene), counts, carriers, std::move(lamp_maps), made);
+    }
+
+    int map_side(const UnifiedCell& lamp, const PieceScale& pieces, int most, Real lines, Real price) {
+        const auto points_of = [&](const SourcePencil& sp) {
+            PencilDescription d = describe_read_map(sp, sp, pieces);
+            d.border = true;
+            return static_cast<Real>(make_pencil(d).lattice_points());
+        };
+        // The pencils of the pieces are as many as the points; the others stay as they are.
+        Real of_pieces = 0, others = 0;
+        std::size_t next = 0;
+        const std::vector<SourcePencil>& pencils = lamp.source.pencils;
+        for (const EmitterGroup& g : lamp.source.emitter_groups) {
+            for (; next < g.first; ++next) {
+                others += points_of(pencils[next]);
+            }
+            next = g.first + g.count;
+            of_pieces += points_of(pencils[g.first]);
+        }
+        for (; next < pencils.size(); ++next) {
+            others += points_of(pencils[next]);
+        }
+        for (int side = most; side >= 1; side /= 2) {
+            if (others + static_cast<Real>(side) * static_cast<Real>(side) * of_pieces <= price * lines) {
+                return side;
+            }
+        }
+        return 0;
+    }
+
+    std::vector<LampSide::LightMap> read_light_maps(const Carrier& carrier, const PieceScale& pieces,
+                                                    const LampCounts& counts,
+                                                    const std::vector<SourceCarrier>& carriers,
+                                                    std::vector<LampSide::LightMap> lamp_maps, PencilCounts* made) {
         const int cap = static_cast<int>(numerics().pencil_lattice_side_max);
         PencilWork work;
         // The lamp end's maps by (cell, place of the pencil in the cell's declared pencils): the lamp
@@ -1392,8 +1446,7 @@ namespace bolt {
                     if (by_source.count({c, q}) != 0 || k == SourceCarrier::NONE) {
                         continue;
                     }
-                    descriptions.push_back(
-                        describe_pencil(sp, std::min(cap, pencil_size(sp, pencil_points_to_resolve(sp, pieces)))));
+                    descriptions.push_back(describe_read_map(sp, sp, pieces));
                 }
             }
             if (!descriptions.empty()) {
@@ -1401,6 +1454,8 @@ namespace bolt {
             }
         }
         std::vector<LampSide::LightMap> out;
+        // The maps to make: their places in `out` and their pencils.
+        std::vector<std::pair<std::size_t, PencilDescription>> to_make;
         for (int c = 0; c < carrier.count(); ++c) {
             const UnifiedCell& cell = carrier.cell(c);
             const SourceCarrier k = carriers[static_cast<std::size_t>(c)];
@@ -1424,8 +1479,7 @@ namespace bolt {
                 world.origin = cell.placement.to_world(sp.origin);
                 world.centre = cell.placement.to_world(sp.centre);
                 world.axis = cell.placement.to_world_direction(sp.axis);
-                PencilDescription d =
-                    describe_pencil(world, std::min(cap, pencil_size(sp, pencil_points_to_resolve(sp, pieces))));
+                PencilDescription d = describe_read_map(world, sp, pieces);
                 d.border = true;
                 d.shift_a = 2.0 * keyed_uniform(counts.stream ^ 0x7265616471ULL, static_cast<std::uint64_t>(c),
                                                 static_cast<std::uint64_t>(q), PURPOSE_PENCIL_SHIFT_A) -
@@ -1433,8 +1487,24 @@ namespace bolt {
                 d.shift_b = 2.0 * keyed_uniform(counts.stream ^ 0x7265616471ULL, static_cast<std::uint64_t>(c),
                                                 static_cast<std::uint64_t>(q), PURPOSE_PENCIL_SHIFT_B) -
                             1.0;
-                out.push_back(
-                    {c, q, make_map(carrier, make_pencil(d), PencilMode::RASTER, made, false, nullptr, &work)});
+                to_make.push_back({out.size(), d});
+                out.push_back({c, q, {}});
+            }
+        }
+        if (to_make.empty()) {
+            return out;
+        }
+        // A map a thread: most of a map's work goes over all the triangles, whatever its size, and is no loop to share.
+        work.prepare(carrier, false, made);
+        std::vector<PencilCounts> counted(to_make.size());
+#pragma omp parallel for schedule(dynamic, 1)
+        for (std::size_t m = 0; m < to_make.size(); ++m) {
+            out[to_make[m].first].map = make_map(carrier, make_pencil(to_make[m].second), PencilMode::RASTER,
+                                                 &counted[m], false, nullptr, &work);
+        }
+        if (made != nullptr) {
+            for (const PencilCounts& one : counted) {
+                made->add(one);
             }
         }
         return out;

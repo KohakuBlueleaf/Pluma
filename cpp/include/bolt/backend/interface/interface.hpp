@@ -58,6 +58,15 @@ namespace bolt {
         HalfPlane line;
         Vec2 a, b;
     };
+    struct CellFace {
+        int cell = -1, face = -1;
+    };
+    // A line that cuts a face, with the cells that decide it: the first of those on it, and those its two ends
+    // are at.
+    struct ContactLine {
+        FaceCut cut;
+        std::array<int, 3> cells{};
+    };
 
     struct Interface {
         // The run's defaults. A cell's own counts are n_of(cell) and K_of(cell); n and K
@@ -175,6 +184,9 @@ namespace bolt {
         // the face's (s, t); empty for none at all.
         std::vector<ConvexSet> footprint;
     };
+
+    // The lines that cut one face of cells[face.cell], where `cells` are it and all that touch the face.
+    std::vector<ContactLine> lines_of_face(const std::vector<AssemblyCell>& cells, CellFace face);
 
     // Faces, parts, open supports, pieces and entries of the cells (section 3): from the
     // cells' placements and geometry alone: each face's grid is the cell's own. `n` and `K` of

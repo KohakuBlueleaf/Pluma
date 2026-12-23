@@ -24,29 +24,14 @@ namespace bolt {
         void decide(const SpatialSample& other);
     };
 
-    // The sums of one node of the broad correction, each with its error. The difference V - F is formed for each sample
-    // before it is summed, never as the difference of two sums; one sample alone gives no correction.
-    class BroadNode {
-    public:
-        // A sample of weight a with the continuation V and the field F it was met with.
-        void add(Real a, const Colour& continuation, const Colour& field);
-        // The relative correction of channel i: the trusted share of the summed difference, over the summed field.
-        Real response(int i) const;
+    // The step of a cell's nodes in world units, independent of the visible extent and the samples: the longest side of
+    // a grid cell of its faces.
+    Real node_spacing(const UnifiedCell& cell);
+    // The surface at x that a line of a pinhole camera stands for, up to the factor that all its lines share; 0: it is
+    // seen edge on, or lies behind.
+    Real surface_of_line(Vec3 x, Vec3 normal, Vec3 eye, Vec3 forward);
 
-    private:
-        CompensatedSum field_[3], difference_[3], square_[3], mass_, mass2_;
-    };
-
-    // What the broad correction needs of the cells and no repetition changes: the pitch of each cell's nodes and,
-    // where the cell declares barriers, the metric of each chart that has them (the chart's own coordinates for its
-    // nodes, so that two sides of a dark strip share no node). Made once for a read.
-    struct BroadLayout {
-        explicit BroadLayout(const Carrier&);
-        std::vector<Real> pitch;
-        std::vector<std::map<int, SurfaceMetric>> barriers;
-    };
     // Finish one repetition on the fine camera lattice. Mark rejected probes for a ray retry.
-    void compose_broad(const BroadLayout&, const CarryCamera&, std::span<SpatialSample>, ReadStats&);
     void compose_mixed(const Reader&, const Carrier&, const CarryCamera&, std::span<SpatialSample>, ReadStats&);
     void compose_spatial(const Carrier&, const CarryCamera&, bool hybrid, std::span<SpatialSample>, ReadStats&);
 }  // namespace bolt

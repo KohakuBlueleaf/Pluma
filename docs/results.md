@@ -5,7 +5,9 @@
 **The picture.** Each of the eighteen pictures is made by `read_scene` at its defaults at 1920 x 1080
 (`../tools/render_gallery.sh`, which takes `--size WxH` for a smaller try), in single precision; the program also
 writes the run's cost (`..._cost.txt`). The pictures and numbers below are those of the default read, Flight, at its lowest cost
-(`reader=flight g=2 reps=1`).
+(`reader=flight g=2 reps=1`), after the full solve, at version `62ddfcdd`. The Flight read has been repaired since in some
+places (the scattered light behind mirrors and glass, the backs of lamps with two sides, the light of a sun, a point or a
+spot by a mirror or smooth glass), so a picture of today's version can differ from these there.
 
 **The reference.** The cell-free path tracer: it traces the scene's own triangles and materials with no cell, with the
 roulette from the third event. `render_control SCENE WIDTH HEIGHT SAMPLES [cam=...] --batch=BASE --first-sample=N` makes
@@ -165,9 +167,9 @@ few continuations of `g = 2` seldom find it.
 | toy_occluders_small_lamp | irradiance fraction at x = 0.0000 | 0.49978 | 0.50656 | +1.36 % |
 | toy_occluders_small_lamp | irradiance fraction at x = 0.0050 | 0.24966 | 0.25291 | +1.3 % |
 | toy_fog_slab | straight transmission (fog alone) | 0.16203 | 0.16033 | -1.05 % |
-| toy_fog_slab | with the glass's base colour on two surfaces | 0.1588 | 0.16033 | +0.96 % |
+| toy_fog_slab | with the glass's base colour on two surfaces | 0.1604 | 0.16033 | -0.047 % |
 | toy_fog_sheet | straight transmission (fog alone) | 0.12246 | 0.12177 | -0.558 % |
-| toy_fog_sheet | with the glass's base colour on two sides | 0.12002 | 0.12177 | +1.46 % |
+| toy_fog_sheet | with the glass's base colour on its surface | 0.12184 | 0.12177 | -0.06 % |
 | toy_black_channel | wall radiance, red | 0 | 0 | +0.00e+00 (absolute) |
 | toy_black_channel | wall radiance, green | 0.6 | 0.6 | -0.000159 % |
 | toy_black_channel | wall radiance, blue | 0.6 | 0.6 | -0.000159 % |

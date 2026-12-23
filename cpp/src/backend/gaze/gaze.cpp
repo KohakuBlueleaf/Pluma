@@ -1,0 +1,197 @@
+#include "bolt/backend/gaze/gaze.hpp"
+
+#include <algorithm>
+#include <chrono>
+#include <cstdarg>
+#include <cstdio>
+#include <set>
+
+namespace bolt::gaze {
+
+    namespace {
+
+        // Appends one line to the text.
+        void line(std::string* text, const char* format, ...) {
+            char buffer[512];
+            va_list arguments;
+            va_start(arguments, format);
+            std::vsnprintf(buffer, sizeof buffer, format, arguments);
+            va_end(arguments);
+            *text += buffer;
+            *text += '\n';
+        }
+
+        double shown(Real v) {
+            return static_cast<double>(v);
+        }
+
+    }  // namespace
+
+    Frame solve_from(World& world, const CarryCamera& camera, const GazeCounts& counts) {
+        using Clock = std::chrono::steady_clock;
+        auto start = Clock::now();
+        const auto lap = [&start] {
+            const auto now = Clock::now();
+            const Real seconds = std::chrono::duration<Real>(now - start).count();
+            start = now;
+            return seconds;
+        };
+        Measurement measurement = measure(world, camera, counts);
+        const Real measured = lap();
+        Frame frame = lit_frame(world, std::move(measurement), counts);
+        frame.seconds.measure = measured;
+        lap();
+        frame.light = drive(world, frame.region, frame.sources, counts);
+        frame.seconds.light = lap();
+        return frame;
+    }
+
+    Frame lit_frame(World& world, Measurement&& measurement, const GazeCounts& counts) {
+        Frame frame;
+        frame.history = counts.history;
+        frame.unfound_directions = counts.unfound_directions;
+        frame.measurement = std::move(measurement);
+        LitRegion lit = find_lit_region(world, frame.measurement, counts);
+        frame.region = std::move(lit.region);
+        frame.sources = std::move(lit.sources);
+        frame.sources_begun_at = lit.begun_at;
+        frame.pieces_anew = lit.pieces_anew;
+        frame.seconds.region = lit.region_seconds;
+        frame.seconds.sources = lit.sources_seconds;
+        return frame;
+    }
+
+    namespace {
+        using Sets = std::vector<std::vector<Colour>>;
+
+        // (Empty: nothing.)
+        void add_to(const Sets& from, Sets* to) {
+            to->resize(std::max(to->size(), from.size()));
+            for (std::size_t s = 0; s < from.size(); ++s) {
+                (*to)[s].resize(std::max((*to)[s].size(), from[s].size()));
+                for (std::size_t k = 0; k < from[s].size(); ++k) {
+                    (*to)[s][k] = (*to)[s][k] + from[s][k];
+                }
+            }
+        }
+    }  // namespace
+
+    std::map<int, Arrived> arrived(World& world, const Frame& frame) {
+        std::map<int, Arrived> out;
+        for (const int c : frame.region.cells) {
+            Arrived& at = out[c];
+            const auto light = frame.light.cells.find(c);
+            at.leaving = world.asset(c).emitted_again;
+            for (std::size_t s = 0; light != frame.light.cells.end() && s < at.leaving.size(); ++s) {
+                for (std::size_t k = 0; k < at.leaving[s].size(); ++k) {
+                    at.leaving[s][k] = at.leaving[s][k] + light->second.sets[s][k];
+                }
+            }
+            for (std::size_t h = 0; h < HISTORIES; ++h) {
+                if (h < SOLVED) {
+                    const Asset& asset = world.asset(c);
+                    at.incident[h] = asset.own_incident[h];
+                    at.landed[h] = asset.own_landed[h];
+                    at.in[h] = light != frame.light.cells.end() ? light->second.apart[h] : at.in[h];
+                }
+                const auto laid = frame.sources.apart[h].find(c);
+                if (laid == frame.sources.apart[h].end()) {
+                    continue;
+                }
+                at.crossed[h] = laid->second.met;
+                add_to(laid->second.incident, &at.incident[h]);
+                add_to(laid->second.sets, &at.landed[h]);
+            }
+        }
+        return out;
+    }
+
+    namespace {
+        // Of uniform light that arrives, what the cell turns and no line of it found (Asset::turned_missed).
+        Real missed_share(const Asset& asset) {
+            Real turned = 0, all = 0;
+            for (std::size_t i = 0; asset.broad.first_rays && i < asset.entries.in_measure.size(); ++i) {
+                const Colour& w = (*asset.broad.first_rays)[i];
+                turned += asset.entries.in_measure[i] * (w.x + w.y + w.z) / 3;
+                all += asset.entries.in_measure[i];
+            }
+            return all > 0 ? asset.turned_missed * turned / all : Real(0);
+        }
+    }  // namespace
+
+    std::string report(World& world, const Frame& frame) {
+        const Measurement& m = frame.measurement;
+        const Region& r = frame.region;
+        const Sources& s = frame.sources;
+        const Light& l = frame.light;
+        long entries = 0, unknowns = 0, above_one = 0;
+        Real largest_row = 0, missed = 0, shut_in = 0;
+        for (const int c : r.cells) {
+            const Asset& a = world.asset(c);
+            entries += a.entries.in_count() + a.entries.out_count();
+            for (const PrivateSet& set : a.broad.sets) {
+                unknowns += set.count;
+            }
+            above_one += a.rows_above_one;
+            largest_row = std::max(largest_row, a.largest_row);
+            missed = std::max(missed, missed_share(a));
+            shut_in = std::max(shut_in, a.shut_in);
+        }
+        long asked_entries = 0, by_lines = 0, by_field = 0, tried = 0, went_on = 0;
+        Real lost = 0, asked_measure = 0;
+        for (const auto& [port, relation] : r.relations) {
+            ++asked_entries;
+            by_lines += relation.by == Through::LINES ? 1 : 0;
+            by_field += relation.by == Through::FIELD ? 1 : 0;
+            tried += relation.tried;
+            went_on += relation.went_on;
+            lost += relation.lost;
+            asked_measure += world.asset(port.cell).entries.in_measure[static_cast<std::size_t>(port.entry)];
+        }
+        std::string text;
+        line(&text, "measurement: %d beams, %ld lines, %ld segments, %zu events", m.beams, m.lines, m.segments,
+             m.events.size());
+        line(&text, "cells: %zu in the solve of %d, %zu with demand; %ld entries and %ld private unknowns in the solve",
+             r.cells.size(), world.carrier().count(), r.demand.size(), entries, unknowns);
+        line(&text, "faces: %zu asked, %zu stopped; %ld entries asked, by lines %ld, in the field %ld", r.asked.size(),
+             r.stopped.size(), asked_entries, by_lines, by_field);
+        line(&text, "demand: %d waves, %ld multiply-adds, rest %.3g, at the price %.3g in the end", r.waves,
+             r.multiply_adds, shown(r.rest), shown(r.price));
+        line(&text, "demand held: %.4g of %.4g beams (no estimate of the light missing: docs/gaze.md 6)", shown(r.held),
+             shown(r.reads));
+        line(&text,
+             "looks: %ld, %ld directions of faces, %ld points, %ld regions drawn; measure lost %.3g of what was asked",
+             r.looks.looks, r.looks.directions, r.looks.points, r.looks.regions_drawn,
+             shown(asked_measure > 0 ? lost / asked_measure : Real(0)));
+        line(&text, "lines of the looks: %ld tried, %ld went on, %ld segments, %ld events", tried, went_on,
+             r.looks.segments, r.looks.events);
+        line(&text, "sources: %zu taken, %ld connections, %ld lines, %ld segments", s.taken.size(), s.connections,
+             s.lines, s.segments);
+        // (The lines of sources without extent, a lamp's own among them, are always sent once, after the waves.)
+        if (frame.sources_begun_at < 0) {
+            line(&text, "sources: begun after the last wave of %d; 0 pieces of faces laid anew", r.waves);
+        } else {
+            line(&text, "sources: begun after wave %d of %d; %ld pieces of faces laid anew", frame.sources_begun_at,
+                 r.waves, frame.pieces_anew);
+        }
+        line(&text, "light: %d waves, %ld multiply-adds, %ld unknowns touched in %zu cells, rest %.3g", l.waves,
+             l.multiply_adds, l.unknowns_touched, l.cells.size(), shown(l.rest));
+        text += "light: unknowns still changing by wave, %: " + still_changing(l) + "\n";
+        line(&text, "rows: the largest of an asked entry %.6f of its measure; of a cell %.6f, %ld above 1",
+             shown(r.looks.largest_row), shown(largest_row), above_one);
+        line(
+            &text,
+            "cells: of what arrives, turned by sharp surfaces to where no line of it was found, unknown, %.3g at most; "
+            "left out, for it could never leave, %.3g at most",
+            shown(missed), shown(shut_in));
+        // Equal cells have one asset, and one that is kept is not made again: assets are not counted by cell.
+        const World::Counts w = world.counts();
+        line(&text,
+             "world: %ld cells met, %ld of them not in the solve; %ld assets made; regions tested %ld, sources "
+             "tested %ld",
+             w.cells_cut, w.cells_cut - static_cast<long>(r.cells.size()), w.assets, w.regions_tested,
+             w.sources_tested);
+        return text;
+    }
+
+}  // namespace bolt::gaze

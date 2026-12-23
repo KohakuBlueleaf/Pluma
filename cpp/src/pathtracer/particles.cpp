@@ -427,7 +427,8 @@ namespace bolt {
                         Real ts = 0.0;
                         if (!s.media.empty()) {
                             Real depth = flight_depth(u(k, PURPOSE_FLIGHT));
-                            medium = tr.flight(o, d, hit >= 0 ? t : std::numeric_limits<Real>::infinity(), &depth, &ts);
+                            medium = tr.flight(o, d, hit >= 0 ? t : std::numeric_limits<Real>::infinity(), skip, &depth,
+                                               &ts);
                         }
                         const bool collide = medium >= 0;
                         const Vec3 p = o + (collide ? ts : t) * d;

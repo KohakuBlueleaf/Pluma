@@ -18,14 +18,18 @@ namespace bolt::interface_build {
 
     // A face's polygon in its (s, t): the cell's own, or the region's.
     Polygon face_polygon(const Interface& itf, const std::vector<AssemblyCell>& cells, int cell, int face);
+    // The part two faces share, `a` of the lower cell: false where there is none.
+    bool shared_part(const Interface& itf, const std::vector<AssemblyCell>& cells, CellFace a, CellFace b, Part* p);
     // 3. Shared parts: coplanar faces of opposite normals, their polygons intersected.
     void shared_parts(Interface& itf, const std::vector<AssemblyCell>& cells);
     // 4. Exposed parts: each face minus its shared parts.
     void exposed_parts(Interface& itf, const std::vector<AssemblyCell>& cells);
     // 5. Open supports: each part minus the blocked set of side a's face; the parts' areas.
     void open_supports(Interface& itf, const std::vector<AssemblyCell>& cells);
-    // 6. The lines that cut each face, by face index: the planes of the touching cells'
-    // faces along their contacts, from the first contact to the last.
+    // The lines that cut a face with these parts: the planes of the touching cells' faces along their
+    // contacts, from the first contact to the last.
+    std::vector<ContactLine> contact_lines(const Interface& itf, CellFace face, const std::vector<const Part*>& parts);
+    // 6. The lines that cut each face, by face index.
     std::vector<std::vector<FaceCut>> cut_lines(const Interface& itf);
     // 7. Pieces: each grid cell of each face intersected with each part's open support, cut by
     // the lines, in connected components.

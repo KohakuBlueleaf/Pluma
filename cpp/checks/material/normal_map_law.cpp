@@ -55,7 +55,7 @@ namespace {
 
 int main(int argc, char** argv) {
     numerics_from_args(argc, argv);
-    constexpr Real ROUNDING = 1e-13;
+    const Real ROUNDING = numerics().check_normal_map;
 
     // Random frames.
     constexpr int N = 2000;

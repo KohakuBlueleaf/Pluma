@@ -13,8 +13,15 @@
 namespace bolt {
 
     struct ReadStats {
+        // (`projection_mac` holds what making a cell's projection took too: the event that asks first makes it.)
         OpCount projected = 0, projection_mac = 0, projection_response = 0;
-        OpCount flight_hits = 0, flight_refused = 0, flight_lines = 0, flight_chain = 0;
+        // Flight: the first events it reads the scattered light at, and those behind a turn; those that go by the Ray
+        // rule for want of it; those whose lines keep what that rule needs, for it is not known before the light which
+        // they are; those that took the calibrating line's estimate for it; the lines that collect what was turned.
+        OpCount flight_hits = 0, flight_refused = 0, flight_lines = 0, flight_chain = 0, flight_doubted = 0,
+                flight_by_line = 0;
+        // Ray and Flight: the rows that cells wrote for a line, read afterwards or not.
+        OpCount rows_written = 0;
         // Events met by camera lines (each draws the lattice of its field part) and by
         // the lines of a lattice (each draws one line).
         long camera_events = 0, reader_events = 0;
@@ -40,11 +47,15 @@ namespace bolt {
         long row_reads = 0;
         // Connections made and those blocked (transmittance 0).
         long connections = 0, blocked = 0;
+        // The lamps taken by place (ReadOptions::lamp_draws): draws, near lamps taken for themselves, boxes tested.
+        long lamps_drawn = 0, lamps_near = 0, lamp_tests = 0;
         // The broad part of a source sampled at an event: the draws, those that made a connection (walks of the
         // segment) and those of them blocked. Walks and blocks are counted in `connections` and `blocked` too.
         long broad_draws = 0, broad_walks = 0, broad_blocked = 0;
         // Answers asked in all, and by the lines that find the reader's own light.
         long steps = 0, bare_steps = 0;
+        // Of `steps`, those of the camera's lines on their way to their events (front::World::land).
+        long landing_steps = 0;
         // The stretches of a line through the empty space between regions (each a segment of the line
         // with no region's answer): counted at the run's own and at the reader's own light's lines.
         long empty_stretches = 0;
@@ -60,6 +71,9 @@ namespace bolt {
         std::vector<Real> tail_light;
         // Paths cut by weight and by a count.
         long cut_by_weight = 0, cut_by_count = 0;
+        // The weight the paths cut by a count still carried, times their share of the pixel (counted
+        // by Reader alone): the light it would have found is missing in the picture.
+        Colour cut_weight{};
         long branch_trials = 0, branch_skips = 0;
         struct ShellWork {
             long long locate = 0, valid = 0, trials = 0, skipped = 0;
@@ -96,6 +110,11 @@ namespace bolt {
         // hold, camera or reader lines that reached a cell with no ray part at a point no out-entry holds,
         // and fragments whose run did not return an event at their own surface (never followed on).
         long segment_rows = 0, row_item_missing = 0, face_unheld = 0, gather_missed = 0;
+        // Rows of camera events read on the light their lines cannot find (ReadInputs::unfound).
+        long unfound_rows = 0;
+        // Events (and faces of cells with no ray part) that were to be read from the field in a cell whose light the
+        // solution does not hold (ReadInputs::known).
+        long unknown_events = 0;
         // Lines that ended on a cell with no ray part (or that gives the field only) with the read of its exit:
         // such a cell cannot be pushed through, its region is its visibility (implementation 7.1).
         long field_only_ends = 0;
@@ -164,6 +183,9 @@ namespace bolt {
             flight_refused += o.flight_refused;
             flight_lines += o.flight_lines;
             flight_chain += o.flight_chain;
+            flight_doubted += o.flight_doubted;
+            flight_by_line += o.flight_by_line;
+            rows_written += o.rows_written;
             tail_steps += o.tail_steps;
             tail_skipped += o.tail_skipped;
             add_to(tail_light, o.tail_light);
@@ -190,11 +212,15 @@ namespace bolt {
             table_reads += o.table_reads;
             row_reads += o.row_reads;
             connections += o.connections;
+            lamps_drawn += o.lamps_drawn;
+            lamps_near += o.lamps_near;
+            lamp_tests += o.lamp_tests;
             blocked += o.blocked;
             broad_draws += o.broad_draws;
             broad_walks += o.broad_walks;
             broad_blocked += o.broad_blocked;
             steps += o.steps;
+            landing_steps += o.landing_steps;
             bare_steps += o.bare_steps;
             empty_stretches += o.empty_stretches;
             shell_in.add(o.shell_in);
@@ -205,6 +231,7 @@ namespace bolt {
             cut_by_count += o.cut_by_count;
             unresolved_lines += o.unresolved_lines;
             unresolved_weight = unresolved_weight + o.unresolved_weight;
+            cut_weight = cut_weight + o.cut_weight;
             lookup_events += o.lookup_events;
             fallback_events += o.fallback_events;
             observation_query.add(o.observation_query);
@@ -225,6 +252,8 @@ namespace bolt {
             segment_rows += o.segment_rows;
             row_item_missing += o.row_item_missing;
             face_unheld += o.face_unheld;
+            unfound_rows += o.unfound_rows;
+            unknown_events += o.unknown_events;
             field_only_ends += o.field_only_ends;
             gather_missed += o.gather_missed;
             walked_from_camera += o.walked_from_camera;
@@ -304,6 +333,9 @@ namespace bolt {
         // gave and the sources' emission term at pushed events (connections, maps); what is left of the
         // pixel is the field-carried part.
         Colour value{}, carried{}, row_sum{};
+        // The weight of what the field was asked for in cells it does not hold (ReadInputs::known): the light a
+        // radiance of 1 arriving there would have given, without the sources' direct light, which is in the value.
+        Colour unknown{};
         bool random = false;
     };
 

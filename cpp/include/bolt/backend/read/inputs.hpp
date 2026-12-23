@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "bolt/backend/assembly/assembled.hpp"
+#include "bolt/backend/carry/unfound.hpp"
 #include "bolt/backend/pencil/visibility_map.hpp"
 #include "bolt/backend/solve/solution.hpp"
 
@@ -18,13 +19,20 @@ namespace bolt {
         const PencilMap* map = nullptr;
     };
 
+    namespace front {
+        struct Complement;
+        struct LampIndex;
+    }  // namespace front
     class Channels;
     struct AngularField;
     struct AngularProjection;
     struct SplitProjection;
-    struct EntryRelation;
     struct ReadInputs {
-        const EntryRelation* flight_relation = nullptr;
+        // C by patch, for the Flight read, which reads nothing else of the light at the events it takes itself; null
+        // or a cell not given: the Ray rule there. It must outlive the read.
+        const front::Complement* complement = nullptr;
+        // The lamps by place, for ReadOptions::lamp_draws; null: they cannot be drawn. It must outlive the read.
+        const front::LampIndex* lamps = nullptr;
         // The assembly of the cells the carrier holds, in the same order (the global
         // numbering, the entries of each cell), after prepare_operators has bound every
         // cell to it. It must outlive the read.
@@ -33,6 +41,18 @@ namespace bolt {
         // measure is its mean radiance), d_pos and d_dir by global entry (empty means
         // zero), the cells' named products. It must outlive the read.
         const FieldSolution* solution = nullptr;
+        // By cell, what `solution` holds of it (docs/gaze.md 8); null: every cell is KNOWN. A broad surface of a cell
+        // that is not is met as ever, and what the field did not answer there is counted by weight
+        // (LookupTally::unknown). It must outlive the read.
+        static constexpr char NOT_KNOWN = 0, KNOWN = 1, PARTLY_KNOWN = 2;
+        const std::vector<char>* known = nullptr;
+        // For the PARTLY_KNOWN cells, in the form of `solution` (u, xu and the products): what an unknown or an
+        // element of a product would hold of the light that radiance 1 brings to the unknowns nothing asked for, 0
+        // where all of it was asked. A row on it gives the weight that was not answered. It must outlive the read.
+        const FieldSolution* unanswered = nullptr;
+        // The part of the light that no line of the Ray or the Flight read finds (carry/unfound.hpp,
+        // docs/read_halves.md 3a); null: the world has none, or it is not to be read. It must outlive the read.
+        const Unfound* unfound = nullptr;
         // By global in-entry: the power of never-mixed light that took at least one ray
         // line and landed on it (the lamp side's channels, 6.6); empty: not given. Used
         // only by the short cut of the classical lines read (ReadOptions::skip_ray_only).

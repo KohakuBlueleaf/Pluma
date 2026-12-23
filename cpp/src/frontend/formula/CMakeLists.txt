@@ -4,3 +4,8 @@ bolt_module(frontend/formula bolt_unified bolt_geometry bolt_material bolt_scene
 # The property program of the reconstruction (apps/frontend/formula/properties/): identities with an exit code.
 bolt_property(frontend/formula/properties patch_reconstruction bolt_frontend_formula bolt_frontend_triangles
               bolt_backend_assembly bolt_scene)
+
+# The check of the direction tent (checks/frontend/formula/): where a patch has a square for a direction, the tent has weight one on it.
+bolt_check(frontend/formula direction_tent bolt_frontend_formula bolt_frontend_triangles bolt_backend_assembly bolt_scene)
+bolt_check(frontend/formula open_directions bolt_frontend_formula bolt_frontend_triangles bolt_backend_assembly bolt_scene)
+bolt_check(frontend/formula lamp_sides bolt_frontend_formula bolt_frontend_triangles bolt_backend_assembly bolt_scene)

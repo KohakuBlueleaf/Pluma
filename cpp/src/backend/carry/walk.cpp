@@ -309,7 +309,7 @@ namespace bolt {
                     p.events += 1;
                     ledger->events += 1;
                     const Vec3 xw = c.placement.to_world(a.point);
-                    if (a.value && counted(p, p.cell)) {
+                    if (a.value && (a.handle.collision || counted(p, p.cell))) {
                         L = L + *a.value;
                     }
                     L = L + connect(p.cell, a, xw, p, ledger);

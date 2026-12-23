@@ -2,6 +2,7 @@
 // A cell-owned directional observation of two disjoint, immutable products.
 // Project patch means to shared P1 nodes once. At a hit, contract the law
 // against the angular basis once, then apply the same row to <=4 nodes.
+// An arriving state whose light is not known takes no part, in its own direction only.
 #include <map>
 #include <memory>
 #include "surface_cubature.hpp"
@@ -117,7 +118,8 @@ namespace bolt::detail {
         };
         struct Bin {
             Colour in{}, out{};
-            Real mass = 0;
+            // Over the patches that face the direction, and over those of them whose arriving light in it is known.
+            Real mass = 0, known = 0;
         };
         struct Chart {
             SurfaceMetric metric;
@@ -140,7 +142,10 @@ namespace bolt::detail {
                 return q;
             }
             void build(const SurfaceChart& chart, const PatchSet& set, std::span<const Colour> in,
-                       std::span<const Colour> out, DirectionalProjection& cost) {
+                       std::span<const Colour> out, std::span<const char> open, DirectionalProjection& cost) {
+                const auto is_open = [open](int state) {
+                    return static_cast<std::size_t>(state) < open.size() && open[static_cast<std::size_t>(state)] != 0;
+                };
                 metric = chart.metric;
                 pitch = chart.pitch;
                 directions.prepare(set, chart);
@@ -180,11 +185,17 @@ namespace bolt::detail {
                             if (!(b.mass > 0))
                                 continue;
                             if (native) {
+                                b.known = is_open(first + static_cast<int>(i)) ? Real(0) : b.mass;
                                 b.in = in[first + i];
                                 b.out = out[exit + i];
                                 continue;
                             }
                             set.tent(p, w, false, &tent);
+                            b.known =
+                                std::any_of(tent.begin(), tent.end(),
+                                            [&](const auto& part) { return part.second > 0 && is_open(part.first); })
+                                    ? Real(0)
+                                    : b.mass;
                             for (auto [s, t] : tent) {
                                 b.in = b.in + t * in[s];
                                 b.out = b.out + t * out[exit + s - first];
@@ -198,7 +209,10 @@ namespace bolt::detail {
                         if (!(w > 0))
                             continue;
                         node[i].mass += w;
-                        node[i].in = node[i].in + w * bins[i].in;
+                        if (bins[i].known > 0) {
+                            node[i].known += w;
+                            node[i].in = node[i].in + w * bins[i].in;
+                        }
                         node[i].out = node[i].out + w * bins[i].out;
                         cost.products += 2;
                     }
@@ -207,7 +221,7 @@ namespace bolt::detail {
                 for (auto& [q, node] : nodes)
                     for (auto& b : node)
                         if (b.mass > 0) {
-                            b.in = (unit / b.mass) * b.in;
+                            b.in = (b.known > 0 ? unit / b.known : Real(0)) * b.in;
                             b.out = (Real(1) / b.mass) * b.out;
                         }
                 cost.nodes += nodes.size();
@@ -237,11 +251,15 @@ namespace bolt::detail {
                         coeff[bin] = coeff[bin] + v * t.weight;
                         ++r.response_terms;
                     });
+                // A direction that patches round x face and none knows the light of: x is read by its own patch.
+                bool lacking = false;
                 const auto blend = [&](int k, bool leaving, Colour& value) {
                     Real mass = 0;
+                    bool faced = false;
                     for (int i = 0; i < used; ++i) {
                         const Bin& b = corners[i].bins[k];
-                        if (!(b.mass > 0))
+                        faced = faced || b.mass > 0;
+                        if (!((leaving ? b.mass : b.known) > 0))
                             continue;
                         const Real w = corners[i].w;
                         mass += w;
@@ -251,6 +269,7 @@ namespace bolt::detail {
                             ++r.products;
                         }
                     }
+                    lacking = lacking || (faced && !(mass > 0));
                     return mass;
                 };
                 Real total = 0;
@@ -279,19 +298,19 @@ namespace bolt::detail {
                         any = true;
                     }
                 }
-                return any;
+                return any && !lacking;
             }
         };
     }  // namespace observation
     inline DirectionalProjection project_directions(const PatchSet& set, std::span<const Colour> in,
-                                                    std::span<const Colour> out) {
+                                                    std::span<const Colour> out, std::span<const char> open) {
         if (in.size() != size_t(set.arriving_count()) || out.size() != size_t(set.leaving_count()))
             throw std::logic_error("directional projection: inconsistent state count");
         auto charts = std::make_shared<std::map<int, observation::Chart>>();
         DirectionalProjection product;
-        for (const auto& chart : surface_cubature(set, {}, {}, {}, true)) {
+        for (const auto& chart : surface_cubature(set, {}, {}, {}, {}, true)) {
             if (!chart.points.empty())
-                (*charts)[chart.id].build(chart, set, in, out, product);
+                (*charts)[chart.id].build(chart, set, in, out, open, product);
         }
         product.query = [charts](int id, Vec3 x, Vec3 away, std::span<const WideTerm> law, ProjectedRead& r) {
             const auto it = charts->find(id);

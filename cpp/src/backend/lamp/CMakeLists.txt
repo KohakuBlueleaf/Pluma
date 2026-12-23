@@ -13,3 +13,10 @@ bolt_app(backend/lamp solve_truth bolt_backend_frame bolt_backend_lamp bolt_back
 
 # The property programs (apps/backend/lamp/properties/).
 bolt_property(backend/lamp/properties lamp_side bolt_backend_lamp bolt_backend_solve bolt_frontend_handmade)
+
+# The sun a flat mirror turns onto a floor, by cells of their own and by one cell.
+bolt_check(backend/lamp mirror_image bolt_backend_frame bolt_backend_lamp bolt_backend_solve bolt_backend_assembly
+           bolt_backend_carry bolt_frontend_triangles bolt_frontend_empty bolt_frontend_handmade bolt_scene)
+# The sun a flat mirror turns onto a second flat mirror and that onto a floor.
+bolt_check(backend/lamp image_turns bolt_backend_frame bolt_backend_lamp bolt_backend_solve bolt_backend_assembly
+           bolt_backend_carry bolt_frontend_triangles bolt_frontend_empty bolt_frontend_handmade bolt_scene)

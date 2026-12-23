@@ -115,6 +115,24 @@ namespace bolt {
         link(1, &dark_in);
     }
 
+    void Reconstruction::join_lit(const std::vector<int>& in_global, const std::vector<int>& out_global,
+                                  const std::vector<char>& dark) {
+        if (dark.empty()) {
+            return;
+        }
+        const auto by_piece = [&](const std::vector<EntryGroup>& groups, const std::vector<int>& global) {
+            std::vector<char> out(groups.size(), 1);
+            for (std::size_t p = 0; p < groups.size(); ++p) {
+                for (int k = 0; k < groups[p].count; ++k) {
+                    const int unknown = global[static_cast<std::size_t>(groups[p].first + k)];
+                    out[p] = out[p] && dark[static_cast<std::size_t>(unknown)];
+                }
+            }
+            return out;
+        };
+        set_dark(by_piece(entries_.in_group, in_global), by_piece(entries_.out_group, out_global));
+    }
+
     void Reconstruction::link(int side, const std::vector<char>* dark) {
         std::vector<AxisInfo>& axes = axes_[side];
         std::vector<std::vector<EntryNeighbour>>& links = link_[side];

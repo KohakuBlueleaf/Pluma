@@ -27,4 +27,11 @@ namespace bolt {
     Colour segment_transmittance(const Carrier& carrier, int e, const LineSegment& leaving, Vec3 target,
                                  int target_cell, std::uint64_t key);
 
+    // The general path: the transmittance of the segment from `point` (a point of cell
+    // `cell`) to `target` (a point of cell `target_cell`, -1 the empty space) through
+    // the cells it crosses, as a connection from an event takes it: 0 or 1 for opaque
+    // content.
+    Colour general_transmittance(const Carrier& carrier, int cell, Vec3 point, Vec3 target, int target_cell,
+                                 std::uint64_t key);
+
 }  // namespace bolt

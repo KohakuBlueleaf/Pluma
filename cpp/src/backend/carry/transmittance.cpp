@@ -76,4 +76,28 @@ namespace bolt {
         return {};
     }
 
+    Colour general_transmittance(const Carrier& carrier, int cell, Vec3 point, Vec3 target, int target_cell,
+                                 std::uint64_t key) {
+        const UnifiedCell& C = carrier.cell(cell);
+        const Vec3 span = target - point;
+        const Real len = length(span);
+        if (!(len > 0.0)) {
+            return {1.0, 1.0, 1.0};
+        }
+        LineSegment seg;
+        seg.origin = C.placement.to_local(point);
+        seg.direction = C.placement.to_local_direction((1.0 / len) * span);
+        seg.length = len;
+        if (target_cell == cell) {
+            // The target lies in the same cell: the segment does not leave it.
+            return C.rays.transmit ? C.rays.transmit(seg) : Colour{};
+        }
+        RayExit ex;
+        if (ray_exit(C.geometry, seg.origin, seg.direction, ex)) {
+            seg.face = ex.face;
+            seg.st = ex.st;
+        }
+        return segment_transmittance(carrier, cell, seg, target, target_cell, key);
+    }
+
 }  // namespace bolt

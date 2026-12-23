@@ -116,8 +116,9 @@ namespace bolt {
         // added to *stats.
         // `sky`: what the stage proved for this event (7.3), if anything: it is used only where the
         // per-patch list leaves a sky beam to the look-up, and never changes the value.
+        // `only`: of the mapped cells, those to take (none given: all).
         Colour direct(int e, const Answer& a, Vec3 xw, Colour weight, std::uint64_t key, ReadStats* stats,
-                      const SkyEvent* sky = nullptr) const;
+                      const SkyEvent* sky = nullptr, const std::vector<int>* only = nullptr) const;
 
         // The sky's beams the bulk proofs are made for, in the order of the bits of their sets (7.3), and, for
         // an event, the beams entered for it: those that face its surface and that the per-patch list leaves

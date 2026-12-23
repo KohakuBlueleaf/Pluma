@@ -6,6 +6,7 @@
 #include <array>
 
 #include "bolt/backend/carry/transmittance.hpp"
+#include "bolt/backend/read/front/sky_seen.hpp"
 
 namespace bolt {
 
@@ -41,9 +42,14 @@ namespace bolt {
             }
         }
 
+        // Without its broad part, where that has its own connection beside this one.
+        SourceToward without_broad(const Source& source, Vec3 x, Vec2 u) {
+            return source.toward_broad && source.toward_rays ? source.toward_rays(x, u) : source.toward(x, u);
+        }
+
     }  // namespace
 
-    Connector::Connector(const Carrier& carrier) : carrier_(carrier) {
+    Connector::Connector(const Carrier& carrier, const front::SkySeen* seen) : carrier_(carrier), seen_(seen) {
         // Every source that can be connected to: the solved field holds the light, and a pushed event
         // takes its sources' emission term itself (formulation 9.3.1), whatever carrier the source's
         // light is in.
@@ -54,12 +60,31 @@ namespace bolt {
         }
     }
 
+    Connector::Parts Connector::parts(std::size_t k, bool mapped) const {
+        const Source& source = carrier_.cell(sources_[k]).source;
+        const bool broad = static_cast<bool>(source.toward_broad);
+        return {broad, !mapped && (!broad || source.toward_rays)};
+    }
+
+    Colour Connector::unmapped(int e, const Answer& a, Vec3 xw, Colour weight, std::uint64_t key, std::size_t k, Vec2 u,
+                               bool mapped, int sky_draws, ReadStats* stats) const {
+        const Parts of = parts(k, mapped);
+        Colour sum{};
+        if (of.broad) {
+            sum = sum + broad(e, a, xw, weight, key, k, u, sky_draws, stats);
+        }
+        if (of.one) {
+            sum = sum + connection(e, a, xw, weight, key, k, u, stats);
+        }
+        return sum;
+    }
+
     Colour Connector::discrete_slots(int e, const Answer& a, Vec3 xw, std::uint64_t key, std::size_t k, Vec2 u,
                                      ReadStats* stats) const {
         const UnifiedCell& event = carrier_.cell(e);
         const int s = sources_[k];
         const UnifiedCell& source = carrier_.cell(s);
-        const SourceToward t = source.source.toward(source.placement.to_local(xw), u);
+        const SourceToward t = without_broad(source.source, source.placement.to_local(xw), u);
         // Only the unreachable part of the source measure is missing from the lines.
         // Its radiance already includes falloff; density includes the choice of source.
         if (t.reachable || !(t.density > 0.0) || !(largest(t.radiance) > 0.0)) {
@@ -130,9 +155,15 @@ namespace bolt {
         };
         const long walks_before = stats->connections, blocked_before = stats->blocked;
         stats->broad_draws += n;
+        thread_local front::SkySeen::Chances chances;
+        const Vec3 normal =
+            a.front_side_only ? carrier_.cell(e).placement.to_world_direction(a.visibility.geometric_normal) : Vec3{};
+        const bool by_parts =
+            seen_ != nullptr && seen_->of_source(s) && seen_->chances(e, xw, normal, n_draws, &chances);
         Colour sum{};
         for (long long i = 0; i < n; ++i) {
-            const SourceToward t = S.source.toward_broad(x, Vec2{place(i, shift.x), place((i * stride) % n, shift.y)});
+            const Vec2 u{place(i, shift.x), place((i * stride) % n, shift.y)};
+            const SourceToward t = by_parts ? seen_->toward(S.source, x, u, chances) : S.source.toward_broad(x, u);
             if (t.density > Real(0)) {
                 sum = sum + connect_to(e, a, xw, weight, key, s, t, stats);
             }
@@ -143,14 +174,14 @@ namespace bolt {
     }
 
     Colour Connector::connection(int e, const Answer& a, Vec3 xw, Colour weight, std::uint64_t key, std::size_t k,
-                                 Vec2 u, ReadStats* stats, bool skip_unreachable) const {
+                                 Vec2 u, ReadStats* stats) const {
         if (!carrier_.cell(e).rays.kernel) {
             return {};
         }
         const int s = sources_[k];
         const UnifiedCell& S = carrier_.cell(s);
-        const SourceToward t = S.source.toward(S.placement.to_local(xw), u);
-        if (!(t.density > 0.0) || (skip_unreachable && !t.reachable)) {
+        const SourceToward t = without_broad(S.source, S.placement.to_local(xw), u);
+        if (!(t.density > 0.0)) {
             return {};
         }
         return connect_to(e, a, xw, weight, key, s, t, stats);

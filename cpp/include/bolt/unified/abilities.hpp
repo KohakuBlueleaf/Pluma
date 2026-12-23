@@ -133,6 +133,7 @@ namespace bolt {
         Vec3 position;
         Real area;
         Colour irradiance;
+        // The patch, for the projection by direction; else the arriving state the irradiance is of.
         int support_key = -1;
     };
     struct SurfaceMetric {
@@ -193,10 +194,16 @@ namespace bolt {
         std::function<void(std::span<const Colour>, std::vector<Colour>&, std::vector<Colour>&)> separate_tail;
         // Convert the complementary *leaving* flux, not incident flux, to radiance.
         std::function<std::vector<Colour>(std::span<const Colour>)> directional_landed;
-        std::function<DirectionalProjection(std::span<const Colour>, std::span<const Colour>)> project_directions;
-        // Immutable arrival, slopes and diffuse exit mean: public PRODUCTs only.
+        // Arriving and leaving light by direction, joined across the patches of a chart. The last as below: such a
+        // state takes no part, in its own direction only, and a query that asks for a direction no patch about the
+        // point knows is answered no.
+        std::function<DirectionalProjection(std::span<const Colour>, std::span<const Colour>, std::span<const char>)>
+            project_directions;
+        // Immutable arrival, slopes and diffuse exit mean: public PRODUCTs only. The last, by arriving state, 1 where
+        // the arrival is not known: such a patch takes no part, neither in a point nor in the spacing nor in the
+        // metric (empty: all are known).
         std::function<std::vector<SurfaceChart>(const std::vector<Colour>&, const std::vector<Colour>&,
-                                                const std::vector<Colour>&)>
+                                                const std::vector<Colour>&, const std::vector<char>&)>
             surface_cubature;
         // The charts whose coordinates a dark strip stretches, at the given physical spacing of nodes, each by its id
         // and its metric (the one the chart's own cubature uses); a chart with no such strip is not in the list.

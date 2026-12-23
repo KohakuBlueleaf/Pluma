@@ -25,8 +25,12 @@
 #include "bolt/backend/frame/frame.hpp"
 #include "bolt/backend/read/angular.hpp"
 #include "bolt/backend/lamp/lamp_side.hpp"
+#include "bolt/backend/lamp/turning_sheets.hpp"
+#include "bolt/backend/carry/unfound_light.hpp"
 #include "bolt/backend/pencil/lookup.hpp"
 #include "bolt/backend/pencil/visibility_map.hpp"
+#include "bolt/backend/read/front/complement_of.hpp"
+#include "bolt/backend/read/front/lamp_index.hpp"
 #include "bolt/backend/read/reader.hpp"
 #include "bolt/core/numerics.hpp"
 #include "bolt/core/squares.hpp"
@@ -61,6 +65,13 @@ namespace bolt::setup {
         std::vector<UnifiedCell> cells;  // the cells when no frame was run (e = 0, read=lines)
         std::size_t region_count = 0;
         std::unique_ptr<FrameResult> frame;
+        // What a Flight read takes of the frame's light; null where the frame was not made for one.
+        std::unique_ptr<const front::Complement> complement;
+        // The light no line of the Ray read finds (null: none).
+        std::unique_ptr<const Unfound> unfound;
+        // The lamps by place, by the index alone; made for the first read that asks for it.
+        mutable std::unique_ptr<const SourceIndex> source_index;
+        mutable front::LampIndex lamps;
         std::unique_ptr<AssembledScene> assembled;
         std::unique_ptr<Carrier> bare_carrier;
         FieldSolution empty_solution;
@@ -79,31 +90,17 @@ namespace bolt::setup {
         }
     };
 
-    // Builds the frame of the keys (docs/implementation.md 7): the one frame every read of a run is made on.
-    inline void build_read_frame(ReadFrame& rf, const std::string& name, int width, int height, const ReadKeys& rk,
-                                 bool retain_paths = false, bool want_flight = false) {
+    // The scene of the keys cut into cells: what every solve starts from. Fills the scene, the camera, the cells and
+    // the walks' counts of `rf`.
+    inline void cut_cells(ReadFrame& rf, const std::string& name, int width, int height, const ReadKeys& rk) {
         const std::map<std::string, std::string>& keys = rk.keys;
         const auto key = [&](const char* k) { return rk.key(k); };
-        const auto real = [&](const char* k) { return rk.real(k); };
         const auto word = [&](const char* k) { return rk.word(k); };
-        const bool lookup = word("read") == "lookup";
-        const Real e = static_cast<Real>(real("e"));
         const int n = static_cast<int>(key("n")), K = static_cast<int>(key("K"));
         const int hm = static_cast<int>(key("hm"));
-        const Real table_c = real("tc");
         const int lp = static_cast<int>(key("lp")), ld = static_cast<int>(key("ld"));
-        const long lamp_lines = key("lamp");
-        const int lamp_d = static_cast<int>(key("lampd"));
-        const int rounds = static_cast<int>(key("rounds"));
-        const long batch = key("batch");
-        const std::uint64_t stream = static_cast<std::uint64_t>(key("stream") + 7919 * batch);
-        const std::string share_name = word("share");
-        // sources=rays: the comparison setting (the lamp side's SOURCES_RAYS, the empty space's sources as rays, the
-        // emitter points refined by their pilot).
+        const std::uint64_t stream = static_cast<std::uint64_t>(key("stream") + 7919 * key("batch"));
         const bool rays = word("sources") == "rays";
-        const ShareSetting share = share_name == "rays"     ? ShareSetting::ALL_RAYS
-                                   : share_name == "needed" ? ShareSetting::NEEDED
-                                                            : ShareSetting::ALL_FIELD;
         // The cells: a scene of the kit or of scenes.hpp cut by the front end, or (arrangement=1)
         // a hand-written arrangement of the unified cells (handmade/arrangements.hpp: a cell with a
         // row on a product, a cell that gives the field only, ...).
@@ -178,6 +175,40 @@ namespace bolt::setup {
         } else {
             std::printf("arrangement %s: %zu cells, %.1f s\n", name.c_str(), cells.size(), seconds_since(t0));
         }
+        rf.events = events;
+        rf.steps = steps;
+        rf.stream = stream;
+        rf.effective = effective;
+    }
+
+    // Builds the frame of the keys (docs/implementation.md 7): the one frame every read of a run is made on.
+    inline void build_read_frame(ReadFrame& rf, const std::string& name, int width, int height, const ReadKeys& rk,
+                                 bool retain_paths = false, bool want_flight = false) {
+        const auto key = [&](const char* k) { return rk.key(k); };
+        const auto real = [&](const char* k) { return rk.real(k); };
+        const auto word = [&](const char* k) { return rk.word(k); };
+        const bool lookup = word("read") == "lookup";
+        const Real e = static_cast<Real>(real("e"));
+        const int hm = static_cast<int>(key("hm"));
+        const Real table_c = real("tc");
+        const int lp = static_cast<int>(key("lp")), ld = static_cast<int>(key("ld"));
+        const long lamp_lines = key("lamp");
+        const int lamp_d = static_cast<int>(key("lampd"));
+        const int rounds = static_cast<int>(key("rounds"));
+        const long batch = key("batch");
+        const std::uint64_t stream = static_cast<std::uint64_t>(key("stream") + 7919 * batch);
+        const std::string share_name = word("share");
+        // sources=rays: the comparison setting (the lamp side's SOURCES_RAYS, the empty space's sources as rays, the
+        // emitter points refined by their pilot).
+        const bool rays = word("sources") == "rays";
+        const ShareSetting share = share_name == "rays"     ? ShareSetting::ALL_RAYS
+                                   : share_name == "needed" ? ShareSetting::NEEDED
+                                                            : ShareSetting::ALL_FIELD;
+        cut_cells(rf, name, width, height, rk);
+        const bool arrangement = key("arrangement") != 0;
+        std::vector<UnifiedCell>& cells = rf.cells;
+        const int events = rf.events, steps = rf.steps;
+        auto t0 = Clock::now();
 
         // The back end up to the solved field. With read=lines and e=0 nothing is solved: the read
         // follows every line (path tracing through the cells).
@@ -253,6 +284,29 @@ namespace bolt::setup {
             std::printf("frame: %zu cells, %d entries, %.1f s; solve %d rounds, last change %.1e\n",
                         frame->cells().size(), frame->scene().numbering.entry_count, frame->seconds,
                         frame->solution().rounds, frame->solution().last_change);
+            if (word("reader") == "ray" || word("reader") == "flight") {
+                say_begin("the light no line of the read finds");
+                const auto start = Clock::now();
+                UnfoundWork work;
+                rf.unfound =
+                    unfound_light(frame->carrier(), frame->scene(), frame->solution(),
+                                  turning_sheets(frame->carrier(), static_cast<int>(key("unfoundside"))),
+                                  {real("unfoundbranch"), static_cast<int>(key("unfounddirs")), events, steps}, &work);
+                if (work.turning > 0) {
+                    std::printf("light no line of the read finds: %d cells may turn the light of a point, a spot or a "
+                                "sun, %d of "
+                                "them met by no line of it; %lld beams, %lld of them one line, %lld answers of cells, "
+                                "%ld arrivals at patches kept as %zu places, %.2f s\n",
+                                work.turning, work.unmet, work.beams, work.singles, work.answers, work.arrivals,
+                                rf.unfound ? rf.unfound->arrivals.places.size() : 0, seconds_since(start));
+                }
+            }
+            // The histories are kept apart at zero event sharing only.
+            if (fc.want_flight && lamp.event_share == 0 && frame->products.has(product::KEPT_RELATION)) {
+                rf.complement = std::make_unique<const front::Complement>(
+                    front::complement_of(frame->carrier(), frame->scene(), frame->solution(),
+                                         frame->products.get<EntryRelation>(product::KEPT_RELATION)));
+            }
         } else {
             // Path tracing by the cells: the assembly (the entries the cells are bound to) and the binding the
             // frame does (a cell with a region and no ray part, or that gives the field part only, has the
@@ -280,10 +334,6 @@ namespace bolt::setup {
         }
         rf.solved = solved;
         rf.lookup = lookup;
-        rf.events = events;
-        rf.steps = steps;
-        rf.stream = stream;
-        rf.effective = effective;
         rf.frame_seconds = seconds_since(t0);
     }
 
@@ -299,9 +349,19 @@ namespace bolt::setup {
         if (solved && rf.frame->products.has(product::CHANNELS)) {
             inputs.channels = &rf.frame->products.get<Channels>(product::CHANNELS);
         }
-        if (solved && rk.word("reader") == "flight" && rk.real("eshare") == 0 &&
-            rf.frame->products.has(product::KEPT_RELATION)) {
-            inputs.flight_relation = &rf.frame->products.get<EntryRelation>(product::KEPT_RELATION);
+        if (rk.word("reader") == "flight") {
+            inputs.complement = rf.complement.get();
+        }
+        // Ray and Flight lack it: the row of another reads the whole solution.
+        if (rk.word("reader") == "ray" || rk.word("reader") == "flight") {
+            inputs.unfound = rf.unfound.get();
+        }
+        if (rk.key("lampdraws") > 0) {
+            if (!rf.source_index) {
+                rf.source_index = std::make_unique<const SourceIndex>(rf.carrier());
+                rf.lamps.index = rf.source_index.get();
+            }
+            inputs.lamps = &rf.lamps;
         }
         if (solved && rf.frame->products.has("angular_field")) {
             inputs.angular = &rf.frame->products.get<AngularField>("angular_field");
@@ -355,7 +415,6 @@ namespace bolt::setup {
                            : reader == "field"  ? ReadStrategy::FIELD
                            : reader == "hybrid" ? ReadStrategy::HYBRID
                                                 : ReadStrategy::RAY;
-        options.flight_lines = rk.key("chart") == 1;
         options.chart_read = rk.key("chart") != 0;
         options.spatial = rk.key("spatial") != 0;
         options.e = static_cast<Real>(rk.real("e"));
@@ -363,6 +422,9 @@ namespace bolt::setup {
         options.g_direct = static_cast<int>(rk.key("gd"));
         options.g_direct_surface = static_cast<int>(rk.key("gs"));
         options.sky_draws = static_cast<int>(rk.key("skyn"));
+        options.place_draws = static_cast<int>(rk.key("unfoundmost"));
+        options.lamp_draws = static_cast<int>(rk.key("lampdraws"));
+        options.lamp_near = static_cast<Real>(rk.real("lampnear"));
         options.push = static_cast<int>(rk.key("push"));
         const std::string gather = rk.word("gather");
         options.gather = gather == "split"     ? GatherMode::SPLIT

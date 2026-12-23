@@ -1,6 +1,8 @@
 # Pluma: Composable Blockwise Optical Operators for Unified Ray–Field Light Transport and Measurement
 
 [![Article](https://img.shields.io/badge/article-English%20%7C%20%E7%B9%81%E9%AB%94%E4%B8%AD%E6%96%87-0969DA)](https://kohakublueleaf.github.io/Pluma/)
+[![Tutorial](https://img.shields.io/badge/tutorial-English%20%7C%20%E7%B9%81%E9%AB%94%E4%B8%AD%E6%96%87-BF8700)](https://kblueleaf-pluma-tutorial.htmlshare.site/?lang=en)
+[![Gaze](https://img.shields.io/badge/Gaze-%E7%B9%81%E9%AB%94%E4%B8%AD%E6%96%87-BF3989)](https://kblueleaf-pluma-gaze.htmlshare.site/)
 [![Docs](https://img.shields.io/badge/docs-index-1A7F37)](docs/README.md)
 [![License: CC BY-NC 4.0](https://img.shields.io/badge/license-CC%20BY--NC%204.0-8250DF)](LICENSE)
 
@@ -36,6 +38,8 @@ At a similar cost, next to path tracing and the reference:
   The solver never sees a triangle, a normal or a material.
 - **Objects are independent.** Each has its own matrix. Change one object and only its matrix is rebuilt
   before the next solve.
+- **Only what the camera asks for.** [Pluma-Gaze](#gaze-start-from-the-camera) starts from the camera and solves the
+  part of the world that this picture needs, from nothing in every frame. The larger the world, the more it leaves out.
 - **Small to build.** C++20, the standard library and OpenMP. The repository includes the path tracer that makes the
   references.
 
@@ -175,9 +179,45 @@ nothing else, and Hybrid weighs the two.
   <img src="docs/images/read-light.svg" width="960" alt="Three readers on two scenes. Ray sends lines on and reads the field where they land: correct shadows, grain on every wall. Field reads the field at the point and smooths it over the surface: no grain, spread shadows. Flight adds direct light, the field and the light turned by mirrors and glass: sharp shadows and clean walls.">
 </picture>
 
+### Gaze: start from the camera
+
+The full solve answers for every place in the world, before anyone looks. Often one camera looks, and most of the world
+does not matter to it. **Pluma-Gaze** uses the same cells and the same equation, and lets the camera decide which part of
+it is ever written down:
+
+1. **The measurement chooses the cells.** The camera's lines land on a few surfaces. Each of those surfaces looks out and
+   asks the ones it sees, and they ask on, as long as an answer still changes the picture.
+2. **The cells choose the sources.** Only the lamps that the chosen cells see give light.
+3. **The sources drive the solve.** Their light goes round between the chosen cells until it stands still.
+
+It keeps no light and no relation between two objects from one frame to the next, so anything may move. The matrices of
+the objects are kept, for they move with them.
+
+The read is part of it. Where a line of the camera lands, a record stands that receives light while the solve runs, and
+the picture is made from the records. The camera's walk through the scene is made once.
+
+| | | |
+| --- | --- | --- |
+| ![Four spheres](docs/pictures/gaze/blog_spheres.jpg)<br>four spheres: 11 of 12 cells, 2.6 s | ![An arcade in the sun](docs/pictures/gaze/arcade.jpg)<br>arcade: 38 of 39 cells, 6.5 s | ![A reading room](docs/pictures/gaze/reading_room.jpg)<br>reading room: 145 of 178 cells, 5.6 s |
+| ![A workshop with tiled walls](docs/pictures/gaze/workshop.jpg)<br>workshop: 36 of 37 cells, 7.6 s | ![A hall with galleries](docs/pictures/gaze/hall.jpg)<br>hall: 321 of 343 cells, 3.3 s | ![The hall in its street](docs/pictures/gaze/district.jpg)<br>the hall in its street: 1150 of 2400 cells, 6.2 s |
+
+One frame each at 960 × 540 with one repetition, Flight, no denoiser, 48 threads. The matrices of the objects are made
+before and are not in the time. [Below](#the-gaze-beside-the-full-solve) the same scenes stand beside the full solve.
+
+```bash
+cmake --build cpp/out/build --target render_gaze -j 8
+cpp/out/build/render_gaze workshop 960 540 by=fused reader=flight quality=normal
+```
+
+`quality=fast|normal|fine` says how much of the light is solved, `preset=P1` to `P9` (Flight) and `R1` to `R8` (Ray) how
+finely it is read ([`read_presets.md`](docs/read_presets.md)). The idea from the beginning, with figures to play with, is on
+[its own page](https://kblueleaf-pluma-gaze.htmlshare.site/) (Traditional Chinese); the specification is
+[`docs/gaze.md`](docs/gaze.md).
+
 ## Results
 
-Each picture is one frame from nothing at 1920 × 1080, with the default reader at its lowest cost and no denoiser.
+Each picture is one frame from nothing at 1920 × 1080 with the full solve, the default reader at its lowest cost and no
+denoiser. The pictures and numbers down to the table of the gaze are of version `62ddfcdd`.
 
 | | | |
 | --- | --- | --- |
@@ -212,6 +252,27 @@ Path tracing keeps falling with more samples. Pluma starts low and levels off at
 shows first. [`docs/results.md`](docs/results.md) has the numbers, and the
 [article](https://kohakublueleaf.github.io/Pluma/) has the pictures in large.
 
+### The gaze beside the full solve
+
+Seconds of one frame at 960 × 540, 48 threads, one repetition, without the making of the objects' matrices. The full solve
+is version `62ddfcdd`, the public one before the gaze.
+
+| scene | cells solved | solve: full | solve: gaze | frame: full solve, then Flight | frame: gaze and Flight in one | faster |
+| --- | --- | --- | --- | --- | --- | --- |
+| four spheres | 11 of 12 | 2.6 | 0.6 | 4.3 | 2.6 | 1.6 × |
+| arcade | 38 of 39 | 15.4 | 1.4 | 20.6 | 6.5 | 3.2 × |
+| reading room | 145 of 178 | 32.8 | 2.6 | 35.8 | 5.6 | 6.4 × |
+| workshop | 36 of 37 | 22.2 | 1.6 | 24.9 | 7.6 | 3.3 × |
+| hall | 321 of 343 | 55.3 | 0.7 | 66.1 | 3.3 | 20 × |
+| the hall in its street | 1150 of 2400 | 1441 | 2.3 | none after 25 minutes | 6.2 | over 230 × |
+
+A full solve can be kept while nothing but the camera moves, and then only the read is paid again. The gaze solves anew in
+every frame. So the table is the case of a scene in which something moves, or of a single picture.
+
+In the hall nearly every cell joins and the frame is still 20 times faster. What is saved there is not cells but the
+relations between them: only the faces that were asked look out, and the full solve first builds how everything in the
+world lights everything else.
+
 ## Settings
 
 Settings follow the size as `key=value`, for example `read_scene blog_spheres 960 540 g=4 reps=4`.
@@ -234,7 +295,8 @@ Settings follow the size as `key=value`, for example `read_scene blog_spheres 96
 
 ## Limits
 
-- **It runs on the CPU and is not real-time.** Large scenes such as the workshop and the arcade take minutes.
+- **It runs on the CPU and is not real-time.** With the full solve large scenes such as the workshop and the arcade take
+  minutes; a frame of the gaze takes seconds.
 - **The bins have a size.** Light that changes within a bin is averaged. The scene `slit`, a narrow opening between two
   rooms, is the clearest case: its picture is about 5 % too bright.
 - **Light focused by glass and mirrors starts as bright dots** at the lowest cost. Raise `g` and `reps`.
@@ -262,6 +324,8 @@ Settings follow the size as `key=value`, for example `read_scene blog_spheres 96
 | Document | Read it for |
 | --- | --- |
 | [The article](https://kohakublueleaf.github.io/Pluma/) | the whole idea from the beginning, with figures |
+| [The tutorial](https://kblueleaf-pluma-tutorial.htmlshare.site/?lang=en) | the same from the first lamp and wall, step by step, with figures to play with (English and Traditional Chinese) |
+| [The page on Gaze](https://kblueleaf-pluma-gaze.htmlshare.site/) | why and how the solve starts from the camera, with figures to play with (Traditional Chinese) |
 | [`getting_started.md`](docs/getting_started.md) | building, running and looking at the files |
 | [`scenes.md`](docs/scenes.md) | what you can render, and your own glTF |
 | [`cells.md`](docs/cells.md) | writing a new kind of cell |
@@ -269,6 +333,9 @@ Settings follow the size as `key=value`, for example `read_scene blog_spheres 96
 | [`formulation.md`](docs/formulation.md) | the mathematics |
 | [`contract.md`](docs/contract.md) | what a cell must answer, and why |
 | [`implementation.md`](docs/implementation.md) | what each stage computes and how it is checked |
+| [`gaze.md`](docs/gaze.md) | the solve that starts from the camera |
+| [`read_halves.md`](docs/read_halves.md) | the Ray and the Flight read in two halves, and how they join the solve |
+| [`read_presets.md`](docs/read_presets.md) | the presets of the two reads |
 
 ## Licence and citation
 

@@ -2,6 +2,8 @@
 // the look-up of its colour at a texture coordinate.
 #pragma once
 
+#include <cstdint>
+
 #include "bolt/core/colour.hpp"
 #include "bolt/core/vec.hpp"
 #include "bolt/scene/image.hpp"
@@ -25,6 +27,9 @@ namespace bolt {
     // texel's sRGB value is decoded to linear BEFORE the filter; at a texel's centre the
     // result is that texel's colour, between centres the bilinear mean of the four.
     Colour texture_colour(const Texture& texture, Vec2 uv);
+
+    // A number of what the texture answers with: its texels, its size, its wrap modes and its filter.
+    std::uint64_t texture_number(const Texture& texture);
 
     // The sRGB transfer function's inverse: 8-bit code to linear.
     Real srgb_to_linear(int code);

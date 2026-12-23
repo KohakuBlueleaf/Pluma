@@ -41,8 +41,16 @@ namespace bolt {
             // Whether it is an environment: a boundary value of the empty space whose field
             // form is the table's sink (Source::sky).
             virtual bool environment() const { return false; }
+            // An environment in parts by direction, on at most `rows` rows (Source::toward_broad_parts).
+            virtual BroadParts parts(int rows) const {
+                (void)rows;
+                return {};
+            }
             // Whether its lines are a pencil, and then the pencil.
             virtual bool pencil(SourcePencil*) const { return false; }
+            // Whether it is a source narrower than any entry that is no pencil (Source::unmapped), and then its
+            // description.
+            virtual bool unmapped(SourcePencil*) const { return false; }
             // Whether its light is a list of pencils, and then the pencils: a delta in direction
             // is its one pencil; an environment is a regular lattice of parallel pencils
             // (`sky_d` > 0: 2 d^2 directions, equal in solid angle), none for sky_d 0 (the sampled sky, or its
@@ -57,6 +65,10 @@ namespace bolt {
                 return false;
             }
         };
+
+        // A point beyond the sphere from x in the unit direction d: no region is beyond it, whatever x inside the
+        // sphere.
+        Vec3 beyond(const Sphere& scene, Vec3 x, Vec3 d);
 
         std::unique_ptr<Item> make_item(const PointSource& s, const Sphere& scene);
         std::unique_ptr<Item> make_item(const SpotSource& s, const Sphere& scene);

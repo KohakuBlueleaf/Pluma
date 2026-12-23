@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "bolt/backend/pencil/visibility_map.hpp"
+#include "bolt/backend/read/line_answer.hpp"
 #include "bolt/backend/read/reader.hpp"
 
 namespace bolt {
@@ -25,10 +26,14 @@ namespace bolt {
         // `span` the weights times the largest difference of the neighbouring values the
         // look-ups combine (not negative, a first-order estimate and not a bound).
         std::vector<Real> mean, error, delta, span, value, carried, row_sum;
+        // Per pixel and channel, the weight the solved field was asked for and could not answer
+        // (LookupTally::unknown), in the pixel's units; zero where every cell is known.
+        std::vector<Real> unknown;
         // Per pixel, the paths its lines took (a bit each).
-        static constexpr std::uint8_t LOOKUP = 1, LINES = 2, FACES = 4, WALKED = 8, RANDOM = 16;
+        static constexpr std::uint8_t LOOKUP = LineAnswer::LOOKUP, LINES = LineAnswer::LINES, FACES = LineAnswer::FACES,
+                                      WALKED = LineAnswer::WALKED, RANDOM = LineAnswer::RANDOM;
         // An initial subpixel used the direct observation (not just eligible).
-        static constexpr std::uint8_t PREDICTED = 32;
+        static constexpr std::uint8_t PREDICTED = LineAnswer::PREDICTED;
         std::vector<std::uint8_t> path;
         // Per pixel, the cell its first line meets first (-1: nothing: the empty space's).
         std::vector<int> cell;
@@ -39,6 +44,13 @@ namespace bolt {
         PencilCounts map_counts;
         // The camera's map (by the realisation asked), of the lattice's size.
         PencilMap map;
+        // Where the read went by its two halves (docs/read_halves.md): the seconds of its parts summed over the
+        // threads (`land` is a part of `ask`), and the size of the landings and of the records: all of them, and the
+        // largest held at once by one thread.
+        struct Halves {
+            Real ask = 0.0, land = 0.0, light = 0.0, instrument = 0.0;
+            std::size_t record = 0, block = 0, landing = 0, landing_block = 0;
+        } halves;
     };
 
     // The picture by the read by look-up. `mode`: the realisation of the camera's map.

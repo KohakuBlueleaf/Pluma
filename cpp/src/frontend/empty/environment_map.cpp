@@ -79,15 +79,26 @@ namespace bolt {
         return (2.0 * PI / width_) * (a - b);
     }
 
-    Colour EnvironmentMap::radiance(Vec3 d) const {
+    void EnvironmentMap::pixel_of(Vec3 d, int* row, int* column) const {
         const Real theta = std::acos(std::clamp<Real>(d.y, -1.0, 1.0));
         Real phi = std::atan2(d.z, d.x);
         if (phi < 0.0) {
             phi += 2.0 * PI;
         }
-        const int j = interval_of(theta / PI, height_);
-        const int i = interval_of(phi / (2.0 * PI), width_);
+        *row = interval_of(theta / PI, height_);
+        *column = interval_of(phi / (2.0 * PI), width_);
+    }
+
+    Colour EnvironmentMap::radiance(Vec3 d) const {
+        int j = 0, i = 0;
+        pixel_of(d, &j, &i);
         return pixel_[static_cast<std::size_t>(j) * width_ + i];
+    }
+
+    Real EnvironmentMap::chance(int row, int column) const {
+        return luminance_integral_ > 0.0 ? luminance(pixel_[static_cast<std::size_t>(row) * width_ + column]) *
+                                               pixel_solid_angle(row) / luminance_integral_
+                                         : Real(0.0);
     }
 
     Real EnvironmentMap::density(Vec3 d) const {
@@ -102,13 +113,18 @@ namespace bolt {
         Real r1 = 0.0, r2 = 0.0;
         const int j = pick(row_cdf_.data(), height_, u.x, &r1);
         const int i = pick(&column_cdf_[static_cast<std::size_t>(j) * (width_ + 1)], width_, u.y, &r2);
-        const Real top = std::cos(PI * j / height_), bottom = std::cos(PI * (j + 1) / height_);
-        const Real cos_theta = top - r1 * (top - bottom);
+        return within(j, i, {r1, r2});
+    }
+
+    EnvironmentMap::Draw EnvironmentMap::within(int row, int column, Vec2 place) const {
+        Draw out;
+        const Real top = std::cos(PI * row / height_), bottom = std::cos(PI * (row + 1) / height_);
+        const Real cos_theta = top - place.x * (top - bottom);
         const Real sin_theta = std::sqrt(std::max<Real>(0.0, 1.0 - cos_theta * cos_theta));
-        const Real phi = 2.0 * PI * (i + r2) / width_;
+        const Real phi = 2.0 * PI * (column + place.y) / width_;
         out.direction = {sin_theta * std::cos(phi), cos_theta, sin_theta * std::sin(phi)};
-        out.radiance = pixel_[static_cast<std::size_t>(j) * width_ + i];
-        out.density = luminance(out.radiance) / luminance_integral_;
+        out.radiance = pixel_[static_cast<std::size_t>(row) * width_ + column];
+        out.density = luminance_integral_ > 0.0 ? luminance(out.radiance) / luminance_integral_ : Real(0.0);
         return out;
     }
 

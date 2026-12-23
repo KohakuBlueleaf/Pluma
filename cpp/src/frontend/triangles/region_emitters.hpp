@@ -7,10 +7,11 @@
 //                      a side, each with the radiance and the power of its own); weight power / (of p), p the emitter's
 //                      share of the power. A piece that lies in a face starts on it (Line::face), any other leaves its
 //                      own surface (start LEAVE, the handle of the emitter's event: no ray is moved off it).
-//   toward(x, u)       the emitter chosen by its power, a point on it uniform in the
-//                      solid angle it subtends at x (Arvo's map), density in solid angle:
-//                      bounded however close the emitter is. An emitter that x is not in
-//                      front of has density 0.
+//   toward(x, u)       the emitter chosen by its radiance times the solid angle it subtends at x (of more than
+//                      kExactMax emitters a group of them first, by an estimate of the same; of more than kGroupedMax
+//                      by its power), a point on it uniform in that solid angle (Arvo's map),
+//                      density in solid angle: bounded however close the emitter is. An emitter that x is not in
+//                      front of is not drawn (by power: has density 0).
 // A mirror that emits is met by lines only (docs/implementation.md 11): it is no source
 // here, its emission is the value of its event. A sharp emitter is never drawn by a
 // connection.
@@ -81,7 +82,7 @@ namespace bolt {
         // triangle seen from x covers all of it where x is strictly in front; a receiver behind or in the plane
         // of the emitter's side has no draw from that side: it sees no front of it).
         std::string toward_gap_of(const Scene& scene, const RegionContent& content, const EmitterSet& emitters,
-                                      bool medium_emits);
+                                  bool medium_emits);
 
         class EmitterSet {
         public:
@@ -96,13 +97,15 @@ namespace bolt {
             void describe(Abilities* abilities) const;
 
             // A LOWER bound, per unit solid angle at x (the cell's frame), of the density with which the source's
-            // `toward(x, u)` proposes a point: share_k / omega_k(x) of the emitter k it draws, the least over the
+            // `toward(x, u)` proposes a point: share_k(x) / omega_k(x) of the emitter k it draws, the least over the
             // emitters that x is strictly in front of: an emitter facing away from x proposes nothing toward x (toward
             // draws it with density 0 and no point) and a straight ray from x cannot meet its emission, so it has no
             // proposal density to bound. 0 where it is not proved: x not finite, an emitter that x is in
             // front of whose solid angle has no draw.
-            //   Up to kExactMax emitters: the least of the emitters' own share / omega, the numbers `toward` reports
-            //   (the same call), less 64 eps of it.
+            //   Up to kExactMax emitters: share / omega is the emitter's radiance over the sum of radiance x omega; the
+            //   least, less 64 eps of it. Up to kGroupedMax: by group its chance x its least radiance over a bound of
+            //   its sum. The sum is at most 2 pi x its radiance, and at most the group's estimate with the distance to
+            //   its box in the place of that to its centre; in the second the estimate cancels against the chance.
             //   More: a best-first refinement over a tree of the emitters (boxes of at most four emitters a leaf):
             //   a node's bound is max(least share / (2 pi (1 + 8 eps) + eps / 100), 1 / ((1 + 8 eps) / (least
             //   share-per-area x r^2) + (eps / 100) / least share)), r the distance from x to the node's box
@@ -113,13 +116,38 @@ namespace bolt {
             //   costs O(kRefine log n); the bound is the exact least once the node of the least bound is an emitter's
             //   own value.
             Real density_lower(Vec3 x) const;
-            static constexpr std::size_t kExactMax = 32;
+            static constexpr std::size_t kExactMax = 32, kGroupedMax = 32768;
             static constexpr int kRefine = 48;
 
         private:
             // The emitter chosen by the number x (cumulative power) and the number
             // remapped to [0, 1) within it.
             int pick(Real x, Real* within) const;
+            // By emitter, radiance times the solid angle seen from x (the channels added up), and their sum; for at
+            // most kExactMax emitters.
+            Real seen_from(Vec3 x, std::array<Real, kExactMax>* light) const;
+
+            // The emitters of a branch of the tree, at most kExactMax, and what an estimate of their light needs.
+            struct Group {
+                int first = 0, count = 0;  // in order_
+                Vec3 lo{}, hi{}, centre{}, axis{};
+                // The sphere about the centre that holds them, and the cone about the axis that holds their normals.
+                Real radius = 0.0, cos_cone = -1.0, sin_cone = 0.0;
+                // Sums and the least over them of the radiance (channels added up) and radiance x area.
+                Real radiance = 0.0, power = 0.0, least = 0.0;
+            };
+            // A branch of more than kExactMax is halved, so every group has more than half as many.
+            static constexpr std::size_t kGroupsMost = 2 * kGroupedMax / kExactMax;
+            void make_groups();
+            // An estimate of the light of a group at x: 0 only where all of it is turned away from x.
+            static Real estimate(const Group& g, Vec3 x);
+            // From x to the group's centre, not below its radius.
+            static Real squared_distance(const Group& g, Vec3 x);
+            struct Choice {
+                std::size_t emitter = 0;
+                Real within = 0.0, density = 0.0;  // density 0: nothing is drawn
+            };
+            Choice choose(Vec3 x, Real number) const;
 
             std::vector<Emitter> list_;
             // The cumulative power (the sum of the channels), by emitter, over the total.
@@ -136,6 +164,7 @@ namespace bolt {
             int build_node(int first, int count);
             std::vector<Node> nodes_;
             std::vector<int> order_;
+            std::vector<Group> groups_;
         };
 
     }  // namespace detail

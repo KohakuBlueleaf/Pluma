@@ -200,9 +200,9 @@ namespace bolt {
         // camera outside it to an emitting wall of radiance 1 (rho 0) at its end. With an index-matched clear
         // closed glass slab of thickness L = 0.4 in the path (no medium inside a closed solid), the straight
         // transmission is exp(-sigma (D - L)); with a thin sheet of the same glass instead (not closed), it is
-        // exp(-sigma D). The glass is a surface of base colour 0.99, which tints a transmission at each of
-        // its surfaces if the material model does so: the closed forms below are of the fog alone and the tint
-        // is given as a second value (0.99^2 for the slab's two surfaces, 0.99^2 for the sheet's two sides).
+        // exp(-sigma D). The glass is a surface of base colour 0.99, whose root tints a transmission at each
+        // surface (docs/implementation.md 13.2): the first closed form is of the fog alone, the second with the
+        // tint (0.99 for the slab's two surfaces, sqrt(0.99) for the sheet's one).
         constexpr Real FOG_D = 3.0, FOG_SIGMA = 0.7, FOG_L = 0.4, FOG_TINT = 0.99;
 
         Scene fog_scene(bool slab, int w, int h);

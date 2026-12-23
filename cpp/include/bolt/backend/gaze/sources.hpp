@@ -1,0 +1,71 @@
+// The cells choose the sources (docs/gaze.md 7): the right-hand side b on the cells in the solve.
+#pragma once
+
+#include <array>
+
+#include "bolt/backend/carry/unfound_beam.hpp"
+#include "bolt/backend/gaze/demand.hpp"
+
+namespace bolt::gaze {
+
+    // All light of sources on the unknowns of the cells in the solve, by the cell's own numbering: `in`
+    // what arrives on in-entries (looks, connections, the sky, the lines of section 5); `out` and `sets`
+    // what the lines of sources without extent laid after the response.
+    // What an event READS of a source without extent is not what the source LAYS: the first is light
+    // before the response, the second after it. A line's end (section 5) reads it from `incident`, by
+    // private unknown, in a cell whose rows name it (LineEnd::laid), and from `met`, by in-entry, the
+    // flux of the sources' lines that crossed it, in every other cell; never from both.
+    struct CellSource {
+        std::vector<Colour> in, out, met;
+        std::vector<std::vector<Colour>> sets, incident;
+    };
+
+    // Where the power of the lines of the sources without extent went (`emitted`: of those aimed at what the
+    // cells in the solve span).
+    struct NarrowLedger {
+        Colour emitted{}, laid{};
+        // Weight that ended at a broad event of a cell not in the solve, left the scene, was cut (by
+        // weight, by the count of answers, by a cell's budget), or fell on no entry.
+        Colour elsewhere{}, left{}, cut{}, lost{};
+        // Laid in the cell whose region the source stands in, and not readable by the row of a line's end.
+        Colour unread{};
+        // Of lamps by their own lines: what met a broad surface of the lamp's cell first. The cell's asset holds it.
+        Colour home{};
+    };
+
+    // Light of a line of a source without extent, that no line of a read finds, where it came to an event (docs/gaze.md
+    // 8): a lone line, or a beam between four that went the same way beside it from the corners of what the line stands
+    // for.
+    struct UnfoundLanding {
+        std::array<LightAt, 4> at;
+        int lines = 1;
+        Colour power{};
+    };
+
+    struct Sources {
+        std::map<int, CellSource> laid;
+        // With GazeCounts::history, of `laid` all but `out`, by what a read finds again of it (docs/gaze.md 11). `sets`
+        // is after the response, by the history of the light that met it.
+        std::array<std::map<int, CellSource>, HISTORIES> apart;
+        std::set<int> taken;  // the source cells that gave light
+        // With GazeCounts::unfound_directions: where such light landed in the cells a camera line has an event in, and
+        // what of it crossed their in-entries.
+        std::vector<UnfoundLanding> unfound;
+        std::vector<std::pair<Port, Colour>> unfound_entered;
+        // `pilots`: the lines that only decided where the lines of the sources without extent go.
+        long connections = 0, lines = 0, pilots = 0, segments = 0;
+        NarrowLedger narrow;
+        // The lamps found whose light no entry holds: their own lines bring it.
+        std::set<int> by_lines;
+        // The looks of the pieces that were not asked at their near lamps.
+        LookCounts looks;
+    };
+
+    Sources find_sources(World& world, const Region& region, const GazeCounts& counts);
+
+    // Its two parts: what comes to the in-entries (looks, connections, the sky), piece by piece, and after it what
+    // the lines of sources without extent bring, which are aimed at all of the region.
+    Sources entry_sources(World& world, const Region& region, const GazeCounts& counts);
+    void add_lines(World& world, const Region& region, const GazeCounts& counts, Sources* sources);
+
+}  // namespace bolt::gaze

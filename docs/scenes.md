@@ -94,6 +94,15 @@ both. The scenes of `scenes.hpp` write each region by `box_region(lo, hi)` and s
 numbers; the kit's rows of balls, the shelves of the reading room, the armchair and its side table, and the fog's
 plane in `point_fog` use the edge variables of the kit.
 
+## The street scenes
+
+`python3 cpp/scenes/street.py [--out FOLDER] [NAME ...]` writes them as glTF files with their regions (`cpp/out/scenes`
+unless told otherwise; they are generated, not committed), and their path is the `SCENE`. An arcade at night, lit by
+its own lamps only, with one camera for all but the last of the variants: `hall` (342 cells, 53 lamps); `district`, the hall in its street (2,399
+cells, 1,274 lamps); `district_x2`, `_x4`, `_x8`, the same with more blocks behind and beside the camera until it has 2, 4, 8 times
+the cells; and for the hall and the district the variants `_object` (a cart on the floor moved), `_lamp` (a lantern
+moved) and `_camera` (the camera moved). A larger world holds the smaller one cell for cell in its order, and a variant differs by the place of one cell or of the camera.
+
 ## glTF
 
 `cpp/include/bolt/scene/gltf.hpp`: a scene is read from a glTF 2.0 file (`.gltf` with its buffers, or `.glb`)

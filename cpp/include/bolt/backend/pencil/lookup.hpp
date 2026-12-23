@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <string>
 
+#include "bolt/backend/carry/transmittance.hpp"
 #include "bolt/backend/pencil/visibility_map.hpp"
 
 namespace bolt {
@@ -99,13 +100,6 @@ namespace bolt {
     // Whether the segment from a to b crosses the region of the cell (closed in the
     // region, the segment from its start to its end).
     bool segment_crosses_region(const UnifiedCell& cell, Vec3 a, Vec3 b);
-
-    // The general path: the transmittance of the segment from `point` (a point of cell
-    // `cell`) to `target` (a point of cell `target_cell`, -1 the empty space) through
-    // the cells it crosses, as a connection from an event takes it (carry/
-    // transmittance.hpp): 0 or 1 for opaque content.
-    Colour general_transmittance(const Carrier& carrier, int cell, Vec3 point, Vec3 target, int target_cell,
-                                 std::uint64_t key);
 
     // The map's answer for a point, with the carrier: the look-up, or UNSURE (UNLENT)
     // when the segment from the point to the origin crosses a cell that holds content

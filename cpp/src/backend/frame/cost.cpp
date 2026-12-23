@@ -28,7 +28,8 @@ namespace bolt {
         // booking, the class "look-ups"; the multiply-adds of the rows' entries are the matrix class.
         long long lookups_of(const ReadStats& s) {
             return static_cast<long long>(s.reads) + s.table_reads + s.row_reads + s.lookup_events + s.segment_rows +
-                   s.map_asked + s.gather_lookups + s.gather_node_lookups + s.observation_query.node_reads;
+                   s.unfound_rows + s.map_asked + s.gather_lookups + s.gather_node_lookups +
+                   s.observation_query.node_reads;
         }
 
     }  // namespace
@@ -284,6 +285,9 @@ namespace bolt {
         if (s.sky.asked) {
             std::fprintf(out, "SKY_READ asked=%lld covered=%lld centre=%lld clear=%lld both=%lld\n", s.sky.asked,
                          s.sky.asked_covered, s.sky.asked_centre, s.sky.asked_clear, s.sky.asked_both);
+        }
+        if (s.lamps_drawn) {
+            std::fprintf(out, "LAMPS drawn=%ld near=%ld boxes=%ld\n", s.lamps_drawn, s.lamps_near, s.lamp_tests);
         }
         if (s.broad_draws) {
             std::fprintf(out, "BROAD draws=%ld walks=%ld blocked=%ld\n", s.broad_draws, s.broad_walks, s.broad_blocked);

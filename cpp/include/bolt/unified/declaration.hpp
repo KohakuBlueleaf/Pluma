@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <functional>
 #include <string>
+#include <vector>
 
 #include "bolt/core/real.hpp"
 
@@ -44,6 +45,10 @@ namespace bolt {
         // Equal for cells whose operators are the same in their own frames (set by the
         // kind); 0: the cell is its own (the field part's cache does not share it).
         std::uint64_t content = 0;
+        // `content` in two parts, for cells compared within the rounding of a move: all that a move leaves equal
+        // to the bit, and the lengths of the own frame, which it does not. form 0: the kind gives `content` only.
+        std::uint64_t form = 0;
+        std::vector<Real> lengths;
         Gives gives = Gives::BOTH;
         // The carrier of its source the cell asks for.
         SourceAsks source = SourceAsks::NO_PREFERENCE;

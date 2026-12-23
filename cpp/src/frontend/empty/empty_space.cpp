@@ -202,6 +202,9 @@ namespace bolt {
                     t.density = t.density / n;
                     return t;
                 };
+                if (sky_items.size() == 1) {
+                    c.source.toward_broad_parts = [sky = sky_items.front()](int rows) { return sky->parts(rows); };
+                }
             }
             c.abilities.set(Ability::SOURCE_FIELD);
             // The sky beside a narrow source: two parts of the light, each in its carrier.
@@ -245,6 +248,10 @@ namespace bolt {
                 // sky_d 0: the sky's lines are the comparison setting's alone).
                 if (!(partition && item->environment())) {
                     others.push_back(item);
+                }
+                SourcePencil narrow;
+                if (item->unmapped(&narrow)) {
+                    c.source.unmapped.push_back(std::move(narrow));
                 }
             } else if (partition && item->environment()) {
                 // The environment's lattice of parallel pencils is the read's: its light is the

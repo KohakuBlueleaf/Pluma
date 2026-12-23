@@ -9,9 +9,10 @@ scenes with its study, and `cpp/`, the C++ implementation on the CPU.
   else. No code is taken from any renderer. Where the documents do not say what to compute,
   the question goes back to the documents first: the answer is written there, then
   implemented.
-- One realisation a stage, the plainest that is exact or converges to the exact value. No
-  mode, preset or tuning knob. A count a scene or a program takes (bins, squares, lattice
-  sizes) is an argument with no hidden default elsewhere.
+- One realisation a stage, the plainest that is exact or converges to the exact value. The
+  library has no mode, preset or tuning knob: a count (bins, squares, lattice sizes) is an
+  argument with no hidden default elsewhere. A program may offer presets that only set such
+  counts; a count given by hand wins.
 - No scaling, clamp or renormalisation that makes a sum come out right. An identity that
   does not hold is a fault to find, and a check or a property that shows it is read until its cause is found.
 - Every real is a `Real` (`core/real.hpp`; single precision `fp32` is the type of use and the default, double precision `fp64` is for research and is built only with `-DBOLT_RESEARCH_FP64=ON`; the user picks `--dtype=fp32|fp64` at start-up);

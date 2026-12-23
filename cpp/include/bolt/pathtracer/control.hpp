@@ -135,9 +135,11 @@ namespace bolt {
         // The media along o + t d, 0 <= t <= t_max, in order (docs/implementation.md
         // 13): the medium where a flight of optical depth *depth scatters and its
         // distance *t; -1 when it passes them all, *depth then less what they consumed.
-        int flight(Vec3 o, Vec3 d, Real t_max, Real* depth, Real* t) const;
-        // The transmittance of the media along o + t d, 0 <= t <= t_max.
-        Real transmittance(Vec3 o, Vec3 d, Real t_max) const;
+        // A closed solid that transmits displaces them. `from`: where the line starts relative
+        // to the plane of its last event, whose surfaces it does not cross.
+        int flight(Vec3 o, Vec3 d, Real t_max, const Resume& from, Real* depth, Real* t) const;
+        // The transmittance of the media along o + t d, 0 <= t <= t_max, by the same rule.
+        Real transmittance(Vec3 o, Vec3 d, Real t_max, const Resume& from) const;
         // The event of a scattering in medium m at p, the line arriving along d.
         PathEvent scattering(int m, Vec3 p, Vec3 d) const;
         // A glTF surface's answers by its law (docs/implementation.md 13): a direction
@@ -214,6 +216,17 @@ namespace bolt {
         const std::vector<Frame>& frames() const { return frame_; }
 
     private:
+        // A part [from, to] of a line.
+        struct Stretch {
+            Real from = 0.0, to = 0.0;
+        };
+        // The parts of o + t d, t >= 0, inside a closed mesh that transmits, in order and disjoint. The line is in a
+        // mesh after a surface of it met from the front, until one met from behind; a mesh met first from behind
+        // held the start.
+        std::vector<Stretch> in_solids(Vec3 o, Vec3 d, const Resume& from) const;
+        // The parts of `whole` that no solid of `solids` holds.
+        static std::vector<Stretch> outside(Stretch whole, const std::vector<Stretch>& solids);
+
         // The lobes' normals (13.4) of triangle i at the point p hit along the viewer's wo.
         ShadingNormals normals_at(int i, Vec3 facing, Vec3 p, Vec3 wo) const;
         // The law at a non-transmitting event that the albedo alone does not answer (a glTF
@@ -237,6 +250,9 @@ namespace bolt {
         };
         std::vector<Group> groups_;
         std::vector<Vec3> mesh_lo_, mesh_hi_;
+        // Per mesh, whether a surface of it transmits; and whether a medium has such a mesh to go round.
+        std::vector<char> mesh_transmits_;
+        bool displaced_ = false;
         std::vector<int> loose_;
         std::vector<int> lights_;
         // Per triangle, its index in lights_, or -1.

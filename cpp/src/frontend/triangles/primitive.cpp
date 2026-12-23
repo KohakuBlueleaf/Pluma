@@ -119,6 +119,25 @@ namespace bolt {
         return true;
     }
 
+    Real triangle_solid_angle(const std::array<Vec3, 3>& p, Vec3 x) {
+        const Real h = dot(cross(p[1] - p[0], p[2] - p[0]), x - p[0]);
+        if (!(h > 0.0)) {
+            return 0.0;
+        }
+        std::array<Vec3, 3> v;
+        Real triple = h;
+        for (std::size_t i = 0; i < 3; ++i) {
+            const Vec3 to = p[i] - x;
+            const Real r = length(to);
+            v[i] = (1.0 / r) * to;
+            triple = triple / r;
+        }
+        const auto one_plus = [](Vec3 a, Vec3 b) { return 0.5 * dot(a + b, a + b); };
+        const Real area =
+            2.0 * std::atan2(triple, one_plus(v[0], v[1]) + one_plus(v[1], v[2]) + one_plus(v[2], v[0]) - 2.0);
+        return area > 0.0 ? area : Real(0.0);
+    }
+
     Vec3 triangle_point(const std::array<Vec3, 3>& p, Real u, Real v) {
         const Real su = std::sqrt(u);
         return (1.0 - su) * p[0] + (su * (1.0 - v)) * p[1] + (su * v) * p[2];

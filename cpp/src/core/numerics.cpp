@@ -252,6 +252,7 @@ namespace bolt {
             {"check_rough_tables", &Numerics::check_rough_tables, 2e-3, Single::same},
             {"check_glass_law", &Numerics::check_glass_law, 1e-12, Single::root},
             {"check_shading_law", &Numerics::check_shading_law, 1e-9, Single::root},
+            {"check_normal_map", &Numerics::check_normal_map, 1e-13, Single::multiple},
             {"polygon_vertex_merge", &Numerics::polygon_vertex_merge, 1e-14, Single::polygon_merge},
             {"convex_touch_overlap", &Numerics::convex_touch_overlap, 1e-12, Single::root},
             {"canonical_vertex_merge", &Numerics::canonical_vertex_merge, 1e-12, Single::polygon_merge},
@@ -298,6 +299,9 @@ namespace bolt {
             {"strata_count_tie", &Numerics::strata_count_tie, 1e-9, Single::root},
             {"strata_plane_reach", &Numerics::strata_plane_reach, 1e-12, Single::root},
             {"solve_stop", &Numerics::solve_stop, 1e-7, Single::root},
+            {"gaze_row_excess", &Numerics::gaze_row_excess, 1e-9, Single::root},
+            // 16 eps: a sum of a few weights of at most 1.
+            {"check_tent_sum", &Numerics::check_tent_sum, 16 * std::pow(Real(2), Real(-52)), Single::multiple},
             {"check_field_columns", &Numerics::check_field_columns, 1e-12, Single::root},
             {"check_field_moved", &Numerics::check_field_moved, 1e-12, Single::root},
             {"check_two_level", &Numerics::check_two_level, 1e-10, Single::root},
@@ -308,6 +312,11 @@ namespace bolt {
             {"check_legal_round", &Numerics::check_legal_round, 1e-12, Single::root},
             {"svd_orthogonal", &Numerics::svd_orthogonal, 1e-14, Single::multiple},
             {"field_key_same", &Numerics::field_key_same, 1e-12, Single::root},
+            // 4 eps. An own-frame length is p - c of a point and the cell's centre in the world: each of the two is
+            // rounded to eps / 2 of the largest coordinate W where the cell is put, so the length is off by eps W, and
+            // the lengths of two cells by 2 eps W; as much again for a point that was placed through a turn (two
+            // products and two sums more). Measured in a hall of 24 m: .4 eps W.
+            {"moved_length", &Numerics::moved_length, 4 * std::pow(Real(2), Real(-52)), Single::multiple},
             {"carry_pass_straight", &Numerics::carry_pass_straight, 1e-12, Single::root},
             {"channel_pad", &Numerics::channel_pad, 1e-9, Single::same},
             {"check_carry_ledger", &Numerics::check_carry_ledger, 1e-9, Single::root},
@@ -344,6 +353,12 @@ namespace bolt {
             {"march_singular", &Numerics::march_singular, 1e-9, Single::same},
             // 8 eps, four times the 2 eps of a dot product's rounding: 2^-49 under double precision (multiple).
             {"support_round", &Numerics::support_round, 0x1p-49, Single::multiple},
+            // In either type: the triangles of a flat mirror come from files in single precision, and 512 of its
+            // epsilon are some ten turns, each a few roundings of coordinates that may be ten times the distance.
+            {"unfound_same_place", &Numerics::unfound_same_place, 0x1p-14, Single::same},
+            {"unfound_flat", &Numerics::unfound_flat, 0.25, Single::same},
+            {"unfound_points", &Numerics::unfound_points, 1.0, Single::same},
+            {"unfound_near", &Numerics::unfound_near, 0.25, Single::same},
         };
 
         Numerics& in_force() {

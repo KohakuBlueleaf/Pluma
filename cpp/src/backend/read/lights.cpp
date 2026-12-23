@@ -2378,7 +2378,7 @@ namespace bolt {
     }
 
     Colour LightMaps::direct(int e, const Answer& a, Vec3 xw, Colour weight, std::uint64_t key, ReadStats* stats,
-                             const SkyEvent* sky) const {
+                             const SkyEvent* sky, const std::vector<int>* only) const {
         const UnifiedCell& E = carrier_.cell(e);
         Colour total{};
         if (!E.rays.kernel) {
@@ -2403,7 +2403,7 @@ namespace bolt {
         };
         // What the beams of this event share of the receiver's opaque triangles (7.2, local shadows).
         EventShadows shadows;
-        for (const int s : cells_) {
+        for (const int s : only != nullptr ? *only : cells_) {
             const UnifiedCell& S = carrier_.cell(s);
             BinWork work;
             if (formed) {

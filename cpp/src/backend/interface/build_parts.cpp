@@ -43,6 +43,40 @@ namespace bolt::interface_build {
         }
     }  // namespace
 
+    bool shared_part(const Interface& itf, const std::vector<AssemblyCell>& cells, CellFace a, CellFace b, Part* p) {
+        const int c = a.cell, f = a.face, c2 = b.cell, g = b.face;
+        const RegionFace fa = itf.regions[c].face(f);
+        const PlaneCoords pa = itf.plane(c, f);
+        const Real size = std::max(length(fa.eu), length(fa.ev));
+        const RegionFace fb = itf.regions[c2].face(g);
+        if (dot(fa.normal, fb.normal) > -1.0 + numerics().shared_normal_opposite) {
+            return false;
+        }
+        const Real gap = dot(fb.origin - fa.origin, fa.normal);
+        const Real sz = std::max(size, std::max(length(fb.eu), length(fb.ev)));
+        if (std::fabs(gap) > numerics().shared_plane_gap * sz) {
+            return false;
+        }
+        // The two faces' polygons intersected, in face a's (s, t).
+        Polygon across;
+        for (const Vec2 st : face_polygon(itf, cells, c2, g)) {
+            across.push_back(pa.coords(fb.point(st)));
+        }
+        Polygon shared = intersect_convex(face_polygon(itf, cells, c, f), counter_clockwise(across));
+        const PlaneCoords pb = itf.plane(c2, g);
+        const Real cap = numerics().shared_part_area * std::max(face_scale(pa), face_scale(pb));
+        if (!resolved(shared, pa, std::max(vertex_error(pa), vertex_error(pb)), cap)) {
+            return false;
+        }
+        p->shared = true;
+        p->cell_a = c;
+        p->face_a = f;
+        p->cell_b = c2;
+        p->face_b = g;
+        p->region = {shared};
+        return true;
+    }
+
     void shared_parts(Interface& itf, const std::vector<AssemblyCell>& cells) {
         const int R = static_cast<int>(cells.size());
         // Shared parts: coplanar faces of opposite normals, their polygons intersected. The
@@ -87,36 +121,10 @@ namespace bolt::interface_build {
             std::sort(pairs.begin(), pairs.end());
             for (const auto& [c, c2, f, g] : pairs) {
                 itf.counts.face_pairs += 1;
-                const RegionFace fa = itf.regions[c].face(f);
-                const PlaneCoords pa = itf.plane(c, f);
-                const Real size = std::max(length(fa.eu), length(fa.ev));
-                const RegionFace fb = itf.regions[c2].face(g);
-                if (dot(fa.normal, fb.normal) > -1.0 + numerics().shared_normal_opposite) {
-                    continue;
-                }
-                const Real gap = dot(fb.origin - fa.origin, fa.normal);
-                const Real sz = std::max(size, std::max(length(fb.eu), length(fb.ev)));
-                if (std::fabs(gap) > numerics().shared_plane_gap * sz) {
-                    continue;
-                }
-                // The two faces' polygons intersected, in face a's (s, t).
-                Polygon b;
-                for (const Vec2 st : face_polygon(itf, cells, c2, g)) {
-                    b.push_back(pa.coords(fb.point(st)));
-                }
-                Polygon shared = intersect_convex(face_polygon(itf, cells, c, f), counter_clockwise(b));
-                const PlaneCoords pb = itf.plane(c2, g);
-                const Real cap = numerics().shared_part_area * std::max(face_scale(pa), face_scale(pb));
-                if (!resolved(shared, pa, std::max(vertex_error(pa), vertex_error(pb)), cap)) {
-                    continue;
-                }
                 Part p;
-                p.shared = true;
-                p.cell_a = c;
-                p.face_a = f;
-                p.cell_b = c2;
-                p.face_b = g;
-                p.region = {shared};
+                if (!shared_part(itf, cells, {c, f}, {c2, g}, &p)) {
+                    continue;
+                }
                 itf.face_parts[itf.face_index(c, f)].push_back(static_cast<int>(itf.parts.size()));
                 itf.face_parts[itf.face_index(c2, g)].push_back(static_cast<int>(itf.parts.size()));
                 itf.parts.push_back(std::move(p));

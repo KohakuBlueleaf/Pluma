@@ -10,11 +10,13 @@
 #include <stdexcept>
 
 #include "region_content.hpp"
+#include "region_id.hpp"
 #include "bolt/frontend/triangles/footprint.hpp"
+#include "region_emission.hpp"
 #include "region_emitters.hpp"
 #include "region_medium.hpp"
+#include "region_solids.hpp"
 #include "surface_event.hpp"
-#include "bolt/core/keyed.hpp"
 #include "bolt/core/numerics.hpp"
 #include "bolt/geometry/region.hpp"
 #include "bolt/material/dielectric.hpp"
@@ -59,73 +61,6 @@ namespace bolt {
             return g;
         }
 
-        std::uint64_t bits(Real r) {
-            std::uint64_t w = 0;
-            std::memcpy(&w, &r, sizeof(Real));
-            return w;
-        }
-
-        // Equal for regions whose pieces and materials are equal in their own frames: what
-        // the field part's cache shares a build by (a hash of every number that decides
-        // the ray part).
-        std::uint64_t content_id(const Scene& scene, const RegionContent& content,
-                                 const std::optional<MediumLaw>& medium) {
-            std::uint64_t h = mix64(0x7472692d6b696e64ULL);
-            const auto add = [&h](std::uint64_t w) { h = mix64(h ^ w); };
-            const auto add_vec = [&](Vec3 v) {
-                add(bits(v.x));
-                add(bits(v.y));
-                add(bits(v.z));
-            };
-            for (const Piece& pc : content.pieces()) {
-                for (const Vec3& p : pc.p) {
-                    add_vec(p);
-                }
-                add(static_cast<std::uint64_t>(pc.face + 1));
-                add((pc.two_sided ? 1 : 0) | (pc.back_across ? 2 : 0));
-                if (pc.face >= 0) {
-                    for (const Vec2& s : pc.st) {
-                        add(bits(s.x));
-                        add(bits(s.y));
-                    }
-                }
-                const Material& m = scene.materials[static_cast<std::size_t>(pc.material)];
-                add_vec(m.rho);
-                add_vec(m.emitted);
-                add((m.mirror ? 1 : 0) | (m.gltf ? 2 : 0));
-                add(bits(m.metallic));
-                add(bits(m.roughness));
-                add(static_cast<std::uint64_t>(m.base_texture + 1));
-                // The material itself: every other number of it that the event reads (transmission,
-                // index, attenuation, the opacity law, the coat, the normal map) is the same for
-                // one material and no other; two materials of equal numbers only miss a share.
-                add(0x6d6174ULL + static_cast<std::uint64_t>(pc.material));
-                add(static_cast<std::uint64_t>(pc.mesh + 1));
-                if (pc.triangle >= 0) {
-                    // What the piece takes from its parent triangle: where it lies in it (a texture
-                    // of any kind, the corners' normals and tangents are interpolated there).
-                    const Triangle& t = scene.triangles[static_cast<std::size_t>(pc.triangle)];
-                    for (int k = 0; k < 3; ++k) {
-                        const std::size_t c = static_cast<std::size_t>(k);
-                        add_vec(t.p[c] - content.origin());
-                        add(bits(t.uv[c].x));
-                        add(bits(t.uv[c].y));
-                        add_vec(t.normal[c]);
-                        add_vec(t.tangent[c]);
-                        add(bits(t.tangent_w[c]));
-                    }
-                }
-            }
-            if (medium) {
-                for (const Real r : {medium->sigma, medium->g, medium->albedo.x, medium->albedo.y, medium->albedo.z,
-                                     medium->emitted.x, medium->emitted.y, medium->emitted.z}) {
-                    add(bits(r));
-                }
-                add(medium->sharp ? 1 : 0);
-            }
-            return h == 0 ? 1 : h;
-        }
-
     }  // namespace
 
     namespace {
@@ -142,11 +77,13 @@ namespace bolt {
         RegionContent content;
         std::shared_ptr<const EmitterSet> emitters;
         std::optional<MediumLaw> medium;
+        // What displaces the medium; null without one.
+        std::shared_ptr<const RegionSolids> solids;
         // By face, the sections of the glass bodies that reach it (a line entering inside one
         // is inside that body); whether any face has one.
         std::vector<std::vector<BodySection>> bodies;
         bool has_bodies = false;
-        std::uint64_t id = 0;
+        RegionId id;
         // This region's serial among every region ever made in the process (never reused, whatever the addresses):
         // the part of the event memo's key that says which region a handle belongs to.
         std::uint64_t serial = next_serial();
@@ -183,18 +120,20 @@ namespace bolt {
         }
 
         Parts(std::shared_ptr<const Scene> s, const std::vector<Piece>& pieces, Vec3 origin, CellGeometry geometry,
-              Real tolerance, const Medium* in_region, std::vector<std::vector<BodySection>> in_bodies)
+              Real tolerance, const std::vector<std::uint64_t>& texture_numbers, const Medium* in_region,
+              std::vector<std::vector<BodySection>> in_bodies)
             : scene(std::move(s)), content(met_both_sides(*scene, pieces), origin, std::move(geometry), tolerance,
                                            partial_pieces(*scene, pieces), cover_function(scene, origin)),
               emitters(std::make_shared<const EmitterSet>(*scene, content)),
               medium(in_region ? std::optional<MediumLaw>(medium_law(*in_region, content.geometry().K)) : std::nullopt),
-              bodies(std::move(in_bodies)), id(content_id(*scene, content, medium)) {
+              bodies(std::move(in_bodies)), id(region_id(*scene, content, medium, bodies, texture_numbers)) {
             for (const std::vector<BodySection>& face : bodies) {
                 has_bodies = has_bodies || !face.empty();
             }
-            const bool medium_emits =
-                medium && (medium->emitted.x > 0.0 || medium->emitted.y > 0.0 || medium->emitted.z > 0.0);
-            toward_gap = toward_gap_of(*scene, content, *emitters, medium_emits);
+            if (medium) {
+                solids = std::make_shared<const RegionSolids>(*scene, content.geometry(), origin);
+            }
+            toward_gap = toward_gap_of(*scene, content, *emitters, medium && emits(*medium));
         }
 
         // THE EVENT'S STATE, made once for an event and read by every later call on it: the surface met_surface
@@ -309,14 +248,18 @@ namespace bolt {
             Answer a;
             if (medium) {
                 // The medium cuts the line where its flight ends before its first meeting.
-                const Real flight = flight_of(*medium, line, start);
+                Real flight = flight_of(*medium, line, start);
+                if (solids->on_the_way() && flight < m.distance) {
+                    flight = solids->reached(start, line.direction, flight, m.distance);
+                }
+                a.drawn = medium->sigma > 0.0;
                 if (flight < m.distance) {
                     a.kind = Answer::Kind::EVENT;
                     a.distance = flight;
                     a.point = start + flight * line.direction;
                     a.handle = pack_scatter(a.point, line.direction);
                     a.lines = medium->sharp ? 1 : 0;
-                    if (medium->emitted.x > 0.0 || medium->emitted.y > 0.0 || medium->emitted.z > 0.0) {
+                    if (emits(*medium)) {
                         a.value = line.weight * medium->emitted;
                     }
                     a.visibility = {a.point, {}, {}, 1, 0};
@@ -384,13 +327,16 @@ namespace bolt {
             }
             const Frame side = side_frame(pc.frame, m.back);
             a.visibility = {m.point, side.m, side.m, m.back ? -1 : 1, static_cast<std::uint64_t>(m.piece)};
+            // A transmitting surface alone answers toward its other side (surface_kernel, surface_line_kernel).
+            a.front_side_only = !(mat.transmission > 0.0);
             return a;
         }
     };
 
     TriangleRegion::TriangleRegion(std::shared_ptr<const Scene> scene, int region, const std::vector<Piece>& pieces,
                                    int n, int K, std::vector<ConvexSet> blocked, Real plane_tolerance,
-                                   const Medium* medium, std::vector<std::vector<BodySection>> bodies) {
+                                   const std::vector<std::uint64_t>& texture_numbers, const Medium* medium,
+                                   std::vector<std::vector<BodySection>> bodies) {
         if (n < 1 || K < 1) {
             throw std::invalid_argument("TriangleRegion: n and K are counts of 1 or more");
         }
@@ -401,7 +347,7 @@ namespace bolt {
         const Vec3 origin = r.centre;
         parts_ = std::make_shared<const Parts>(
             scene, pieces, origin, region_geometry(r, origin, n, K, std::move(blocked), footprints(pieces, r)),
-            plane_tolerance, medium, std::move(bodies));
+            plane_tolerance, texture_numbers, medium, std::move(bodies));
     }
 
     LobeBudgetFn TriangleRegion::lobe_of() const {
@@ -553,6 +499,9 @@ namespace bolt {
                 c.source.toward_density_lower = [emitters](Vec3 x) { return emitters->density_lower(x); };
             }
         }
+        if (p->medium && emits(*p->medium)) {
+            c.source = with_medium(std::move(c.source), c.geometry, *p->medium, p->solids);
+        }
 
         c.rays.answer = [p](const Line& line, Receiver&) { return p->answer(line); };
         c.rays.line = [p](const Handle& h, int i, Vec2 u) {
@@ -595,12 +544,19 @@ namespace bolt {
             if (!(pass > 0.0)) {
                 return Colour{};
             }
-            const Real t =
-                pass * (p->medium ? transmittance(p->medium->sigma, p->content.length_inside(s)) : Real(1.0));
+            if (!p->medium) {
+                return Colour{pass, pass, pass};
+            }
+            const auto [t0, t1] = p->content.part_inside(s);
+            const Real way = p->solids->on_the_way() && t1 > t0 ? p->solids->outside(s.origin, s.direction, t0, t1)
+                                                                : p->content.length_inside(s);
+            const Real t = pass * transmittance(p->medium->sigma, way);
             return Colour{t, t, t};
         };
 
-        c.declaration.content = p->id;
+        c.declaration.content = p->id.content;
+        c.declaration.form = p->id.form;
+        c.declaration.lengths = p->id.lengths;
         c.declaration.gives = Gives::RAYS_ONLY;
         c.declaration.premise = "the field part is the framework's builder's, from the ray part";
         // An event: its ray lines (the law's branches, the coat's lobe, the straight pass of a

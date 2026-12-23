@@ -1,0 +1,62 @@
+// Demand goes back and the region grows (docs/gaze.md 4, 6).
+#pragma once
+
+#include <functional>
+#include <map>
+#include <set>
+
+#include "bolt/backend/gaze/instrument.hpp"
+#include "bolt/backend/gaze/look.hpp"
+#include "bolt/backend/gaze/transposed.hpp"
+
+namespace bolt::gaze {
+
+    // What the waves ask of the world: a cell's operator, called from several threads at once, and what the
+    // in-entries that look out in one wave see.
+    struct Transport {
+        std::function<const Asset&(int cell)> asset;
+        std::function<std::vector<std::vector<Relation>>(const std::vector<Looking>& looks)> look_out;
+    };
+
+    struct Region {
+        // The cells in the solve, in the order they joined, and the wave each joined in.
+        std::vector<int> cells;
+        std::map<int, int> joined;
+        // The cells where a line of the measurement has a broad event.
+        std::set<int> seen;
+        // The faces asked, and what each of their in-entries sees.
+        std::set<Face> asked;
+        std::map<Port, Relation> relations;
+        // The faces of cells in the solve that received demand and were not asked, with D(face).
+        std::map<Face, Real> stopped;
+        // The demand of every cell that received any, in the solve or not (then it is held).
+        std::map<int, CellDemand> demand;
+        int waves = 0;
+        // The last wave that released demand held from an earlier one: the comparison of section 6 begins there.
+        int fixed_since = 0;
+        // By wave: the r of section 6 of the shortest window that proves something; infinite where none does.
+        std::vector<Real> ratios;
+        // The bound of what was still on its way when the waves ended: the largest D of a face and
+        // of a cell not in the solve, with R (section 6) in the place of the demand.
+        Real rest = 0;
+        // H and B of section 6, in beams; the price it ended at.
+        Real held = 0, reads = 0, price = 0;
+        LookCounts looks;
+        long multiply_adds = 0;
+    };
+
+    // Throws std::runtime_error, with the last ratios, where the waves do not end within
+    // `counts.max_waves`. `Region::looks` is filled where the transport is a world's.
+    Region find_region(const Transport& transport, const Measurement& measurement, const GazeCounts& counts);
+    Region find_region(World& world, const Measurement& measurement, const GazeCounts& counts);
+
+    // Called once, after the first counts.still_waves waves in a row that left the region as it was, with the region as
+    // it stands (its cells, faces, relations and demand, and the wave it is of); the waves go on from there. The
+    // relations are handed over, and the region that find_region returns has only those made later.
+    using StandsStill = std::function<void(Region&& region)>;
+    Region find_region(const Transport& transport, const Measurement& measurement, const GazeCounts& counts,
+                       const StandsStill& stands_still);
+    Region find_region(World& world, const Measurement& measurement, const GazeCounts& counts,
+                       const StandsStill& stands_still);
+
+}  // namespace bolt::gaze

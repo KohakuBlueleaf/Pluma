@@ -39,9 +39,12 @@ namespace bolt {
             const Real u = keyed_uniform(line.key, 0, 0, PURPOSE_FLIGHT);
             const Real flight = -std::log(1.0 - u) / sigma;
             if (flight >= way) {
-                return box_pass(b, o, line.direction, line.weight);
+                Answer pass = box_pass(b, o, line.direction, line.weight);
+                pass.drawn = sigma > 0.0;
+                return pass;
             }
             Answer a;
+            a.drawn = sigma > 0.0;
             a.kind = Answer::Kind::EVENT;
             a.distance = flight;
             a.point = o + flight * line.direction;

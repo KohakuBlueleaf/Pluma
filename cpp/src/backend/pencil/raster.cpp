@@ -694,33 +694,10 @@ namespace bolt {
             std::shared_ptr<const std::unordered_map<PencilTriangleId, int, PencilTriangleIdHash>> index;
         };
 
-    }  // namespace
-
-    struct PencilWork::Impl {
-        // By whether the map is the lamp end's (0: not, 1: yes).
-        std::shared_ptr<const Shared> shared[2];
-    };
-
-    PencilWork::PencilWork() : impl(std::make_unique<Impl>()) {
-    }
-    PencilWork::~PencilWork() = default;
-
-    PencilMap map_by_raster(const Carrier& carrier, const Pencil& pencil, PencilCounts* counts, bool lamp_end,
-                            const PencilClip* clip, PencilWork* work, CameraRegions* camera) {
-        PencilMap map;
-        map.pencil = pencil;
-        map.mode = PencilMode::RASTER;
-        PencilCounts total;
-
-        // What the carrier alone makes (the lent triangles of every cell that lends, in the world by
-        // the cell's pose; their adjacency, once; the index of the triangles; the cells answered
-        // by lines) is made once for a PencilWork, and for the map alone without one or with a clip.
-        const bool cacheable = work != nullptr && clip == nullptr;
-        const int slot = lamp_end ? 1 : 0;
-        std::shared_ptr<const Shared> shared;
-        if (cacheable && work->impl->shared[slot]) {
-            shared = work->impl->shared[slot];
-        } else {
+        // The lent triangles of every cell that lends, in the world by the cell's pose; their adjacency; the index of
+        // the triangles; the cells answered by lines.
+        std::shared_ptr<const Shared> shared_of(const Carrier& carrier, bool lamp_end, const PencilClip* clip,
+                                                PencilCounts* counts) {
             auto made = std::make_shared<Shared>();
             std::vector<Flat>& flat = made->flat;
             std::vector<int>& unlent = made->unlent;
@@ -767,11 +744,50 @@ namespace bolt {
             }
             made->adjacency = build_adjacency(triangles);
             made->index = index;
-            total.edges_looked_up += made->adjacency.edges;
-            total.edges_shared += made->adjacency.shared;
-            shared = made;
+            counts->edges_looked_up += made->adjacency.edges;
+            counts->edges_shared += made->adjacency.shared;
+            return made;
+        }
+
+    }  // namespace
+
+    struct PencilWork::Impl {
+        // By whether the map is the lamp end's (0: not, 1: yes).
+        std::shared_ptr<const Shared> shared[2];
+    };
+
+    PencilWork::PencilWork() : impl(std::make_unique<Impl>()) {
+    }
+    PencilWork::~PencilWork() = default;
+
+    void PencilWork::prepare(const Carrier& carrier, bool lamp_end, PencilCounts* counts) {
+        std::shared_ptr<const Shared>& shared = impl->shared[lamp_end ? 1 : 0];
+        if (!shared) {
+            PencilCounts made;
+            shared = shared_of(carrier, lamp_end, nullptr, &made);
+            if (counts != nullptr) {
+                counts->add(made);
+            }
+        }
+    }
+
+    PencilMap map_by_raster(const Carrier& carrier, const Pencil& pencil, PencilCounts* counts, bool lamp_end,
+                            const PencilClip* clip, PencilWork* work, CameraRegions* camera) {
+        PencilMap map;
+        map.pencil = pencil;
+        map.mode = PencilMode::RASTER;
+        PencilCounts total;
+
+        // What the carrier alone makes is made once for a PencilWork, and for the map alone without one or with a clip.
+        const bool cacheable = work != nullptr && clip == nullptr;
+        const int slot = lamp_end ? 1 : 0;
+        std::shared_ptr<const Shared> shared;
+        if (cacheable && work->impl->shared[slot]) {
+            shared = work->impl->shared[slot];
+        } else {
+            shared = shared_of(carrier, lamp_end, clip, &total);
             if (cacheable) {
-                work->impl->shared[slot] = made;
+                work->impl->shared[slot] = shared;
             }
         }
         const std::vector<Flat>& flat = shared->flat;
