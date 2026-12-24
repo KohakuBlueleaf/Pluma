@@ -12,6 +12,7 @@
 #include <optional>
 #include <vector>
 
+#include "bolt/unified/lent_triangles.hpp"
 #include "bolt/unified/ray_part.hpp"
 
 namespace bolt {
@@ -66,24 +67,6 @@ namespace bolt {
         FIXED_TRANSMISSION,
     };
 
-    // A triangle lent for visibility, in the cell's frame.
-    struct LentTriangle {
-        std::array<Vec3, 3> p;
-        // Met from both sides (else only from the side its counter-clockwise normal
-        // looks out of).
-        bool two_sided = false;
-        // The cell's key of it (the key of a Visibility record).
-        std::uint64_t key = 0;
-        // A PARTLY COVERED surface (docs/implementation.md 13.5): a line that crosses it goes on
-        // straight with the share 1 - cover, so the visibility along a segment is the product of
-        // (1 - cover) over the surfaces it crosses. `cover` is the constant coverage (1: opaque); a
-        // surface whose coverage is not one constant over the triangle (an alpha-tested one, a
-        // textured alpha, one that does not pass straight) has `cover_varies`: a map cannot decide
-        // it and the one line of the general path does.
-        Real cover = 1.0;
-        bool cover_varies = false;
-    };
-
     // A perfect flat mirror piece (the cell's frame): the triangle, the weight (a channel
     // each) the reflected line carries, and the cell's key of it (the key of a Visibility
     // record).
@@ -100,6 +83,8 @@ namespace bolt {
         Vec3 normal{};
         // The radiance it emits toward the side its normal looks to.
         Colour radiance{};
+        // The surface covers a share of itself alone and emits that share of the radiance: it is not even.
+        bool covered = false;
     };
 
     // The certificate of a diffuse surface point (Ability::DIFFUSE_SURFACE_POINT). The vectors are unit
@@ -125,6 +110,14 @@ namespace bolt {
         Vec3 geometric_normal{};
         Vec3 law_normal{};
         Colour reflectance{};
+    };
+
+    // The normal (the cell's frame) about which the `kernel` of a surface's event takes its cosine: the kernel is 0
+    // below its plane and below that of the geometric normal. `lambert`: it is in proportion to that cosine and to
+    // nothing else. Zero: the cell does not say.
+    struct EventLaw {
+        Vec3 normal{};
+        bool lambert = false;
     };
 
     // A sample of a spatial observation, not a ray or a primitive. The cell supplies
@@ -174,7 +167,7 @@ namespace bolt {
         // The set flags, one bit an Ability.
         std::uint32_t flags = 0;
         // LENDS_TRIANGLES: the triangles.
-        std::vector<LentTriangle> triangles;
+        LentTriangles triangles;
         // FLAT_MIRRORS: the perfect flat mirror pieces.
         std::vector<FlatMirror> mirrors;
         // ANALYTIC_SOURCE: the emitters (their number is Source::analytic_count).
@@ -185,6 +178,8 @@ namespace bolt {
         // DIFFUSE_SURFACE_POINT: the certificate of the event of this handle, or nothing where the cell
         // gives none (never inferred by the asker from `density`, from `lines == 0` or from the normals).
         std::function<std::optional<DiffuseSurfacePoint>(const Handle&)> diffuse_point;
+        // By the event's handle. Empty: the cell never says.
+        std::function<EventLaw(const Handle&)> law;
 
         // DIFFUSE_SUPPORT only, indexed in the public triangles array.
         std::vector<Colour> diffuse_albedo;

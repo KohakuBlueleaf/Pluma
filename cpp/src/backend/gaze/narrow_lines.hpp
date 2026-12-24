@@ -10,14 +10,14 @@ namespace bolt::gaze {
     // What the lines were; their light goes to the taker.
     struct NarrowLight {
         Colour emitted{};
-        // `pilots`: the lines that only decided where the others go; the segments are of both.
-        long lines = 0, pilots = 0, segments = 0;
+        // `divided`: the lines of tiles that were divided further.
+        long lines = 0, divided = 0, segments = 0;
         // Sources::unfound and Sources::unfound_entered.
         std::vector<UnfoundLanding> unfound;
         std::vector<std::pair<Port, Colour>> unfound_entered;
     };
-    // Takes some lines of a source cell. They come in one order whatever the threads, a bounded number at a time,
-    // so that no run holds all its lines at once.
+    // Takes some lines of a source cell, their light weighed. They come in one order whatever the threads, a round of
+    // the lines at a time: what a line counts is known when the lines beside it have been followed.
     using TakeLines = std::function<void(int source, const std::vector<LightLine>& lines)>;
 
     // `world` and `region` as find_sources has them; `met` the cells in the solve; `by_lines` the lamps that

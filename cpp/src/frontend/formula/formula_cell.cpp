@@ -652,13 +652,17 @@ namespace bolt {
 
         // The key of a line's free flight: the line's own key with its start and direction (a
         // probe that gives several lines one key still draws a flight for each).
-        std::uint64_t flight_key(const Line& line, Vec3 origin) {
+        // The start is taken in the cell's own length `unit` and every number in steps of 1 / 65536 (keyed_word), so
+        // that the key changes neither with the unit of the scene's lengths nor with the rounding of a number.
+        std::uint64_t flight_key(const Line& line, Vec3 origin, Real unit) {
             std::uint64_t h = mix64(line.key);
-            for (const Real r : {origin.x, origin.y, origin.z, line.direction.x, line.direction.y, line.direction.z}) {
-                h = mix64(h ^ bits_of(r));
+            for (const Real r : {origin.x / unit, origin.y / unit, origin.z / unit, line.direction.x, line.direction.y,
+                                 line.direction.z}) {
+                h = mix64(h ^ keyed_word(r));
             }
             return h;
         }
+
 
         // The region is a convex polyhedron of the geometry's faces.
         // The ends [lo, hi] of the part of the segment inside the region (hi <= lo: none).
@@ -1351,7 +1355,7 @@ namespace bolt {
                 a.patch = p;  // it answers light toward a direction, not by branches alone
             }
             if (narrow != 0) {
-                const std::uint64_t key = flight_key(line, a.point);
+                const std::uint64_t key = flight_key(line, a.point, st.lines.geometry.reach());
                 a.handle.shift = {keyed_uniform(key, 0, 0, PURPOSE_LATTICE_U),
                                   keyed_uniform(key, 0, 0, PURPOSE_LATTICE_V)};
                 a.drawn = true;
@@ -1475,7 +1479,9 @@ namespace bolt {
                                    : line.origin;
             // The free flight is drawn in OPTICAL length (the medium does not exist inside a closed solid
             // that transmits): its geometric distance is the optical one plus the solids' intervals before it.
-            Real flight = flight_distance(keyed_uniform(flight_key(line, start), 0, 0, PURPOSE_FLIGHT), sigma_medium);
+            Real flight = flight_distance(
+                keyed_uniform(flight_key(line, start, state->lines.geometry.reach()), 0, 0, PURPOSE_FLIGHT),
+                sigma_medium);
             std::vector<std::pair<Real, Real>> solids;
             state->solid_intervals(start, line.direction, std::max<Real>(a.distance, 0.0), &solids);
             for (const auto& interval : solids) {

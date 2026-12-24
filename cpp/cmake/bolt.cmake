@@ -49,6 +49,17 @@ function(bolt_check path name)
     add_test(NAME ${name} COMMAND check_${name})
 endfunction()
 
+# A check of single precision (checks/<PATH>/<name>.cpp, executable check_<name>, test <name>): the same as bolt_check
+# in the type of use, which every build has.
+function(bolt_check_single path name)
+    add_executable(check_${name} checks/${path}/${name}.cpp)
+    bolt_suffixed(deps fp32 ${ARGN})
+    bolt_precision(check_${name} fp32)
+    target_include_directories(check_${name} PRIVATE ${BOLT_ROOT}/checks)
+    target_link_libraries(check_${name} PRIVATE bolt_core_fp32 ${deps})
+    add_test(NAME ${name} COMMAND check_${name})
+endfunction()
+
 # A program, one a stage (apps/<PATH>/<name>.cpp); it writes under cpp/out/. Built for
 # each type of BOLT_TYPES (<name>.fp32, and <name>.fp64 with BOLT_RESEARCH_FP64=ON); <name>
 # is the launcher (apps/common/launcher.cpp).

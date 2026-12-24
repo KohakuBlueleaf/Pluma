@@ -8,6 +8,7 @@
 #include "bolt/backend/carry/camera.hpp"
 #include "bolt/backend/pencil/regions.hpp"
 #include "bolt/backend/pencil/visibility_map.hpp"
+#include "bolt/backend/read/pixel_cut.hpp"
 #include "bolt/backend/read/reader.hpp"
 
 namespace bolt {
@@ -44,6 +45,8 @@ namespace bolt {
         std::vector<RegionEntry> entries;
         std::vector<int> field_only;
         Reader::SkyFirstEvents sky;
+        // What cuts a line's pixel.
+        PixelCutter cutter;
     };
 
 }  // namespace bolt

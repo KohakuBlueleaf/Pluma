@@ -115,22 +115,26 @@ namespace bolt {
         link(1, &dark_in);
     }
 
-    void Reconstruction::join_lit(const std::vector<int>& in_global, const std::vector<int>& out_global,
-                                  const std::vector<char>& dark) {
-        if (dark.empty()) {
+    void Reconstruction::join_lit(const FieldSolution& solution, const EntryNumbering& numbering, std::size_t cell) {
+        if (solution.by_cell.empty() && solution.dark.empty()) {
             return;
         }
-        const auto by_piece = [&](const std::vector<EntryGroup>& groups, const std::vector<int>& global) {
+        const CellSolution* const own = solution.by_cell.empty() ? nullptr : solution.by_cell[cell].get();
+        const auto by_piece = [&](const std::vector<EntryGroup>& groups, bool in) {
             std::vector<char> out(groups.size(), 1);
             for (std::size_t p = 0; p < groups.size(); ++p) {
-                for (int k = 0; k < groups[p].count; ++k) {
-                    const int unknown = global[static_cast<std::size_t>(groups[p].first + k)];
-                    out[p] = out[p] && dark[static_cast<std::size_t>(unknown)];
+                for (int k = groups[p].first; out[p] != 0 && k < groups[p].first + groups[p].count; ++k) {
+                    const auto entry = static_cast<std::size_t>(k);
+                    const bool dark = solution.by_cell.empty()
+                                          ? solution.dark[static_cast<std::size_t>(
+                                                in ? numbering.in(cell, entry) : numbering.out(cell, entry))] != 0
+                                          : own == nullptr || (in ? own->dark_in(k) : own->dark_out(k));
+                    out[p] = dark ? 1 : 0;
                 }
             }
             return out;
         };
-        set_dark(by_piece(entries_.in_group, in_global), by_piece(entries_.out_group, out_global));
+        set_dark(by_piece(entries_.in_group, true), by_piece(entries_.out_group, false));
     }
 
     void Reconstruction::link(int side, const std::vector<char>* dark) {

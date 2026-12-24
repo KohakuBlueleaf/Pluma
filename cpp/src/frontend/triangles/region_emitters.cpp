@@ -463,6 +463,7 @@ namespace bolt {
                 a.vertices.assign(e.p.begin(), e.p.end());
                 a.normal = e.normal;
                 a.radiance = e.radiance;
+                a.covered = static_cast<bool>(e.cover);
                 abilities->emitters.push_back(std::move(a));
             }
         }

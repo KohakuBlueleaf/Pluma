@@ -23,6 +23,8 @@ namespace bolt::gaze {
         Vec3 normal{};  // outward: light enters against it
         // The lines it asks for.
         Real lines = 0;
+        // The largest share of the light entering by it that a sharp surface sends on.
+        Real turns = 0;
     };
 
     class PencilSheet {

@@ -71,6 +71,7 @@ namespace bolt {
     //                                                   h the half-extents)
     //   polyhedron NAME F                               a convex region of F faces,
     //   face n_x n_y n_z p_x p_y p_z u_x u_y u_z        followed by F face lines
+    //   group SET PREFIX                               the regions named PREFIX/... as one group of the set
     //   camera e_x e_y e_z t_x t_y t_z FOV_Y_DEGREES    the camera, when the file has none
     //   environment r g b                               the environment's radiance
     //   point x y z r g b                               a point light (intensity)
@@ -79,6 +80,7 @@ namespace bolt {
     //   material NAME KEY values...                     an override (MaterialOverride)
     struct RegionFile {
         std::vector<Region> regions;
+        std::vector<RegionGroup> groups;
         bool has_camera = false;
         Vec3 eye, target;
         Real fov_y_degrees = 0.0;

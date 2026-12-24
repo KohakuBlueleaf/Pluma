@@ -3,6 +3,7 @@
 
 #include <functional>
 #include <map>
+#include <memory>
 #include <set>
 
 #include "bolt/backend/gaze/instrument.hpp"
@@ -18,6 +19,8 @@ namespace bolt::gaze {
         std::function<std::vector<std::vector<Relation>>(const std::vector<Looking>& looks)> look_out;
     };
 
+    struct AtCut;
+
     struct Region {
         // The cells in the solve, in the order they joined, and the wave each joined in.
         std::vector<int> cells;
@@ -27,6 +30,14 @@ namespace bolt::gaze {
         // The faces asked, and what each of their in-entries sees.
         std::set<Face> asked;
         std::map<Port, Relation> relations;
+        // By cell with merged pieces: by in-entry the first of its group, under which the group's relation stands; -1
+        // for an entry by itself (docs/gaze.md 13).
+        std::map<int, std::vector<int>> first_of_group;
+        // By cell in the solve what stands of its unknowns, where the operator is taken by blocks; empty: every
+        // unknown. Such a region has no demand of the cells that are not in the solve.
+        std::map<int, std::shared_ptr<const AtCut>> cuts;
+        // The faces with merged pieces, and those asked that a row of the measurement names, which have none.
+        std::size_t merged_faces = 0, named_faces = 0;
         // The faces of cells in the solve that received demand and were not asked, with D(face).
         std::map<Face, Real> stopped;
         // The demand of every cell that received any, in the solve or not (then it is held).
@@ -43,6 +54,14 @@ namespace bolt::gaze {
         Real held = 0, reads = 0, price = 0;
         LookCounts looks;
         long multiply_adds = 0;
+        // How often a cell took rows of its own back because something was told apart (section 13).
+        long taken_back = 0;
+
+        // The entry under which the relation of an in-entry stands, whether that is a group's, and the relation (null:
+        // it has none).
+        Port row_of(Port in) const;
+        bool merged(Port in) const;
+        const Relation* relation_of(Port in) const;
     };
 
     // Throws std::runtime_error, with the last ratios, where the waves do not end within

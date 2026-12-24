@@ -185,7 +185,7 @@ namespace bolt {
                     ++n.pairs_left_out;
                     continue;
                 }
-                const Real tol = numerics().edge_depth_tolerance * std::max(Real(1), std::abs(depth));
+                const Real tol = numerics().edge_depth_tolerance * std::abs(depth);
                 zlo = std::min(zlo, pos[axis]);
                 zhi = std::max(zhi, pos[axis]);
                 tlo = std::min(tlo, tol);

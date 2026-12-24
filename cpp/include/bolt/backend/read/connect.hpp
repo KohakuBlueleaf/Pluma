@@ -42,8 +42,9 @@ namespace bolt {
         // part has its own draws) gives for u, at the event `a` of cell `e` (world point xw), for a line of weight
         // `weight`: weight x kernel x transmittance x radiance over the density (0 when
         // the connection is not made). `key` keys the choice at an edge.
+        // `clear`: it is known that nothing stands in the way, and no line is sent.
         Colour connection(int e, const Answer& a, Vec3 xw, Colour weight, std::uint64_t key, std::size_t k, Vec2 u,
-                          ReadStats* stats) const;
+                          ReadStats* stats, bool clear = false) const;
 
         // The light of the source's BROAD part (`Source::toward_broad`) at the event, per unit weight: the mean of
         // `n` connections toward points of a rank-one lattice shifted by `shift` (a keyed pair in [0,1)^2); n is a
@@ -57,11 +58,12 @@ namespace bolt {
         Colour discrete_slots(int e, const Answer& a, Vec3 xw, std::uint64_t key, std::size_t k, Vec2 u,
                               ReadStats* stats) const;
 
-    private:
-        // The connection to the point `t` that a source's `toward` or `toward_broad` gave (density, point, radiance).
+        // The connection to the point `t` of the source of cell `s`, as its `toward` or `toward_broad` gives one
+        // (density, point, radiance).
         Colour connect_to(int e, const Answer& a, Vec3 xw, Colour weight, std::uint64_t key, int s,
-                          const SourceToward& t, ReadStats* stats) const;
+                          const SourceToward& t, ReadStats* stats, bool clear = false) const;
 
+    private:
         const Carrier& carrier_;
         const front::SkySeen* seen_;
         std::vector<int> sources_;

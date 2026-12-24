@@ -223,18 +223,15 @@ namespace bolt {
         };
     }  // namespace
 
-    void raster_regions(const Carrier& carrier, const PencilView& view, CameraRegions& regions,
-                        std::vector<PencilHit>& hits, PencilCounts& counts) {
+    void raster_regions(const Carrier& carrier, const PencilView& view, const std::vector<int>& met,
+                        CameraRegions& regions, std::vector<PencilHit>& hits, PencilCounts& counts) {
         regions.entries.clear();
         std::vector<Region> cells;
-        for (int c = 0; c < carrier.count(); ++c) {
+        for (const int c : met) {
             const UnifiedCell& cell = carrier.cell(c);
             const bool map = meets_at_face(cell);
             const bool field = cell.rays.present() && cell.declaration.gives == Gives::FIELD_ONLY;
             if (!map && !field && cell.rays.present()) {
-                continue;
-            }
-            if (!cell.geometry.has_region()) {
                 continue;
             }
             Region r{c, map, field, {}};

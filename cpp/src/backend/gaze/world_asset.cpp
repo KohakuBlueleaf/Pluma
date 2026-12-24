@@ -12,6 +12,7 @@
 #include "bolt/backend/carry/rays_from_field.hpp"
 #include "bolt/core/numerics.hpp"
 #include "bolt/core/squares.hpp"
+#include "operator_levels.hpp"
 #include "world_own_lines.hpp"
 #include "world_rings.hpp"
 #include "world_shut.hpp"
@@ -373,6 +374,7 @@ namespace bolt::gaze {
     std::shared_ptr<const Asset> make_asset(const UnifiedCell& cell, int number, CellEntries entries,
                                             const FieldBuildCounts& builder) {
         auto asset = std::make_shared<Asset>();
+        asset->levels = std::make_shared<const LazyLevels>();
         asset->entries = std::move(entries);
         const CellEntries& e = asset->entries;
         FieldPart part;

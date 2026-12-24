@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "bolt/core/colour.hpp"
+#include "bolt/core/vec.hpp"
 #include "bolt/unified/field_part.hpp"
 
 namespace bolt::gaze {
@@ -66,9 +67,9 @@ namespace bolt::gaze {
         bool turned_at_home = false;
     };
 
-    // The right-hand side of (LOOK) for one asked in-entry. The emission of a cell seen is not in it:
-    // that is the sources' (section 7), who also decide which of `emitted` counts. `sky_by_lines`: what
-    // the lines found of the sky.
+    // The right-hand side of (LOOK) for one asked in-entry, or for a group of them (section 13), whose first `in` is.
+    // The emission of a cell seen is not in it: that is the sources' (section 7), who also decide which of `emitted`
+    // counts. `sky_by_lines`: what the lines found of the sky.
     struct Relation {
         Port in;
         std::vector<Seen> seen;
@@ -83,6 +84,14 @@ namespace bolt::gaze {
         int tried = 0, went_on = 0;  // the lines of section 5
     };
 
+    // What stands of a cell's unknowns where blocks of them are one (section 13): the nodes of the trees over its
+    // pieces, as in-entries and as out-entries, and over the places of each private set, ascending.
+    struct CellCut {
+        std::vector<int> in, out;
+        std::vector<std::vector<int>> sets;
+        bool operator==(const CellCut&) const = default;
+    };
+
     // The counts and the two prices a program gives; none has a default elsewhere.
     struct GazeCounts {
         // The price of asking a face, in beams, where it starts (section 4), and what may be held in the end
@@ -91,6 +100,10 @@ namespace bolt::gaze {
         Real held_most = 0;
         // The demand one line stands for (section 5).
         Real line_price = 0;
+        // What is told apart (section 13), in a world with a tree: the place that sees directly and the angle of its
+        // pixel, at which a node or a block of squares is one. 0: everything is told apart.
+        Vec3 eye{};
+        Real pixel = 0;
         // The most lines tried for an entry before it is said to have none that goes on.
         int max_tries = 0;
         // The width of a beam of the instrument in degrees, and the lines a side of a beam.

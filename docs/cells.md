@@ -62,6 +62,30 @@ an independent truth (a property program under `apps/frontend/<kind>/properties/
 that a stage is right). The build finds a new folder under `src/frontend/` by itself (`cpp/CMakeLists.txt` globs
 `src/frontend/*/CMakeLists.txt`); no line is added to a list of areas.
 
+## The group: many cells that answer as one
+
+`frontend/group` makes one cell of cells that lie in one box. It is made by lines inside the box
+(`cpp/src/frontend/group/group_lines.cpp`): regular in place and direction over every entry of the box's faces, each followed from cell to
+cell until it leaves or is absorbed; at an event one way goes on, drawn by what each sends. Its answer to a line has two parts, never mixed:
+
+- **straight**: the share `tau` of the lines at that place and direction that meet nothing. The line goes on with its own direction and
+  the weight `tau`. One number an entry of a fine lattice (8 x 8 places and 8 x 8 direction squares a face to begin with), so it may be fine.
+- **scattered**: all that met anything, with all its bounces inside: a table `S` from in-entries to out-entries, coarse (`n` 2, `K` 4). Of
+  a line the share `1 - tau` at its own place is scattered, and the table says where it goes.
+
+The straight share of a coarse entry is the mean of its fine ones, for they are the same lines; what enters is what leaves straight, what
+leaves scattered and what stays, to rounding. `S` is reciprocal in the measure by construction: every line that goes from `i` to `o` is also
+one from the reverse of `o` to the reverse of `i`, and each counts half. A single column of `S` is therefore right to the noise of the lines;
+the sum over all is exact. Nothing is clamped or scaled.
+
+What leaves scattered is a private unknown of the cell, one for each out-entry of the table: `p = S x`, and it leaves whole. A line of
+RADIANCE is so answered by a PASS of weight `tau` with a row of one item, as a line through a medium is; a line of LIGHT by the same PASS
+with a row on what it brings. Where no row is wanted, one of the two is drawn. A connection takes `tau` where it enters. The cell lends no
+triangles: a map of a lamp is not sure behind it and asks a line. A cell with a source is never put into a group, and a line cannot start
+inside a closed one.
+
+A scene names sets of groups in its regions file ([`scenes.md`](scenes.md)); `render_gaze` closes one with `groups=SET`.
+
 ## How a scene names a kind
 
 A scene (`cpp/include/bolt/scene/types.hpp`) names no kind. `cpp/include/bolt/frontend/triangles/scene_unified.hpp`

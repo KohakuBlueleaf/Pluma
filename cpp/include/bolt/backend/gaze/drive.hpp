@@ -34,12 +34,18 @@ namespace bolt::gaze {
     struct Light {
         // The cells that light reached: one of the solve that is not here was never touched.
         std::map<int, CellLight> cells;
+        // Of them those whose light is by the blocks that stand, not by unknown (docs/gaze.md 13): an unknown asks its
+        // block (light_on, CellSolution).
+        std::map<int, std::shared_ptr<const AtCut>> blocks;
         int waves = 0;
         std::vector<WaveCount> by_wave;
         // The bound of what is left out of an unknown, over the light it has: the largest of all.
         Real rest = 0;
         long multiply_adds = 0, unknowns_touched = 0;
     };
+
+    // The light on a cell by its unknowns; empty vectors where none reached it.
+    CellLight light_on(const Asset& asset, const Light& light, int cell);
 
     // By wave, as text: the unknowns still changing, in percent of all that light reached.
     std::string still_changing(const Light& light);

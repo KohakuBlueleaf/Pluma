@@ -20,9 +20,9 @@ namespace bolt::gaze {
         // Whether an entry takes what comes through in the field from a cell that has joined since: connections had
         // brought the light of lamps and of the sky past it (docs/gaze.md 7), and now what leaves that cell brings it.
         bool passed_by_newcomer(Port in, const Region& before, const Region& region) {
-            const auto found = region.relations.find(in);
-            return found != region.relations.end() && found->second.by == Through::FIELD &&
-                   std::any_of(found->second.seen.begin(), found->second.seen.end(), [&](const Seen& s) {
+            const Relation* const relation = region.relation_of(in);
+            return relation != nullptr && relation->by == Through::FIELD &&
+                   std::any_of(relation->seen.begin(), relation->seen.end(), [&](const Seen& s) {
                        return before.joined.count(s.out.cell) == 0 && region.joined.count(s.out.cell) > 0;
                    });
         }
@@ -87,6 +87,7 @@ namespace bolt::gaze {
         // A region of these pieces alone; its relations are lent by the whole one.
         Region part;
         part.joined = region->joined;  // which cells bring what they let through
+        part.first_of_group.swap(region->first_of_group);
         long pieces = 0;
         for (std::size_t k = 0; k < changed.size(); ++k) {
             if (changed[k].empty()) {
@@ -106,15 +107,17 @@ namespace bolt::gaze {
                 const EntryGroup& group = asset.entries.in_group[static_cast<std::size_t>(p)];
                 for (int i = group.first; i < group.first + group.count; ++i) {
                     demand.in[static_cast<std::size_t>(i)] = whole[static_cast<std::size_t>(i)];
-                    part.relations.insert(region->relations.extract(Port{cell, i}));
+                    part.relations.insert(region->relations.extract(part.row_of({cell, i})));
                 }
             }
         }
         if (pieces == 0) {
+            part.first_of_group.swap(region->first_of_group);
             return 0;
         }
         const Sources anew = entry_sources(world, part, counts);
         region->relations.merge(part.relations);
+        region->first_of_group.swap(part.first_of_group);
         for (std::size_t k = 0; k < changed.size(); ++k) {
             if (changed[k].empty()) {
                 continue;
@@ -141,6 +144,16 @@ namespace bolt::gaze {
         };
         const int threads = omp_get_max_threads();
         LitRegion lit;
+        if (counts.pixel > 0 && world.tree() != nullptr) {
+            // What stands may change until the waves have ended: the sources wait for it.
+            lit.region = find_region(world, measurement, counts);
+            lit.region_seconds = seconds(start);
+            const auto found = Clock::now();
+            lit.sources = entry_sources(world, lit.region, counts);
+            add_lines(world, lit.region, counts, &lit.sources);
+            lit.sources_seconds = seconds(found);
+            return lit;
+        }
         Region before;
         std::unique_ptr<World> beside;
         std::future<Sources> laid;  // it waits for its thread before the two above go

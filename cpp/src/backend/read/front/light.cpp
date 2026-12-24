@@ -1,5 +1,7 @@
 #include "bolt/backend/read/front/light.hpp"
 
+#include "bolt/backend/read/entry_light.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -31,9 +33,10 @@ namespace bolt::front {
     Light::Light(const Carrier& cells, const LightInputs& inputs, const ReadOptions& options)
         : in_(inputs), scene_(*inputs.scene), reconstruct_(options.reconstruct), edge_(options.edge),
           cells_(static_cast<std::size_t>(cells.count())) {
-        if (in_.unfound != nullptr && (in_.unfound->field.products.size() != cells_.size() ||
-                                       in_.unfound->field.u.size() != in_.solution->u.size() ||
-                                       in_.unfound->field.xu.size() != in_.solution->xu.size())) {
+        if (in_.unfound != nullptr &&
+            (in_.unfound->field.products.size() != cells_.size() ||
+             in_.unfound->field.u.size() != in_.unfound->field.xu.size() ||
+             in_.unfound->field.u.size() != static_cast<std::size_t>(scene_.numbering.unknown_count))) {
             throw std::invalid_argument("front: the light no line can find is given in the form of the solution");
         }
         for (std::size_t c = 0; c < cells_.size(); ++c) {
@@ -59,19 +62,25 @@ namespace bolt::front {
             if (from.geometry.has_region()) {
                 cell.geometry = from.geometry;
                 cell.locator = std::make_unique<EntryLocator>(cell.geometry, scene_.cell_entries[c]);
-                cell.reconstruction = std::make_unique<Reconstruction>(cell.geometry, scene_.cell_entries[c]);
-                cell.reconstruction->join_lit(scene_.numbering.in_global[c], scene_.numbering.out_global[c],
-                                              in_.solution->dark);
             }
         }
     }
 
-    Colour Light::radiance(const std::vector<Colour>& field, std::size_t cell, bool in, int local) const {
+    const Reconstruction& Light::reconstruction(std::size_t c) const {
+        const Cell& cell = cells_[c];
+        std::call_once(cell.once, [&] {
+            auto made = std::make_unique<Reconstruction>(cell.geometry, scene_.cell_entries[c]);
+            made->join_lit(*in_.solution, scene_.numbering, c);
+            cell.built = std::move(made);
+        });
+        return *cell.built;
+    }
+
+    Colour Light::radiance(const FieldSolution& field, std::size_t cell, bool in, int local) const {
         const auto l = static_cast<std::size_t>(local);
-        const EntryNumbering& num = scene_.numbering;
         const CellEntries& e = scene_.cell_entries[cell];
-        const int global = in ? num.in_global[cell][l] : num.out_global[cell][l];
-        return (1.0 / (in ? e.in_measure[l] : e.out_measure[l])) * field[static_cast<std::size_t>(global)];
+        return (1.0 / (in ? e.in_measure[l] : e.out_measure[l])) *
+               (in ? in_light(field, scene_.numbering, cell, local) : out_light(field, scene_.numbering, cell, local));
     }
 
     LineAnswer Light::read(const Record& record, std::size_t line, const Control* control, ReadStats& stats) const {
@@ -231,7 +240,6 @@ namespace bolt::front {
                                const std::vector<Product>& products, ReadStats& stats) const {
         const auto c = static_cast<std::size_t>(row.cell);
         RowValue out;
-        const Cell& cell = cells_[c];
         const EntryNumbering& num = scene_.numbering;
         const CellEntries& entries = scene_.cell_entries[c];
         const Real inf = std::numeric_limits<Real>::infinity();
@@ -257,29 +265,30 @@ namespace bolt::front {
                     break;
                 }
                 case SetKind::PRIVATE:
-                    value = field.u[static_cast<std::size_t>(num.private_first[c][set] + u.index)];
+                    value = held_light(field, num, c, u.set.index, u.index);
                     break;
                 case SetKind::OUT:
-                    out.field = out.field + weight * field.u[static_cast<std::size_t>(num.out_global[c][index])];
+                    out.field = out.field + weight * out_light(field, num, c, u.index);
                     continue;
                 case SetKind::IN: {
-                    const Colour one = field.xu[static_cast<std::size_t>(num.in_global[c][index])];
+                    const Colour one = in_light(field, num, c, u.index);
                     const Real nu = entries.in_measure[index];
                     const int piece = entries.in_ref[index].piece;
                     Vec2 st, square;
-                    cell.reconstruction->reading_line(u.index, row.point, &st, &square);
-                    cell.reconstruction->weights(true, piece, st, square, &terms);
+                    const Reconstruction& around = reconstruction(c);
+                    around.reading_line(u.index, row.point, &st, &square);
+                    around.weights(true, piece, st, square, &terms);
                     if (terms.empty()) {
                         out.field = out.field + weight * one;
                         continue;
                     }
-                    const auto at = [&](int local) { return radiance(field.xu, c, true, local); };
+                    const auto at = [&](int local) { return radiance(field, c, true, local); };
                     const Colour own = (1.0 / nu) * one;
                     Colour range{};
                     for (const Reconstruction::Term& t : terms) {
                         range = larger(range, absolute(at(t.local) - own));
                     }
-                    const Colour read = nu * cell.reconstruction->value(true, piece, st, square, edge_, at);
+                    const Colour read = nu * around.value(true, piece, st, square, edge_, at);
                     out.field = out.field + weight * (reconstruct_ ? read : one);
                     out.delta = out.delta + weight * (read - one);
                     out.span = out.span + absolute(weight) * (nu * range);
@@ -305,12 +314,13 @@ namespace bolt::front {
         if (local < 0) {
             return false;
         }
-        const auto at = [&](int l) { return radiance(field.u, c, false, l); };
+        const auto at = [&](int l) { return radiance(field, c, false, l); };
         const int piece = scene_.cell_entries[c].out_ref[static_cast<std::size_t>(local)].piece;
-        const Vec2 square = cell.reconstruction->square_point(f.face, f.out);
+        const Reconstruction& around = reconstruction(c);
+        const Vec2 square = around.square_point(f.face, f.out);
         const Colour one = at(local);
         std::vector<Reconstruction::Term> terms;
-        cell.reconstruction->weights(false, piece, f.st, square, &terms);
+        around.weights(false, piece, f.st, square, &terms);
         if (terms.empty()) {
             *value = scale * one;
             return true;
@@ -319,7 +329,7 @@ namespace bolt::front {
         for (const Reconstruction::Term& t : terms) {
             range = larger(range, absolute(at(t.local) - one));
         }
-        const Colour read = cell.reconstruction->value(false, piece, f.st, square, edge_, at);
+        const Colour read = around.value(false, piece, f.st, square, edge_, at);
         if (tally != nullptr) {
             tally->delta = tally->delta + scale * (read - one);
             tally->span = tally->span + scale * range;

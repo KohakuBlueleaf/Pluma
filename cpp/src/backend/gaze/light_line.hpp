@@ -88,13 +88,18 @@ namespace bolt::gaze {
         long segments = 0;
     };
 
+    // A line from `start` sent the ways of some landings of one line, by one walk that parts where they do: where it
+    // comes to each landing's cell. None where it goes another way. The cells are asked by `met`, as the line that
+    // landed asked them.
+    std::vector<std::optional<LightAt>> follow_ways(const Carrier& carrier, const MetCellOf& met,
+                                                    const LightStart& start,
+                                                    const std::vector<const Landing*>& landings, int line_steps);
+
+    // The light of the line times `weight`: a line that is one of several estimates of the same light.
+    void weigh(LightLine* line, Real weight);
+
     // The weight below which a branch is cut, and that below which it goes on by a draw (`branch_target`), are
     // relative to the weight the line started with.
-    // A line from `start` sent the way of a landing: where it comes to that landing's cell. None where it goes another
-    // way. The cells are asked by `met`, as the line that landed asked them.
-    std::optional<LightAt> follow_way(const Carrier& carrier, const MetCellOf& met, const LightStart& start,
-                                      const Landing& landing, int line_steps);
-
     LightLine follow_light(const Carrier& carrier, const MetCellOf& met, const LightStart& start, int line_steps,
                            Real branch_target);
 

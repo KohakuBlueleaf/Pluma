@@ -15,6 +15,7 @@ namespace bolt::gaze {
         int piece = -1;
         // D of section 4 for this piece alone, the largest channel.
         Real demand = 0;
+        // Those near it, or near the block it stands in (docs/gaze.md 13), whose row brings them.
         std::set<int> near;
     };
 
@@ -33,7 +34,7 @@ namespace bolt::gaze {
 
         // The faces of the cells in the solve that have any demand, by cell and face.
         const std::vector<LitFace>& faces() const { return faces_; }
-        // Whether the lamp's cell is near the piece of the in-entry.
+        // Whether the lamp's cell is near the piece of the in-entry, or its block.
         bool near(Port in, int lamp) const;
 
     private:

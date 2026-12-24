@@ -4,12 +4,14 @@
 
 #include <cstdint>
 #include <functional>
+#include <mutex>
 #include <vector>
 
 #include "bolt/backend/carry/carrier.hpp"
 #include "bolt/backend/carry/goes_on.hpp"
 #include "bolt/backend/carry/unfound.hpp"
 #include "bolt/backend/read/connect.hpp"
+#include "bolt/backend/read/front/known_lamps.hpp"
 #include "bolt/backend/read/front/lamp_index.hpp"
 #include "bolt/backend/read/lights.hpp"
 
@@ -29,6 +31,8 @@ namespace bolt::front {
         const Answer& answer;
         Vec3 point{};
         std::uint64_t stream = 0, sample = 0, key = 0;
+        // What is known of the lamps for it and its neighbours, or null.
+        const LampGroup* group = nullptr;
 
         Real uniform(std::uint64_t purpose) const;
     };
@@ -98,12 +102,39 @@ namespace bolt::front {
     private:
         // The source `k` of the connector at a camera line's event, but for its map.
         Colour one_source(const Event& e, std::size_t k, ReadStats& stats, bool& random, bool broad) const;
+        // The lamps that the event's group sees whole, per unit weight: in closed form and with no line. `irradiance`:
+        // theirs about the law's normal, of the largest channel; left as it is where there are none.
+        Colour seen_whole(const Event& e, ReadStats& stats, bool& random, Real* irradiance) const;
+        // The broad part of the source `k` of the connector, per unit weight: by what the event's group knows of the
+        // sky, or as Connector::broad draws it by `shift`.
+        Colour broad_part(const Event& e, std::size_t k, Vec2 shift, ReadStats& stats) const;
+        Colour by_squares(const Event& e, const KnownSky& sky, ReadStats& stats) const;
+        // Whether the event's group says that the source of `cell` has no line to be sent to.
+        bool settled(const Event& e, int cell) const;
+        bool sees_whole(const Event& e, int cell) const;
         // The lamps taken by place (ReadOptions::lamp_draws), per unit weight.
         Colour by_place(const Event& e, const SkyEvent* sky, ReadStats& stats, bool& random, bool broad) const;
-        // `n` draws among the lamps that are not in `near`: calls `take` with each lamp's place in the connector, the
-        // whole probability of the draw and its point on the lamp; `key` keys the numbers.
-        void draw(const Event& e, std::uint64_t key, Vec3 normal, const std::vector<SourceItem>& near, int n,
-                  ReadStats& stats, const std::function<void(std::size_t k, Real probability, Vec2 u)>& take) const;
+        // Of the lamps by place, what is left for the draws: which are not to be drawn, for they were taken each for
+        // itself; and, where the event has a group, by its lamps in part the bound of each here (0: not drawn), their
+        // sum and that of those its cell's faces saw.
+        struct ToDraw {
+            std::vector<SourceItem> near;
+            std::vector<Real> bound;
+            Real all = 0, seen = 0;
+            int draws = 0;
+        };
+        // Calls `one` with each lamp that is taken for itself. `whole`: the irradiance of the lamps that the event's
+        // group sees whole; as many draws of ReadOptions::lamp_draws are made as is the share of the lamps in part in
+        // what they and those may bring; null: all of them.
+        ToDraw take_near(const Event& e, Vec3 normal, const Real* whole, ReadStats& stats,
+                         const std::function<void(int cell)>& one) const;
+        // The draws among the lamps left: calls `take` with each lamp's place in the connector, the whole probability
+        // of the draw and its point on the lamp; `key` keys the numbers.
+        void draw(const Event& e, std::uint64_t key, Vec3 normal, const ToDraw& left, ReadStats& stats,
+                  const std::function<void(std::size_t k, Real probability, Vec2 u)>& take) const;
+        // The same among those that the event's group sees in part.
+        void draw_in_part(const Event& e, std::uint64_t key, Vec3 normal, const ToDraw& left, ReadStats& stats,
+                          const std::function<void(std::size_t k, Real probability, Vec2 u)>& take) const;
         // What a point of the lamp of `cell` sends through the slot, but for what stands in the way.
         struct SlotTerm {
             Real factor = 0;
@@ -126,10 +157,16 @@ namespace bolt::front {
         std::vector<int> surfaces_;
         bool by_maps_ = false;
         const LampIndex* index_ = nullptr;
+        const SkySeen* seen_sky_ = nullptr;
+        // By square of the sky (KnownSky) the part of `seen_sky_` its middle lies in; named at the first question.
+        mutable std::once_flag squares_named_;
+        mutable std::vector<int> seen_part_;
         // By place: the sources that are not drawn, by their place in the connector, and those of them with a map; by
         // cell of the carrier the place in the connector of a lamp that is drawn (-1: none).
         std::vector<std::size_t> others_;
         std::vector<int> other_maps_, place_of_;
+        // The cells with a map.
+        std::vector<int> mapped_;
     };
 
 }  // namespace bolt::front

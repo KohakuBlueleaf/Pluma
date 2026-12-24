@@ -22,10 +22,12 @@ namespace bolt::fused {
     };
 
     struct Seconds {
-        // The beams land and ask; the region, and the sources on it; the lamps' maps; the records are served; the light
-        // is driven; it is handed over, the records get the light of the sky, and they are read.
-        Real land = 0, ask = 0, region = 0, sources = 0, maps = 0, serve = 0, light = 0, hand = 0, sky = 0, read = 0;
-        Real whole() const { return land + ask + region + sources + maps + serve + light + hand + sky + read; }
+        // The beams land and ask; the region, and the sources on it; what the events know of the lamps, and the
+        // lamps' maps; the records are served; the light is driven; it is handed over, the records get the light of the
+        // sky, and they are read.
+        Real land = 0, ask = 0, region = 0, sources = 0, known = 0, maps = 0, serve = 0, light = 0, hand = 0, sky = 0,
+             read = 0;
+        Real whole() const { return land + ask + region + sources + known + maps + serve + light + hand + sky + read; }
     };
 
     struct FusedRead {
@@ -40,8 +42,8 @@ namespace bolt::fused {
         long cells_named = 0;
         // The events whose connections to the broad part of the sky were made after the light.
         long skies = 0;
-        // What the lamps' maps are, as text, and the operations of the frame.
-        std::string maps, operations;
+        // What the events know of the lamps, what the lamps' maps are, as text, and the operations of the frame.
+        std::string known, maps, operations;
         std::string report() const;
     };
 

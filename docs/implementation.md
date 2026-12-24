@@ -1768,6 +1768,85 @@ proposes its points. With every lamp taken, `b` is the least over all lamps. By 
 which the line asks when it hits one; near lamps are connected each for itself, and of those drawn one is kept, in proportion to what each would
 send through the lobe if nothing stood in the way, and stands for all.
 
+**What neighbours know of a lamp.** Whether a place sees a lamp whole, not at all or in part is geometry, and its
+neighbours share it. The camera's events in a tile of `lamptile` x `lamptile` pixels (0: none is shared) that lie on one
+plane of one cell, on a side that answers nothing from behind (`Answer::front_side_only`), are a *group*: `G` is the
+rectangle about their points in that plane. Only what is proven is shared, never a line or a number drawn. For a lamp whose
+light is all given by flat polygons `S` of even radiance (`AnalyticEmitter`, with `Source::toward_complete`):
+
+- *dark*: `G` lies behind `S`, or `S` behind the plane of `G`. What is left of `S` in front of that plane is meant below.
+- *whole*: no surface has a part inside the convex hull of `G` and `S`. The hull of two flat convex polygons is bounded by
+  their planes and by planes through an edge of the one and a corner of the other. A triangle is cut by those that have the
+  hull on one side, and what remains of it inside stands in the way. To touch the hull is not to stand in it: a surface
+  counts as touching where it reaches in by no more than the rounding of the coordinates, at the two planes and at the end
+  of `S`, and by as much less as the hull is narrower on the way to `G`. The cells whose regions meet the hull are asked;
+  one that has content and does not lend all of it as triangles, or takes weight off a line that meets none (no
+  `PASSES_UNCHANGED`), is never proof.
+- *hidden*: `G` and `S` lie on the two sides of a plane, and the opaque triangles in it, of whatever cell, cover the convex
+  hull of the places where the segments between their corners cross it, each as wide as the rounding leaves it in doubt:
+  the wider the flatter the segment meets the plane. Every line from `G` to `S` crosses the plane inside that hull. A
+  triangle met from one side alone counts where that side looks at `G`.
+- *in part*: nothing is claimed.
+
+A lamp is whole where each of its polygons is whole or dark, and hidden where each is hidden or dark. The lists of a
+group come from the tree of the lamps, the branch of the largest bound first. It is opened until the list has as many
+entries as an event may spend on lamps, or 64 where that is less; one that then has no room is dark or hidden whole,
+as its box is, or stays closed and counts as in part. They are made for wide tiles first, of 4 x 4: what is dark,
+whole or hidden for the events of one plane in a wide tile is so for those of them in each of its tiles, which asks
+only what the wide one knew in part.
+
+An event takes of its group's lamps: of a hidden one nothing. Of a whole one no line. With `M` the integral of
+radiance times direction over the lamp above the horizons of the surface and of its law (Lambert's sum over the
+edges), `K` the event's response (`kernel`, cosine included) and `n` the normal of the law (`Abilities::law`, the
+geometric one where the cell does not say): the light is `c (n . M)`, `c` the least of `K(w) / (n . w)`, a channel
+each, over the directions `w` to the lamp's corners and that of `M`. Where the cell says that the law is Lambert's
+that is exact, and one `c` serves all lamps. Elsewhere the mean over the `gd` x `gd` points the source proposes of
+`(K(w) - c (n . w)) L / p` is added: together the integral of `K L` again, whatever `K` is, and the addition is small
+where `K` over its cosine varies little over the lamp. With the least for `c` it takes nothing away, but where that
+quotient has a hollow inside the lamp: with the value in the peak of a gloss the few points would leave light below 0.
+No drawn point has a say in `c`, so the mean stays exact. Through a narrow lobe a whole lamp is connected without its
+line of sight. The lamps in part are taken by the rule above, and the draws are dealt among them alone; where none is
+left none is drawn. How many draws follows what is in doubt: with `p = B / (B + W)`, `B` what the lamps in part may
+bring, and `W` the irradiance of the whole ones, which is known, an event spends `p` x `lampdraws` on them, rounded
+up, and 4 at least, so that a weak lamp whose half shadow begins there is come upon often enough. In a half shadow `p`
+is 1; elsewhere the noise is about `sqrt(p)` of what it is with every lamp in doubt, and the lines are `p` of them. A
+lamp of even polygons may bring its irradiance if nothing stood in the way, by the same closed form about the law's
+normal, and only a closed branch, a lamp of another kind, or one asked through a narrow lobe goes by the bound of the
+index: that is many times the light of a large lamp seen from its edge, which would take the draws from the lamps that
+do give light. Beside lamps whose light is known such a bound is therefore lowered by the share of their own bounds
+that these give. The draws stand at even steps along the lamps' chances, and where one falls inside a lamp's own
+places its point: those that share a lamp are spread over it in strata. A narrow lobe keeps all its draws, which send
+one line together. A lamp's map stands for the events that see it in part, and is made for their number. A source that
+is no such lamp is taken as ever.
+
+**What neighbours know of the sky.** The same groups ask the same three questions of the directions the sky's broad
+part comes from. They are cut into the parts of `Source::toward_broad_parts`, `skyside` rows of them and twice as many
+columns (0: none is asked), and the parts are joined four by four to larger squares, up to eighths of the sphere. A
+square is asked as the cone of a convex polygon of directions that holds it: a border along a circle of latitude is
+replaced, on the side of the pole, by the great circle through its ends, and on the side of the equator by the one
+that touches it in its middle, so that the square stays inside. `S` at infinity changes this in the proofs above: the
+hull of `G` and the cone has no end, its sides go through an edge of `G` and a direction of the cone's edge or through
+two such directions; a plane is crossed behind `G` by a direction that falls to it, and the flatter it falls the wider
+is the doubt. A square that is neither dark, whole nor hidden is cut in four; a single part that is not is in part.
+The squares that may bring most, by their light and the cosine of their middle, are asked first, and a group asks no
+more questions than one for 16 lines its events would send to the sky, beyond which they cost more than they save;
+what is left unasked is in part. A group that has fewer than 16 questions, as on a curved surface where every triangle
+is a plane of its own, is not asked, for its squares would stay so large that draws over them scatter more than those
+of the sky's own law, and it keeps to that. As for the lamps the wide tiles are asked first, and a tile asks again
+only what was in part. A sun, where it is the only source without a place beside the sky, is asked in the same way as
+the cone about its disc.
+
+Of a whole square above the horizons of the surface and of its law an event takes `c (n . M)`, `M` the stored integral
+of radiance times direction over the square (`BroadParts::moment`), with one `c` for all whole squares: the least of
+`K(w) / (n . w)`, a channel each, along the normal and eight directions about it, at the tangents 1 and 4 to it;
+`K(n)` where the law is Lambert's. Elsewhere the rest, `(K(w) - c (n . w)) L`, is drawn over these squares, without a
+line. The squares in part, and the whole ones that a horizon cuts, are drawn from in strata; only those in part need a
+line of sight. The chance of a square is what it may bring, times what the solve saw of it (6.6) over its share. They
+get as many draws as the law of the whole sky would send above the surface out of `skyn`, for below it none leaves a
+line: the same lines, dealt among what is in doubt. The rest of the closed squares gets as many as that law would send
+there, 4 at least. Of a sun seen whole the connection is made without its line, of a hidden one not at all. An event
+in no group, and a sky of several environments, are served as ever.
+
 **Calibration of the complement by the lines.** At an eligible receiver, seen by the camera directly, one
 continuation of the existing lattice (the first stratum, with weight `g^2`) also reads the broad row at its
 next event: `V_i`, a second estimate of `F_i = C(x_i)`. Nodes are keyed by cell and chart with trilinear
@@ -3497,7 +3576,7 @@ What lets the map say "not sure" is that the raster keeps more than the line of 
 
 *By plane.* The planes of the triangles (coplanar to rounding, either way up; up to `PENCIL_CELL_PLANES` = 8, then `overflow`), and for each plane whether ONE triangle of it has the four corners of the cell strictly inside (then every line through the cell crosses that triangle). For each plane: if the point is not behind it (the origin's side holds the point, or the point is on it: it is on that surface) the segment from the origin to the point does not cross the plane and the plane does not matter; if it is behind, the segment crosses the plane, which blocks when one triangle covers the cell and may when none does.
 
-*By surface.* A facet edge inside a smooth surface is not an edge of visibility. For one pencil the lent triangles are joined across the edges that two of them share EXACTLY (every coordinate of the two corners equal, the two triangles running the edge in opposite directions) when they face the origin alike (the side of its plane the origin or, for parallel lines, the direction is on): the CONNECTED SAME-FACING COMPONENTS, the surfaces the pencil sees. An edge of a component that has no neighbour (a boundary), a neighbour that faces the other way (a silhouette) or a neighbour edge-on to the origin is CUT. The adjacency is found once for the lent triangles of a map (the edges sorted by their corners; the counts below), the components once a view. For each surface that reaches the cell the raster keeps (up to `PENCIL_CELL_GROUPS` = 6): `open`, a cut edge of the surface crosses the cell (the line of its plane through the origin passes within the cell's reach: a bound that never misses); `sheets`, how many times the line through the centre of the cell meets the surface (0, 1, 2 for two or more); and bounds, never narrower than the truth, on the distance at which the lines through the cell meet the planes of its triangles there (the nearest and the farthest of the four corner lines' meeting points, the nearest point of the quadrangle they make to the origin if the foot of the plane's perpendicular lies outside it; for parallel lines the distance is linear and the corners give it exactly).
+*By surface.* A facet edge inside a smooth surface is not an edge of visibility. For one pencil the lent triangles are joined across the edges that two of them share EXACTLY (every coordinate of the two corners equal, the two triangles running the edge in opposite directions) when they face the origin alike (the side of its plane the origin or, for parallel lines, the direction is on): the CONNECTED SAME-FACING COMPONENTS, the surfaces the pencil sees. An edge of a component that has no neighbour (a boundary), a neighbour that faces the other way (a silhouette) or a neighbour edge-on to the origin is CUT. The adjacency is found once for a cell and once for the edges between cells ("What is made once" below), the components once for an origin, in the cells that its views meet and those that hang together with them by such edges, so that a surface has the same number whichever of its ends a view meets. For each surface that reaches the cell the raster keeps (up to `PENCIL_CELL_GROUPS` = 6): `open`, a cut edge of the surface crosses the cell (the line of its plane through the origin passes within the cell's reach: a bound that never misses); `sheets`, how many times the line through the centre of the cell meets the surface (0, 1, 2 for two or more); and bounds, never narrower than the truth, on the distance at which the lines through the cell meet the planes of its triangles there (the nearest and the farthest of the four corner lines' meeting points, the nearest point of the quadrangle they make to the origin if the foot of the plane's perpendicular lies outside it; for parallel lines the distance is linear and the corners give it exactly).
 
 *Why the surface rule is sound.* Take a surface with no cut edge across the cell. Seen from the origin all its triangles face alike, so the projection of the surface onto the lines through the cell is a local one-to-one map (orientation-preserving, with every fan around a corner closing, since all its edges are shared), and the part of the surface inside the cone of the cell is compact with its boundary on the cone's sides (no boundary or silhouette edge inside). Such a map onto the cone, a disc, has one degree: every line of the cone meets the surface as many times as the centre's line does, `sheets`. When that is once, the map is one to one, and the line from the origin to a point of the surface that lies in the cell meets the surface first, and only, at that point: a connected patch that faces the origin without a silhouette cannot hide a point of itself. (A surface met twice, such as the turns of a spiral ramp seen along its axis, can: that is `sheets` = 2, and the rule says UNSURE.) Then, for the point `x` at the distance `d` and its own triangle given (the cell's key of what the point lies on): SEEN when its own surface has no cut edge across the cell, is met once, and every other surface that reaches the cell is wholly beyond `x` (its nearest bound is at least `d`); HIDDEN when another surface that has no cut edge across the cell, and is met at least once, is wholly nearer than `x` (its farthest bound is below `d`: it covers every line of the cell, so the segment crosses it); UNSURE otherwise. HIDDEN needs no key. The plane rule is the case of a component that is one plane; each rule is sound alone and the answer is the first that is SEEN or HIDDEN.
 
@@ -3571,7 +3650,11 @@ What the surface rule changed, and what stays. On meshes finer than the lattice 
 
 **What the lamp end says before it makes the maps.** One flushed line: the number of maps, their sides, the lattice points and the bytes they will hold (a hit and a cell record a point, an upper bound), the largest map and, in the comparison setting where the side is doubled, the old and the new map of the largest pencil held together; the read's maps are said the same way. No resolution is lowered.
 
-**The emission's own crossing, the memory of a map and its work.** A pencil source that lies on a face of its own cell leaves it at its origin: the emission is the crossing of that face's out-entry at distance 0, counted by `emission_crossing` as the cell's own lines count it, and the map's crossing list leaves it out. The crossings of a map are used point by point and released with the lamp end (a map keeps what the read looks up: the hits, the lattice cells' records, the components, the index of the triangles; the walk's lists of crossings are moved into one list and released at once). The lattice cells' records are made in bands of rows, in parallel, only for the bands a triangle reaches; the empty band answers the empty record. What does not depend on the pencil (the lent triangles in the world, their adjacency, the index of the triangles, the cells answered by lines) is made once for a `PencilWork` and shared by every map made with it that asks the same way (the lamp end's, or the read's: no faces' crossings are made for the maps the lamp end does not use); the faces' crossings are made only for a map the lamp end uses, and the boundary-share pass runs in parallel (the comparison setting).
+**The emission's own crossing, the memory of a map and its work.** A pencil source that lies on a face of its own cell leaves it at its origin: the emission is the crossing of that face's out-entry at distance 0, counted by `emission_crossing` as the cell's own lines count it, and the map's crossing list leaves it out. The crossings of a map are used point by point and released with the lamp end (a map keeps what the read looks up: the hits, the lattice cells' records and the components; the walk's lists of crossings are moved into one list and released at once). The lattice cells' records are made in bands of rows, in parallel, only for the bands a triangle reaches; the empty band answers the empty record. What does not depend on the pencil is made once, as the next paragraph says; the faces' crossings are made only for a map the lamp end uses, and the boundary-share pass runs in parallel (the comparison setting).
+
+**What is made once, and what a map touches.** *With a cell* are kept what its lent triangles decide among themselves (`LentMesh`, `unified/lent_triangles.hpp`): which of them share an edge, the place of the triangle of a key, and the RIM, the edges that lie in a face of its region. They are made at the first question and are the same for every copy of the cell, so a frame after the first finds them. *Between cells* an edge can be shared only where it lies in a face of both regions, for their interiors are disjoint: the rims are compared in the world, once for a `PencilWork` or for a map without one (`LentCells`). Such an edge is a joint by the rule of the surfaces above, counted over all cells: two triangles that run it in opposite directions and no third, so a third one in another cell undoes the joint of a cell alone. With them go the edges without a neighbour of a cell that is another's copy elsewhere (an asset shared by alike cells): a seam whose sides differ in their last digits where the triangles were made can be closed where the copy stands. A map then takes only the cells whose region the view meets, and none of their triangles before that is known; no step goes over the triangles of the world.
+
+**The threads.** The triangles of the cells a view meets are made ready in portions; the lattice is drawn in tiles of 16 rows and 32 columns, each by one thread with the triangles that reach it, in the order of the cells and of their triangles. The faces' crossings are found in bands of 4 rows and stay in them (`PencilCrossings`). What stands in a tile or a band depends on that order alone, never on the threads, and the counts are added over them. Several maps made at once (a lamp's, 7.2 above) are a thread each.
 
 **Counts** (a table for each use; no timing). By lines the cost is the segments walked (the answers of cells asked, and the stretches through the empty space, each a search for the next region) and the cells crossed. By raster it is the triangles submitted (the lent triangles, once a view), set aside (behind the origin, outside the lattice, edge-on), the lattice points tested (the sum of the boxes) and the lattice points covered (the sum over triangles: the lattice points plus the overdraw), and for the cells that do not lend the lattice lines that crossed them. They are known before the map is made, from the triangles' projected boxes.
 

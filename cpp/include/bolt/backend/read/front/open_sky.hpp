@@ -10,6 +10,8 @@
 
 namespace bolt::front {
 
+    struct LampGroup;
+
     struct OpenSky {
         struct At {
             // The place in Record::light that is kept for it.
@@ -21,6 +23,7 @@ namespace bolt::front {
             Colour weight{};
             std::uint64_t stream = 0, sample = 0, key = 0;
             bool camera = false;
+            const LampGroup* group = nullptr;
         };
         std::vector<At> events;
 

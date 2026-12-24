@@ -395,6 +395,15 @@ namespace bolt {
         Real share = 1.0;
     };
 
+    // All lines from one point `eye` that enter by a face within the convex `polygon` (its coordinates), evenly over
+    // their area on a picture of the normal `forward`; the cell's frame. `weight`: what they carry together.
+    struct AreaLines {
+        int face = -1;
+        std::span<const Vec2> polygon;
+        Vec3 eye{}, forward{};
+        Colour weight{1.0, 1.0, 1.0};
+    };
+
     struct RayPart {
         // The line's first event (or its leaving the cell, or its end), the row of an
         // event written to the receiver.
@@ -403,6 +412,10 @@ namespace bolt {
         // by the overlap of its beam (Line::beam_u and the rest) or the one hit; the shares sum to 1. Empty: the cell
         // numbers no patch.
         std::function<std::vector<PatchShare>(const Line&, const Answer&)> patches;
+        // The answer to all lines of an area at once, which carry RADIANCE: what goes straight through of their weight,
+        // and the row of the rest, both the mean over the area; no number is drawn. Given by a cell that light passes
+        // in part and that has no surface a line could end on. Empty: the cell answers line by line.
+        std::function<Colour(const AreaLines&, Receiver&)> area;
         // The i-th line from an event (u two numbers in [0, 1)).
         std::function<LineDraw(const Handle&, int i, Vec2 u)> line;
         // The response at an event toward a direction or a point.

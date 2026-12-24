@@ -41,7 +41,7 @@ namespace bolt {
                 // A region of planes moves by its planes, its polygons made again.
                 std::vector<RegionPlane> planes = r.planes;
                 for (RegionPlane& p : planes) {
-                    p = {dir(p.normal), point(p.point), dir(p.u)};
+                    p = {dir(p.normal), point(p.point), dir(p.u), p.own_v, p.own_v ? dir(p.v) : p.v};
                 }
                 const int n = r.n, K = r.K;
                 r = make_region(r.name, planes);
@@ -58,6 +58,23 @@ namespace bolt {
         // An extinction is per unit length: it scales inversely.
         for (Medium& m : out.media) {
             m.extinction = m.extinction / scale;
+        }
+        // The glass's attenuation is per unit length too, and a lamp of a place lays the irradiance I / r^2: its
+        // intensity scales with the square of the lengths.
+        for (Material& m : out.materials) {
+            m.attenuation = (1.0 / scale) * m.attenuation;
+        }
+        for (PointLamp& l : out.points) {
+            l.position = point(l.position);
+            l.intensity = (scale * scale) * l.intensity;
+        }
+        for (SpotLamp& l : out.spots) {
+            l.position = point(l.position);
+            l.axis = dir(l.axis);
+            l.intensity = (scale * scale) * l.intensity;
+        }
+        for (DirectionalLamp& l : out.directionals) {
+            l.direction = dir(l.direction);
         }
         out.camera.eye = point(out.camera.eye);
         out.camera.forward = dir(out.camera.forward);

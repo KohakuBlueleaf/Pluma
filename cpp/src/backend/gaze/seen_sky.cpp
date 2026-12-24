@@ -1,8 +1,10 @@
 // The sky that the solve's looks met, for the read's own draws (docs/gaze.md 7).
 #include <algorithm>
 
+#include "bolt/backend/read/entry_light.hpp"
 #include "bolt/backend/gaze/gaze.hpp"
 #include "bolt/core/squares.hpp"
+#include "entry_groups.hpp"
 
 namespace bolt::gaze {
 
@@ -13,28 +15,28 @@ namespace bolt::gaze {
         const int side = counts.look_side;
         int most = 1;
         bool any = false;
-        for (const auto& [in, relation] : region.relations) {
+        // One entry, with the part `share` of what the relation found.
+        const auto add = [&](const Relation& relation, Port in, Real share) {
             const auto c = static_cast<std::size_t>(in.cell), entry = static_cast<std::size_t>(in.entry);
             const CellEntries& entries = handed.scene.cell_entries[c];
             const EntryRef ref = entries.in_ref[entry];
             Real known = 0;
             for (const SkySeen& s : relation.sky) {
-                open[in.cell].push_back({ref.piece, s.direction, s.measure});
-                known += s.measure * light(world.sky(s.direction));
+                open[in.cell].push_back({ref.piece, s.direction, share * s.measure});
+                known += share * s.measure * light(world.sky(s.direction));
             }
             any = any || !relation.sky.empty();
             const UnifiedCell& cell = carrier.cell(in.cell);
             const int K = cell.geometry.K;
             most = std::max(most, K);
             if (relation.by == Through::NONE || !(relation.through > 0)) {
-                continue;
+                return;
             }
             // The sky through a cell it sees, whose way is not kept: over the whole square, and no more than the light
             // that arrives there and is not yet explained.
-            const Real arrives =
-                light(handed.solution.xu[static_cast<std::size_t>(handed.scene.numbering.in_global[c][entry])]);
-            const Real most_of_it =
-                relation.by == Through::LINES ? light(relation.sky_by_lines) : std::max(arrives - known, Real(0));
+            const Real arrives = light(in_light(handed.solution, handed.scene.numbering, c, in.entry));
+            const Real most_of_it = relation.by == Through::LINES ? share * light(relation.sky_by_lines)
+                                                                  : std::max(arrives - known, Real(0));
             const bolt::Frame frame =
                 cell.geometry.faces[static_cast<std::size_t>(entries.pieces[static_cast<std::size_t>(ref.piece)].face)]
                     .frame();
@@ -50,12 +52,22 @@ namespace bolt::gaze {
                     sky += light(world.sky(ways.back())) / static_cast<Real>(side * side);
                 }
             }
-            const Real measure = sky > 0 ? std::min(relation.through, most_of_it / sky) : Real(0);
+            const Real measure = sky > 0 ? std::min(share * relation.through, most_of_it / sky) : Real(0);
             if (measure > 0) {
                 for (const Vec3 way : ways) {
                     open[in.cell].push_back({ref.piece, way, measure / static_cast<Real>(side * side)});
                 }
             }
+        };
+        // The relations of a cell come one after the other.
+        int grouped = -1;
+        EntryGroups groups;
+        for (const auto& [in, relation] : region.relations) {
+            if (in.cell != grouped) {
+                grouped = in.cell;
+                groups = groups_of(region, in.cell, handed.scene.cell_entries[static_cast<std::size_t>(in.cell)]);
+            }
+            groups.over(in.entry, [&](int entry, Real share) { add(relation, {in.cell, entry}, share); });
         }
         if (!any) {
             return nullptr;

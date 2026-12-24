@@ -1,6 +1,8 @@
 // The light of the cells in the solve in the form the read takes (docs/gaze.md 8).
 #include <algorithm>
 #include <exception>
+#include <memory>
+#include <mutex>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -9,6 +11,7 @@
 #include "bolt/backend/gaze/row.hpp"
 #include "bolt/backend/read/inputs.hpp"
 #include "in_parallel.hpp"
+#include "operator_levels.hpp"
 
 namespace bolt::gaze {
 
@@ -91,7 +94,7 @@ namespace bolt::gaze {
             }
         }
 
-        Held held_by(const Asset& asset, const CellLight* light, const CellSource* source) {
+        Held held_by(const Asset& asset, const CellLight& light, const CellSource* source) {
             Held h;
             h.in.resize(static_cast<std::size_t>(asset.entries.in_count()));
             h.out.resize(static_cast<std::size_t>(asset.entries.out_count()));
@@ -99,12 +102,10 @@ namespace bolt::gaze {
                 h.nothing.emplace_back(static_cast<std::size_t>(set.count));
             }
             h.sets = h.laid = h.incident = h.turned = h.turned_incident = h.nothing;
-            if (light != nullptr) {
-                add(&h.in, light->in);
-                add(&h.out, light->out);
-                add(&h.out, light->through);
-                add(&h.sets, light->sets);
-            }
+            add(&h.in, light.in);
+            add(&h.out, light.out);
+            add(&h.out, light.through);
+            add(&h.sets, light.sets);
             add(&h.out, asset.emitted_out);
             add(&h.sets, asset.emitted_private);
             for (std::size_t c = 0; c < SOLVED; ++c) {
@@ -286,6 +287,39 @@ namespace bolt::gaze {
             return out;
         }
 
+        // The rows of the record's states ("arrival_field") on the cell's unknowns, made once for the asset; none where
+        // the cell cannot say them.
+        const LazyLevels::Rows& record_rows(const Asset& asset, std::size_t states) {
+            std::call_once(asset.levels->once_record, [&] {
+                LazyLevels::Rows& rows = asset.levels->record;
+                int index = 0;
+                for (const auto& [name, item] : asset.bound.callbacks.items) {
+                    for (std::size_t p = 0; p < item.products.size(); ++p, ++index) {
+                        RowReceiver trial;
+                        if (item.products[p] != "arrival_field" || !item.row || states == 0 ||
+                            !item.row(static_cast<int>(p), 0, Colour{1, 1, 1}, trial)) {
+                            continue;
+                        }
+                        rows.start.push_back(0);
+                        for (std::size_t e = 0; e < states; ++e) {
+                            const Unknown element{{SetKind::PRODUCT, index}, static_cast<int>(e)};
+                            for (const auto& [u, weight] :
+                                 row_on_unknowns(asset.bound, asset, {{element, Colour{1, 1, 1}}}).on) {
+                                rows.set.push_back(u.set.kind == SetKind::IN ? -1 : u.set.index);
+                                rows.index.push_back(u.index);
+                                rows.weight.push_back(weight);
+                            }
+                            rows.start.push_back(rows.index.size());
+                        }
+                    }
+                }
+                rows.set.shrink_to_fit();
+                rows.index.shrink_to_fit();
+                rows.weight.shrink_to_fit();
+            });
+            return asset.levels->record;
+        }
+
         // By arriving state of the record that `h` gave, whether it is open (front::Complement::Cell::open); empty:
         // none is. `demand`: the cell's; `of_asked`: that on the faces asked alone, for another face that received some
         // holds its direct light only, and what is made for the larger part of its entries and holds no scattered light
@@ -295,14 +329,20 @@ namespace bolt::gaze {
                                       const CellDemand* demand, const CellDemand* of_asked) {
             // What radiance 1 on the unknowns that `wanted` does not cover and that are dark in `held` brings to each
             // state.
+            const LazyLevels::Rows& rows = record_rows(asset, arriving.size());
             const auto lacks = [&](const Held& held, const CellDemand* wanted) {
                 Open open;
-                std::map<std::string, std::vector<Colour>> products_of;
-                if (open_of(asset, held, wanted, &open)) {
-                    open_products(asset, open, {{"arrival_field", arriving}}, &products_of);
+                std::vector<Colour> states(arriving.size());
+                if (!open_of(asset, held, wanted, &open)) {
+                    return states;
                 }
-                std::vector<Colour>& states = products_of["arrival_field"];
-                states.resize(arriving.size());
+                for (std::size_t e = 0; e + 1 < rows.start.size(); ++e) {
+                    for (std::size_t k = rows.start[e]; k < rows.start[e + 1]; ++k) {
+                        const std::vector<Colour>& on =
+                            rows.set[k] < 0 ? open.in : open.sets[static_cast<std::size_t>(rows.set[k])];
+                        states[e] = states[e] + rows.weight[k] * on[static_cast<std::size_t>(rows.index[k])];
+                    }
+                }
                 return states;
             };
             const std::vector<Colour> unasked = lacks(h, demand), stopped = lacks(h, of_asked),
@@ -366,19 +406,73 @@ namespace bolt::gaze {
             return h;
         }
 
-        // The cell's unknowns in the scene's numbering: its in-entries, then its out-entries.
-        void number_entries(int cell, const CellEntries& entries, EntryNumbering* num) {
-            const auto side = [&](int count, char which, std::vector<int>* global) {
-                for (int k = 0; k < count; ++k) {
-                    global->push_back(num->entry_count++);
-                    num->cell_of.push_back(cell);
-                    num->local_of.push_back(k);
-                    num->side_of.push_back(which);
+        // The light of one cell as the frame holds it: an unknown of a block asks its block.
+        class LitCell : public CellSolution {
+        public:
+            LitCell(const Asset& asset, const Light& light, int cell) : asset_(asset) {
+                const auto found = light.cells.find(cell);
+                light_ = found == light.cells.end() ? nullptr : &found->second;
+                const auto blocks = light.blocks.find(cell);
+                if (blocks != light.blocks.end()) {
+                    at_ = blocks->second.get();
+                    levels_ = &levels_of(asset);
                 }
-            };
-            side(entries.in_count(), SIDE_IN, &num->in_global[static_cast<std::size_t>(cell)]);
-            side(entries.out_count(), SIDE_OUT, &num->out_global[static_cast<std::size_t>(cell)]);
-        }
+            }
+            Colour in(int i) const override {
+                return light_ == nullptr ? Colour{}
+                       : at_ == nullptr  ? light_->in[static_cast<std::size_t>(i)]
+                                         : of_block(levels_->in, at_->in, light_->in, i);
+            }
+            Colour out(int j) const override {
+                const auto k = static_cast<std::size_t>(j);
+                Colour sum{};
+                if (light_ != nullptr && at_ == nullptr) {
+                    sum = light_->out[k] + light_->through[k];
+                } else if (light_ != nullptr) {
+                    sum = of_block(levels_->out, at_->out, light_->out, j) +
+                          of_block(levels_->out, at_->out, light_->through, j);
+                }
+                return asset_.emitted_out.empty() ? sum : sum + asset_.emitted_out[k];
+            }
+            Colour held(int set, int unknown) const override {
+                const auto s = static_cast<std::size_t>(set), k = static_cast<std::size_t>(unknown);
+                Colour sum{};
+                if (light_ != nullptr) {
+                    sum = at_ == nullptr ? light_->sets[s][k]
+                                         : of_block(levels_->sets[s], at_->sets[s], light_->sets[s], unknown);
+                }
+                return s < asset_.emitted_private.size() && !asset_.emitted_private[s].empty()
+                           ? sum + asset_.emitted_private[s][k]
+                           : sum;
+            }
+
+        private:
+            static Colour of_block(const PlaceTree& tree, const AtCut::Places& at, const std::vector<Colour>& x,
+                                   int k) {
+                Colour share{};
+                const int slot = at.find(tree, k, &share);
+                return share * x[static_cast<std::size_t>(slot)];
+            }
+
+            const Asset& asset_;
+            const CellLight* light_ = nullptr;
+            const AtCut* at_ = nullptr;
+            const OperatorLevels* levels_ = nullptr;
+        };
+
+        // What radiance 1 on the unknowns nothing asked for brings to those of a cell.
+        class OpenCell : public CellSolution {
+        public:
+            explicit OpenCell(Open&& open) : open_(std::move(open)) {}
+            Colour in(int i) const override { return open_.in[static_cast<std::size_t>(i)]; }
+            Colour out(int j) const override { return open_.out[static_cast<std::size_t>(j)]; }
+            Colour held(int set, int unknown) const override {
+                return open_.sets[static_cast<std::size_t>(set)][static_cast<std::size_t>(unknown)];
+            }
+
+        private:
+            Open open_;
+        };
 
     }  // namespace
 
@@ -395,19 +489,26 @@ namespace bolt::gaze {
         out.known.assign(count, ReadInputs::NOT_KNOWN);
         out.scene.cell_entries.resize(count);
         EntryNumbering& num = out.scene.numbering;
-        num.in_global.resize(count);
-        num.out_global.resize(count);
+        num.in_first.assign(count, 0);
+        num.out_first.assign(count, 0);
         num.private_first.resize(count);
         std::vector<const Asset*> assets;
+        // The unknowns in the scene's numbering: of every cell its in-entries, then its out-entries.
         for (const int c : cells) {
             const Asset& asset = world.asset(c);
             assets.push_back(&asset);
             out.known[static_cast<std::size_t>(c)] = ReadInputs::KNOWN;
-            out.bound.push_back(asset.bound);
-            out.bound.back().placement = world.cell(c).placement;
-            out.scene.cell_entries[static_cast<std::size_t>(c)] = asset.entries;
-            number_entries(c, asset.entries, &num);
+            num.in_first[static_cast<std::size_t>(c)] = num.entry_count;
+            num.entry_count += asset.entries.in_count();
+            num.out_first[static_cast<std::size_t>(c)] = num.entry_count;
+            num.entry_count += asset.entries.out_count();
         }
+        out.bound.resize(cells.size());
+        in_parallel(cells.size(), [&](std::size_t k) {
+            out.bound[k] = assets[k]->bound;
+            out.bound[k].placement = world.cell(cells[k]).placement;
+            out.scene.cell_entries[static_cast<std::size_t>(cells[k])] = assets[k]->entries;
+        });
         for (const int c : world.held()) {
             if (out.known[static_cast<std::size_t>(c)] == ReadInputs::NOT_KNOWN) {
                 out.passed.emplace_back(c, world.asset(c).bound);
@@ -427,7 +528,6 @@ namespace bolt::gaze {
     void hand_light(World& world, const Frame& frame, const std::vector<char>* wanted, Handed* handed) {
         Handed& out = *handed;
         const std::size_t count = static_cast<std::size_t>(world.carrier().count());
-        const EntryNumbering& num = out.scene.numbering;
         std::vector<int> cells;
         std::vector<const Asset*> assets;
         for (const int c : frame.region.cells) {
@@ -436,70 +536,39 @@ namespace bolt::gaze {
         }
         FieldSolution& solution = out.solution;
         solution.products.resize(count);
-        const std::size_t unknowns = static_cast<std::size_t>(num.unknown_count);
-        solution.u.resize(unknowns);
-        solution.xu.resize(unknowns);
-        solution.dark.assign(unknowns, 0);
-        out.unanswered.u.resize(unknowns);
-        out.unanswered.xu.resize(unknowns);
+        solution.by_cell.resize(count);
+        out.unanswered.by_cell.resize(count);
         out.unanswered.products.resize(count);
-        const std::map<int, Arrived> by_history = frame.history ? arrived(world, frame) : std::map<int, Arrived>{};
         out.complement.cells.resize(frame.history ? count : 0);
         std::exception_ptr failure;
 #pragma omp parallel for schedule(dynamic, 1)
         for (std::size_t k = 0; k < cells.size(); ++k) {
             try {
                 const std::size_t c = static_cast<std::size_t>(cells[k]);
-                const auto light = frame.light.cells.find(cells[k]);
-                const auto source = frame.sources.laid.find(cells[k]);
-                const Held h = held_by(*assets[k], light == frame.light.cells.end() ? nullptr : &light->second,
-                                       source == frame.sources.laid.end() ? nullptr : &source->second);
-                for (std::size_t i = 0; i < h.in.size(); ++i) {
-                    const std::size_t g = static_cast<std::size_t>(num.in_global[c][i]);
-                    solution.xu[g] = h.in[i];
-                    solution.dark[g] = h.dark_in[i];
-                }
-                for (std::size_t j = 0; j < h.out.size(); ++j) {
-                    const std::size_t g = static_cast<std::size_t>(num.out_global[c][j]);
-                    solution.u[g] = h.out[j];
-                    solution.dark[g] = dark(h.out[j]);
-                }
-                for (std::size_t s = 0; s < h.sets.size(); ++s) {
-                    for (std::size_t p = 0; p < h.sets[s].size(); ++p) {
-                        const std::size_t g = static_cast<std::size_t>(num.private_first[c][s]) + p;
-                        solution.u[g] = h.sets[s][p];
-                        solution.dark[g] = h.dark_sets[s][p];
-                    }
-                }
+                solution.by_cell[c] = std::make_shared<const LitCell>(*assets[k], frame.light, cells[k]);
                 if (wanted != nullptr && (*wanted)[c] == 0) {
                     continue;
                 }
+                const auto source = frame.sources.laid.find(cells[k]);
+                const CellLight light = light_on(*assets[k], frame.light, cells[k]);
+                const Held h =
+                    held_by(*assets[k], light, source == frame.sources.laid.end() ? nullptr : &source->second);
                 // The bound cell; what it does before a solve was done when its asset was made.
                 run_callbacks(assets[k]->bound, CallbackWhen::AFTER_SOLVE, h, &solution.products[c]);
                 const auto found = frame.region.demand.find(cells[k]);
                 const CellDemand* const demand = found == frame.region.demand.end() ? nullptr : &found->second;
                 if (frame.history) {
-                    out.complement.cells[c] = record_of(*assets[k], cells[k], frame.region,
-                                                        scattered_light(*assets[k], by_history.at(cells[k])));
+                    out.complement.cells[c] =
+                        record_of(*assets[k], cells[k], frame.region,
+                                  scattered_light(*assets[k], arrived_in(*assets[k], frame, cells[k], light)));
                 }
                 Open open;
                 if (!open_of(*assets[k], h, demand, &open)) {
                     continue;
                 }
                 out.known[c] = ReadInputs::PARTLY_KNOWN;
-                FieldSolution& unanswered = out.unanswered;
-                for (std::size_t i = 0; i < open.in.size(); ++i) {
-                    unanswered.xu[static_cast<std::size_t>(num.in_global[c][i])] = open.in[i];
-                }
-                for (std::size_t j = 0; j < open.out.size(); ++j) {
-                    unanswered.u[static_cast<std::size_t>(num.out_global[c][j])] = open.out[j];
-                }
-                for (std::size_t s = 0; s < open.sets.size(); ++s) {
-                    for (std::size_t p = 0; p < open.sets[s].size(); ++p) {
-                        unanswered.u[static_cast<std::size_t>(num.private_first[c][s]) + p] = open.sets[s][p];
-                    }
-                }
-                open_products(*assets[k], open, solution.products[c], &unanswered.products[c]);
+                open_products(*assets[k], open, solution.products[c], &out.unanswered.products[c]);
+                out.unanswered.by_cell[c] = std::make_shared<const OpenCell>(std::move(open));
             } catch (...) {
 #pragma omp critical(bolt_gaze_hand_failure)
                 if (!failure) {
@@ -510,7 +579,6 @@ namespace bolt::gaze {
         if (failure) {
             std::rethrow_exception(failure);
         }
-        solution.in_field = solution.xu;
     }
 
     front::ScatteredBefore scattered_before(World& world, const Region& region) {

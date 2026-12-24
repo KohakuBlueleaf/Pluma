@@ -139,6 +139,22 @@ namespace bolt {
                 }
             }
             op.part.sets.push_back({"patches", nL, 1});
+            for (int p = 0; p < patches.count(); ++p) {
+                const Patch& at = patches.patch(p);
+                PrivatePlace place;
+                place.first = patches.leaving_first(p);
+                place.count = (p + 1 < patches.count() ? patches.leaving_first(p + 1) : nL) - place.first;
+                // (A box of a medium lies on no surface.)
+                place.surface = at.box ? -1 : at.surface;
+                place.at = at.centroid;
+                place.u = at.frame.t1;
+                place.v = at.frame.t2;
+                place.normal = at.frame.m;
+                place.side = 2 * std::max(at.half.x, at.half.y);
+                place.area = at.area;
+                place.neighbours = at.row_neighbours;
+                op.part.sets.back().places.push_back(place);
+            }
             const int pieces = static_cast<int>(entries.pieces.size());
             const auto push = [&](SetId from, SetId to, Arrival arrives, const std::vector<int>& rows,
                                   const std::vector<int>& cols, const std::vector<Colour>& vals,

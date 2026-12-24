@@ -804,7 +804,7 @@ namespace bolt {
                 const Real height = dot(face.normal(), local_point - face.origin);
                 // `entry_settle` is relative (no parameter is a length): against the size of the
                 // coordinates the height was computed from.
-                const Real size = std::max<Real>(1.0, length(local_point - face.origin));
+                const Real size = length(local_point - face.origin);
                 if (std::abs(height) > numerics().entry_settle * size) {
                     continue;
                 }
@@ -929,10 +929,10 @@ namespace bolt {
                 return;
             }
             const Vec3 o = cell.placement.to_local(origin), d = cell.placement.to_local_direction(direction);
-            const Real near = numerics().pencil_distance_round * (1.0 + length(o));
             for (std::size_t f = 0; f < cell.geometry.faces.size(); ++f) {
                 const FaceGeometry& face = cell.geometry.faces[f];
                 const Vec3 m = face.normal();
+                const Real near = numerics().pencil_distance_round * (length(o) + length(face.origin));
                 if (std::abs(dot(o - face.origin, m)) <= near && dot(d, m) > 0.0) {
                     // On the face and outward: the line leaves the cell at its origin.
                     const Vec2 st = face.coords(o);
@@ -1333,7 +1333,7 @@ namespace bolt {
             for (const PencilCrossing* c = from; c != to; ++c) {
                 // The line's own emission on a face of its cell (a crossing at distance 0) is
                 // counted by emission_crossing, not here.
-                const Real at_origin = numerics().pencil_distance_round * (std::isfinite(limit) ? limit : Real(1.0));
+                const Real at_origin = numerics().pencil_distance_round * (std::isfinite(limit) ? limit : Real(0.0));
                 if (c->cell == hit_cell || c->distance > allowed || (!c->entering && c->distance <= at_origin)) {
                     continue;
                 }

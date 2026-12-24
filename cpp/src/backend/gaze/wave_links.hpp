@@ -36,4 +36,7 @@ namespace bolt::gaze {
     // By receiving cell, in the order of Region::cells: its senders in that order.
     std::vector<std::vector<SenderLinks>> links_of(const std::vector<const Asset*>& assets, const Region& region);
 
+    // The links in their order again, one for all that lead from one unknown to another.
+    void gather(SenderLinks* links);
+
 }  // namespace bolt::gaze

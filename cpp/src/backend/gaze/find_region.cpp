@@ -1,9 +1,12 @@
 #include "bolt/backend/gaze/demand.hpp"
 
+#include "telling_apart.hpp"
+
 namespace bolt::gaze {
 
     Region find_region(World& world, const Measurement& measurement, const GazeCounts& counts) {
-        return find_region(world, measurement, counts, {});
+        return counts.pixel > 0 && world.tree() != nullptr ? find_region_apart(world, measurement, counts)
+                                                           : find_region(world, measurement, counts, StandsStill{});
     }
 
     Region find_region(World& world, const Measurement& measurement, const GazeCounts& counts,

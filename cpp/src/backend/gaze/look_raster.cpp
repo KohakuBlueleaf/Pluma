@@ -3,8 +3,11 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <map>
+#include <utility>
 
 #include "bolt/core/numerics.hpp"
+#include "entry_groups.hpp"
 
 namespace bolt::gaze {
 
@@ -14,12 +17,16 @@ namespace bolt::gaze {
 
     }  // namespace
 
-    FaceRaster::FaceRaster(World& world, Face face, int side)
+    FaceRaster::FaceRaster(World& world, Face face, int side, int level)
         : world_(world), face_(face), cell_(world.cell(face.cell)),
           geometry_(cell_.geometry.faces.at(static_cast<std::size_t>(face.face))),
-          places_(world.pieces_by_place(face.cell)), across_(geometry_.grid.nu * side), up_(geometry_.grid.nv * side),
-          side_(side), origin_(cell_.placement.to_world(geometry_.origin)),
-          eu_(cell_.placement.to_world_direction(geometry_.eu)), ev_(cell_.placement.to_world_direction(geometry_.ev)),
+          places_(world.pieces_by_place(face.cell)),
+          groups_(grouped_pieces(world.asset(face.cell).entries, face.face, level)), merged_(1 << level),
+          across_(geometry_.grid.nu / merged_ * side), up_(geometry_.grid.nv / merged_ * side), side_(side),
+          per_s_(static_cast<Real>(geometry_.grid.nu * side) / static_cast<Real>(merged_)),
+          per_t_(static_cast<Real>(geometry_.grid.nv * side) / static_cast<Real>(merged_)),
+          origin_(cell_.placement.to_world(geometry_.origin)), eu_(cell_.placement.to_world_direction(geometry_.eu)),
+          ev_(cell_.placement.to_world_direction(geometry_.ev)),
           normal_(cell_.placement.to_world_direction(geometry_.normal())) {
         lo_ = {INF, INF, INF};
         hi_ = {-INF, -INF, -INF};
@@ -29,15 +36,40 @@ namespace bolt::gaze {
             hi_ = {std::max(hi_.x, x.x), std::max(hi_.y, x.y), std::max(hi_.z, x.z)};
         }
         const std::vector<EntryPiece>& pieces = world.asset(face.cell).entries.pieces;
+        // A block whose grid cells are whole pieces of one group.
+        const auto filled_by = [&](int bu, int bv) {
+            int group = -1;
+            for (int k = 0; k < merged_ * merged_; ++k) {
+                const int piece = places_.whole(face.face, bu * merged_ + k % merged_, bv * merged_ + k / merged_);
+                const int first = piece < 0 ? -1 : groups_[static_cast<std::size_t>(piece)];
+                if (first < 0 || (k > 0 && first != group)) {
+                    return -1;
+                }
+                group = first;
+            }
+            return group;
+        };
+        std::vector<char> filled(pieces.size());
+        for (int k = 0; k < across_ / side_ * (up_ / side_); ++k) {
+            blocks_.push_back(filled_by(k % (across_ / side_), k / (across_ / side_)));
+            if (blocks_.back() >= 0) {
+                filled[static_cast<std::size_t>(blocks_.back())] = 1;
+            }
+        }
         other_side_.resize(pieces.size());
+        std::map<int, std::pair<ConvexSet, std::vector<int>>> others;  // by group, the polygons and whose they are
         for (std::size_t p = 0; p < pieces.size(); ++p) {
-            const EntryPiece& piece = pieces[p];
-            if (piece.face == face.face) {
+            if (pieces[p].face == face.face) {
                 other_side_[p] = world.piece_across(face.cell, static_cast<int>(p));
-                if (places_.whole(piece.face, piece.iu, piece.iv) < 0) {
-                    partial_.push_back({static_cast<int>(p), PiecePoints(piece.polygons)});
+                if (filled[static_cast<std::size_t>(groups_[p])] == 0) {
+                    auto& [polygons, of] = others[groups_[p]];
+                    polygons.insert(polygons.end(), pieces[p].polygons.begin(), pieces[p].polygons.end());
+                    of.insert(of.end(), pieces[p].polygons.size(), static_cast<int>(p));
                 }
             }
+        }
+        for (auto& [group, own] : others) {
+            partial_.push_back({group, PiecePoints(own.first), std::move(own.second)});
         }
         lattice_.resize(static_cast<std::size_t>(across_) * static_cast<std::size_t>(up_));
     }
@@ -51,15 +83,20 @@ namespace bolt::gaze {
             p.piece = piece;
             points_.push_back(p);
         };
+        // The grid cell of a point, within its block.
+        const auto grid_cell = [this](int i, Real by) {
+            const Real within = (static_cast<Real>(i % side_) + by) / static_cast<Real>(side_);
+            return i / side_ * merged_ + std::min(merged_ - 1, static_cast<int>(within * static_cast<Real>(merged_)));
+        };
         for (int j = 0; j < up_; ++j) {
             for (int i = 0; i < across_; ++i) {
-                const Vec2 st{(static_cast<Real>(i) + shift.x) / static_cast<Real>(across_),
-                              (static_cast<Real>(j) + shift.y) / static_cast<Real>(up_)};
-                const int piece = places_.whole(face_.face, i / side_, j / side_);
-                const bool taken = piece >= 0 && asked[static_cast<std::size_t>(piece)] != 0;
+                const Vec2 st{(static_cast<Real>(i) + shift.x) / per_s_, (static_cast<Real>(j) + shift.y) / per_t_};
+                const int block = blocks_[static_cast<std::size_t>(i / side_ + across_ / side_ * (j / side_))];
+                const bool taken = block >= 0 && asked[static_cast<std::size_t>(block)] != 0;
                 lattice_[static_cast<std::size_t>(i + across_ * j)] = taken ? static_cast<int>(points_.size()) : -1;
                 if (taken) {
-                    add(st, piece);
+                    add(st,
+                        merged_ == 1 ? block : places_.whole(face_.face, grid_cell(i, shift.x), grid_cell(j, shift.y)));
                 }
             }
         }
@@ -71,8 +108,10 @@ namespace bolt::gaze {
             }
             for (int j = 0; j < side_; ++j) {
                 for (int i = 0; i < side_; ++i) {
-                    add(p.points.at((static_cast<Real>(i) + shift.x) * step, (static_cast<Real>(j) + shift.y) * step),
-                        p.piece);
+                    int polygon = 0;
+                    const Vec2 st = p.points.at((static_cast<Real>(i) + shift.x) * step,
+                                                (static_cast<Real>(j) + shift.y) * step, &polygon);
+                    add(st, p.pieces[static_cast<std::size_t>(polygon)]);
                 }
             }
         }
@@ -156,14 +195,14 @@ namespace bolt::gaze {
             hi = {std::min(hi.x, shadow_hi.x), std::min(hi.y, shadow_hi.y)};
         }
         // The lattice points of the box, one more on every side for rounding.
-        const auto first = [](Real x, Real shift, int n) {
-            return std::max(0, static_cast<int>(std::floor(x * static_cast<Real>(n) - shift)));
+        const auto first = [](Real x, Real shift, Real per) {
+            return std::max(0, static_cast<int>(std::floor(x * per - shift)));
         };
-        const auto last = [](Real x, Real shift, int n) {
-            return std::min(n - 1, static_cast<int>(std::ceil(x * static_cast<Real>(n) - shift)));
+        const auto last = [](Real x, Real shift, Real per, int n) {
+            return std::min(n - 1, static_cast<int>(std::ceil(x * per - shift)));
         };
-        const int i0 = first(lo.x, shift_.x, across_), i1 = last(hi.x, shift_.x, across_);
-        for (int j = first(lo.y, shift_.y, up_); j <= last(hi.y, shift_.y, up_); ++j) {
+        const int i0 = first(lo.x, shift_.x, per_s_), i1 = last(hi.x, shift_.x, per_s_, across_);
+        for (int j = first(lo.y, shift_.y, per_t_); j <= last(hi.y, shift_.y, per_t_, up_); ++j) {
             for (int i = i0; i <= i1; ++i) {
                 const int point = lattice_[static_cast<std::size_t>(i + across_ * j)];
                 if (point >= 0 &&
@@ -172,7 +211,7 @@ namespace bolt::gaze {
                 }
             }
         }
-        const Vec2 pad{Real(1) / static_cast<Real>(across_), Real(1) / static_cast<Real>(up_)};
+        const Vec2 pad{Real(1) / per_s_, Real(1) / per_t_};
         for (std::size_t k = of_lattice_; k < points_.size(); ++k) {
             const Vec2 st = points_[k].st;
             if (st.x >= lo.x - pad.x && st.x <= hi.x + pad.x && st.y >= lo.y - pad.y && st.y <= hi.y + pad.y &&

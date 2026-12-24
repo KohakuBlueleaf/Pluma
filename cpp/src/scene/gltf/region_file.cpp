@@ -112,6 +112,12 @@ namespace bolt {
                     fail(line, "a polyhedron needs a face count of at least 4");
                 }
                 faces_expected = static_cast<std::size_t>(f);
+            } else if (word == "group") {
+                RegionGroup g;
+                if (!(ls >> g.set >> g.prefix)) {
+                    fail(line, "a group needs the name of its set and what its regions' names begin with");
+                }
+                out.groups.push_back(g);
             } else if (word == "camera") {
                 out.eye = vec3(ls, line, "the eye");
                 out.target = vec3(ls, line, "the target");

@@ -52,8 +52,8 @@ namespace bolt::gaze {
         // what of it crossed their in-entries.
         std::vector<UnfoundLanding> unfound;
         std::vector<std::pair<Port, Colour>> unfound_entered;
-        // `pilots`: the lines that only decided where the lines of the sources without extent go.
-        long connections = 0, lines = 0, pilots = 0, segments = 0;
+        // `divided`: of the lines of sources without extent, those whose tile was divided for further ones.
+        long connections = 0, lines = 0, divided = 0, segments = 0;
         NarrowLedger narrow;
         // The lamps found whose light no entry holds: their own lines bring it.
         std::set<int> by_lines;

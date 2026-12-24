@@ -18,9 +18,11 @@ namespace bolt::observation {
         for (Vec3 vertex : vertices) {
             ++cost.projected_edges;
             const Vec3 d = normalize(vertex - point), axis = cross(previous, d);
-            if (dot(normal, d) < 0) throw std::domain_error("requires horizon clipping");
+            if (dot(normal, d) < 0)
+                throw std::domain_error("requires horizon clipping");
             const Real s = length(axis);
-            if (!(s > 0)) throw std::domain_error("degenerate angular edge");
+            if (!(s > 0))
+                throw std::domain_error("degenerate angular edge");
             sum += dot(normal, axis) * std::atan2(s, dot(previous, d)) / s;
             previous = d;
         }
@@ -31,19 +33,26 @@ namespace bolt::observation {
     // including pass-through ones. An inconclusive test is not visibility.
     class Sight {
         const Interface& f;
-        struct Face { Vec3 normal, point; };
-        struct Support { std::vector<Vec3> points; Face face; };
+        struct Face {
+            Vec3 normal, point;
+        };
+        struct Support {
+            std::vector<Vec3> points;
+            Face face;
+        };
         std::vector<Support> support;
         std::vector<std::vector<Face>> boundaries;
 
         ObservationBuild& cost;
         bool outside(const Face& plane, const Support& patch) const {
-            if (patch.points.empty()) return false;
+            if (patch.points.empty())
+                return false;
             for (const auto v : patch.points) {
                 ++cost.half_space_tests;
                 const auto distance = dot(v - plane.point, plane.normal);
-                const auto margin = 128 * std::numeric_limits<Real>::epsilon() * (1 + length(v) + length(plane.point));
-                if (!(distance > margin)) return false;
+                const auto margin = 128 * std::numeric_limits<Real>::epsilon() * (length(v) + length(plane.point));
+                if (!(distance > margin))
+                    return false;
             }
             return true;
         }
@@ -62,7 +71,8 @@ namespace bolt::observation {
                 patch.face = boundaries.at(piece.cell).at(piece.face);
                 const auto map = f.plane(piece.cell, piece.face);
                 for (const auto& polygon : piece.polygons)
-                    for (const auto v : polygon) patch.points.push_back(map.point(v));
+                    for (const auto v : polygon)
+                        patch.points.push_back(map.point(v));
             }
         }
 
@@ -72,12 +82,15 @@ namespace bolt::observation {
         bool clear(int i, int j) const {
             const auto& p = f.pieces.at(i);
             const auto& q = f.pieces.at(j);
-            if (p.cell == q.cell || f.parts.at(p.part).shared || f.parts.at(q.part).shared) return false;
+            if (p.cell == q.cell || f.parts.at(p.part).shared || f.parts.at(q.part).shared)
+                return false;
             const auto& a = support.at(i);
             const auto& b = support.at(j);
-            if (!outside(a.face, b) || !outside(b.face, a)) return false;
+            if (!outside(a.face, b) || !outside(b.face, a))
+                return false;
             for (int c = 0; c < int(boundaries.size()); ++c) {
-                if (c == p.cell || c == q.cell) continue;
+                if (c == p.cell || c == q.cell)
+                    continue;
                 bool separated = false;
                 for (const auto& face : boundaries[c]) {
                     if (outside(face, a) && outside(face, b)) {
@@ -85,7 +98,8 @@ namespace bolt::observation {
                         break;
                     }
                 }
-                if (!separated) return false;
+                if (!separated)
+                    return false;
             }
             return true;
         }

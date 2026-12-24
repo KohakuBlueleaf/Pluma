@@ -47,6 +47,8 @@ namespace bolt::front {
         bool leaves = false;
         // Its place in the raster of its lattice's directions, or -1.
         int direction_sample = -1;
+        // Its pixel is still to be cut (first of all), and it goes on beyond the cells that have answered for its area.
+        bool to_cut = false, past_cut = false;
         // What its run is marked with (Run::marks).
         std::uint8_t marks = 0;
     };
@@ -99,6 +101,9 @@ namespace bolt::front {
 
         // Follows what is on the stack.
         void run();
+        // The pixel of the line is asked for as an area: what it leaves to the line and where that goes on stand in
+        // `p`.
+        virtual void cut(Packet&) {}
         // An event: whether the path goes on in `p`. `row`: where its row begins among the weights.
         virtual bool event(Packet& p, const Line& line, const Answer& a, std::uint32_t row) = 0;
         // A cell has answered the line and written the weights from `first` on for it.
@@ -174,6 +179,8 @@ namespace bolt::front {
         DirectionView view_;
         // Where the question of the cell in hand is kept, or none.
         CellQuestion* question_ = nullptr;
+        // The cells that have answered for the area the line stands in: it passes them.
+        std::vector<int> passed_;
         // The run in hand.
         int run_ = -1;
         bool random_ = false;

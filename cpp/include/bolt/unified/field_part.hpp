@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "bolt/core/colour.hpp"
+#include "bolt/core/vec.hpp"
 
 namespace bolt {
 
@@ -37,6 +38,18 @@ namespace bolt {
         int index = 0;
     };
 
+    // Where unknowns of a private set lie: `count` of them from `first` on, one for each direction square of the place
+    // or one for all directions. Places of one surface may be taken together (docs/gaze.md 13): `at` its middle, u and
+    // v the surface's two directions there and `normal` (the cell's frame), its longer side and its area.
+    struct PrivatePlace {
+        int first = 0, count = 1, surface = -1;
+        Vec3 at{}, u{}, v{}, normal{};
+        Real side = 0, area = 0;
+        // The places joined to it by open surface, by their number in PrivateSet::places: never across what covers the
+        // surface, nor across the border of a contact.
+        std::vector<int> neighbours{};
+    };
+
     // A private set of unknowns, with an order.
     struct PrivateSet {
         std::string name;
@@ -44,6 +57,8 @@ namespace bolt {
         int count = 0;
         // The number of consecutive unknowns that form one group (1: each its own).
         int group = 1;
+        // All its unknowns by place, or empty: the cell does not say where they lie.
+        std::vector<PrivatePlace> places{};
     };
 
     // The storage formats of a block, in the order of Block::payload's alternatives.

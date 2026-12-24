@@ -46,6 +46,14 @@ namespace bolt {
         // in-entries and of each of its out-entries, in the cell's own numbering. A cell
         // with no region has none.
         std::vector<std::vector<int>> in_global, out_global;
+        // In their place, where the entries of every cell follow each other: by cell the first of each side.
+        std::vector<int> in_first, out_first;
+        int in(std::size_t cell, std::size_t entry) const {
+            return in_first.empty() ? in_global[cell][entry] : in_first[cell] + static_cast<int>(entry);
+        }
+        int out(std::size_t cell, std::size_t entry) const {
+            return out_first.empty() ? out_global[cell][entry] : out_first[cell] + static_cast<int>(entry);
+        }
         // By global entry: its cell, its side (SIDE_IN or SIDE_OUT) and its number in
         // that side's own numbering of the cell.
         std::vector<int> cell_of, local_of;

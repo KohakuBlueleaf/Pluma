@@ -49,6 +49,10 @@ namespace bolt {
         long connections = 0, blocked = 0;
         // The lamps taken by place (ReadOptions::lamp_draws): draws, near lamps taken for themselves, boxes tested.
         long lamps_drawn = 0, lamps_near = 0, lamp_tests = 0;
+        // The lamps an event took without a line, for its group sees them whole.
+        long lamps_whole = 0;
+        // The squares of the sky that such events took so.
+        long squares_whole = 0;
         // The broad part of a source sampled at an event: the draws, those that made a connection (walks of the
         // segment) and those of them blocked. Walks and blocks are counted in `connections` and `blocked` too.
         long broad_draws = 0, broad_walks = 0, broad_blocked = 0;
@@ -109,6 +113,10 @@ namespace bolt {
         // (a medium's in-scatter along a segment) taken, row items whose product the solution does not
         // hold, camera or reader lines that reached a cell with no ray part at a point no out-entry holds,
         // and fragments whose run did not return an event at their own surface (never followed on).
+        // Camera lines whose pixel was cut into areas (docs/read_halves.md 4c), the regions, the most of one, the cells
+        // asked for one of them, and the farthest that a pixel's areas were from its own.
+        long cut_pixels = 0, cut_regions = 0, cut_most = 0, cut_answers = 0;
+        Real cut_apart = 0.0;
         long segment_rows = 0, row_item_missing = 0, face_unheld = 0, gather_missed = 0;
         // Rows of camera events read on the light their lines cannot find (ReadInputs::unfound).
         long unfound_rows = 0;
@@ -214,6 +222,8 @@ namespace bolt {
             connections += o.connections;
             lamps_drawn += o.lamps_drawn;
             lamps_near += o.lamps_near;
+            lamps_whole += o.lamps_whole;
+            squares_whole += o.squares_whole;
             lamp_tests += o.lamp_tests;
             blocked += o.blocked;
             broad_draws += o.broad_draws;
@@ -249,6 +259,11 @@ namespace bolt {
             observation_fallback += o.observation_fallback;
             row_entries += o.row_entries;
             arrival_map += o.arrival_map;
+            cut_pixels += o.cut_pixels;
+            cut_regions += o.cut_regions;
+            cut_most = std::max(cut_most, o.cut_most);
+            cut_answers += o.cut_answers;
+            cut_apart = std::max(cut_apart, o.cut_apart);
             segment_rows += o.segment_rows;
             row_item_missing += o.row_item_missing;
             face_unheld += o.face_unheld;

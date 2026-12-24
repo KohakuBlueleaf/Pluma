@@ -1,3 +1,4 @@
+#include "bolt/backend/read/entry_light.hpp"
 #include "bolt/backend/read/reader.hpp"
 #include "bolt/backend/channels/channels.hpp"
 #include "angular/split_domain.hpp"
@@ -198,23 +199,14 @@ namespace bolt {
             switch (unknown.set.kind) {
                 case SetKind::IN:
                     entries = true;
-                    value =
-                        value +
-                        weight *
-                            sol.xu[static_cast<std::size_t>(num.in_global[c][static_cast<std::size_t>(unknown.index)])];
+                    value = value + weight * in_light(sol, num, c, unknown.index);
                     break;
                 case SetKind::OUT:
                     entries = true;
-                    value =
-                        value +
-                        weight *
-                            sol.u[static_cast<std::size_t>(num.out_global[c][static_cast<std::size_t>(unknown.index)])];
+                    value = value + weight * out_light(sol, num, c, unknown.index);
                     break;
                 case SetKind::PRIVATE:
-                    value = value +
-                            weight *
-                                sol.u[static_cast<std::size_t>(
-                                    num.private_first[c][static_cast<std::size_t>(unknown.set.index)] + unknown.index)];
+                    value = value + weight * held_light(sol, num, c, unknown.set.index, unknown.index);
                     break;
                 case SetKind::PRODUCT: {
                     const std::string& name = reader_.product_names_[c][static_cast<std::size_t>(unknown.set.index)];
@@ -348,20 +340,19 @@ namespace bolt {
         for (int c = 0; c < carrier.count(); ++c) {
             const std::size_t i = static_cast<std::size_t>(c);
             if (recon_[i]) {
-                recon_[i]->join_lit(scene.numbering.in_global[i], scene.numbering.out_global[i], in_.solution->dark);
+                recon_[i]->join_lit(*in_.solution, scene.numbering, i);
             }
         }
     }
 
-    Colour Reader::radiance(const std::vector<Colour>& field, int cell, bool in, int local) const {
+    Colour Reader::radiance(const FieldSolution& field, int cell, bool in, int local) const {
         const AssembledScene& scene = *in_.scene;
         const std::size_t c = static_cast<std::size_t>(cell);
-        const int global = in ? scene.numbering.in_global[c][static_cast<std::size_t>(local)]
-                              : scene.numbering.out_global[c][static_cast<std::size_t>(local)];
         const CellEntries& e = scene.cell_entries[c];
         const Real nu =
             in ? e.in_measure[static_cast<std::size_t>(local)] : e.out_measure[static_cast<std::size_t>(local)];
-        return (1.0 / nu) * field[static_cast<std::size_t>(global)];
+        return (1.0 / nu) *
+               (in ? in_light(field, scene.numbering, c, local) : out_light(field, scene.numbering, c, local));
     }
 
     // Whether the emission a cell gives a line is counted by the line: not when the line is connected,
@@ -515,20 +506,16 @@ namespace bolt {
                     break;
                 }
                 case SetKind::PRIVATE: {
-                    const std::size_t g =
-                        static_cast<std::size_t>(num.private_first[c][static_cast<std::size_t>(u.set.index)] + u.index);
-                    value = sol.u[g];
+                    value = held_light(sol, num, c, u.set.index, u.index);
                     break;
                 }
                 case SetKind::OUT: {
-                    const std::size_t g =
-                        static_cast<std::size_t>(num.out_global[c][static_cast<std::size_t>(u.index)]);
-                    out.field = out.field + it.weight * sol.u[g];
+                    out.field = out.field + it.weight * out_light(sol, num, c, u.index);
                     continue;
                 }
                 case SetKind::IN: {
                     const std::size_t j = static_cast<std::size_t>(u.index);
-                    const Colour one = sol.xu[static_cast<std::size_t>(num.in_global[c][j])];
+                    const Colour one = in_light(sol, num, c, u.index);
                     const Real nu = en.in_measure[j];
                     Vec2 st, sq;
                     recon_[c]->reading_line(u.index, a.point, &st, &sq);
@@ -540,10 +527,10 @@ namespace bolt {
                     const Colour own = (1.0 / nu) * one;
                     Colour dev{};
                     for (const Reconstruction::Term& t : terms) {
-                        dev = channel_max(dev, channel_abs(radiance(sol.xu, cell, true, t.local) - own));
+                        dev = channel_max(dev, channel_abs(radiance(sol, cell, true, t.local) - own));
                     }
                     const Colour rec = recon_[c]->value(true, en.in_ref[j].piece, st, sq, options_.edge,
-                                                        [&](int local) { return radiance(sol.xu, cell, true, local); });
+                                                        [&](int local) { return radiance(sol, cell, true, local); });
                     const Colour read = nu * rec;
                     out.field = out.field + it.weight * (options_.reconstruct ? read : one);
                     out.delta = out.delta + it.weight * (read - one);
@@ -581,7 +568,7 @@ namespace bolt {
             return {};
         }
         const CellEntries& en = in_.scene->cell_entries[c];
-        const Colour one = radiance(sol.u, cell, false, local);
+        const Colour one = radiance(sol, cell, false, local);
         std::vector<Reconstruction::Term> terms;
         recon_[c]->weights(false, en.out_ref[static_cast<std::size_t>(local)].piece, st,
                            recon_[c]->square_point(face, w_out), &terms);
@@ -590,11 +577,11 @@ namespace bolt {
         }
         Colour dev{};
         for (const Reconstruction::Term& t : terms) {
-            dev = channel_max(dev, channel_abs(radiance(sol.u, cell, false, t.local) - one));
+            dev = channel_max(dev, channel_abs(radiance(sol, cell, false, t.local) - one));
         }
         const Colour rec = recon_[c]->value(false, en.out_ref[static_cast<std::size_t>(local)].piece, st,
                                             recon_[c]->square_point(face, w_out), options_.edge,
-                                            [&](int l) { return radiance(sol.u, cell, false, l); });
+                                            [&](int l) { return radiance(sol, cell, false, l); });
         if (tally != nullptr) {
             tally->delta = tally->delta + scale * (rec - one);
             tally->span = tally->span + scale * dev;
@@ -646,7 +633,7 @@ namespace bolt {
                 return false;
             }
             ++count.valid;
-            const Colour b = p.weight * radiance(incoming ? sol.xu : sol.u, cell, incoming, local);
+            const Colour b = p.weight * radiance(sol, cell, incoming, local);
             const Real light = largest(b);
             const Real variation = largest(p.weight * (sol.d_pos[index] + sol.d_dir[index]));
             if (!(light > 0 && variation >= 0 && 2 * variation < light)) {
@@ -869,7 +856,7 @@ namespace bolt {
                                               bare ? nullptr : r.tally);
                             bump(st.face_by_cell, cell, static_cast<std::size_t>(carrier_.count()));
                         } else {
-                            L = L + p.share * (p.weight * radiance(in_.solution->u, cell, false, local));
+                            L = L + p.share * (p.weight * radiance(*in_.solution, cell, false, local));
                         }
                         st.table_reads += 1;
                     } else {
@@ -977,14 +964,14 @@ namespace bolt {
                         } else {
                             const CellEntries& en = in_.scene->cell_entries[static_cast<std::size_t>(cell)];
                             const std::size_t li = static_cast<std::size_t>(local);
-                            const int global = in_.scene->numbering.in_global[static_cast<std::size_t>(cell)][li];
+                            const int global = in_.scene->numbering.in(static_cast<std::size_t>(cell), li);
                             const Real area = en.pieces[static_cast<std::size_t>(en.in_ref[li].piece)].area;
                             const std::size_t g = static_cast<std::size_t>(global);
                             const Colour dp = in_.solution->d_pos.empty() ? Colour{} : in_.solution->d_pos[g];
                             const Colour dd = in_.solution->d_dir.empty() ? Colour{} : in_.solution->d_dir[g];
                             const Colour w = ratio(p.weight, p.origin_weight);
                             if (reads_entry(e, w, p.since / std::sqrt(area), dp, dd, p.lref)) {
-                                L = L + p.share * (p.weight * radiance(in_.solution->xu, cell, true, local));
+                                L = L + p.share * (p.weight * radiance(*in_.solution, cell, true, local));
                                 st.reads += 1;
                                 // The CLASSICAL lines read (the sources as rays): the field holds mixed light
                                 // only, so the never-mixed light that arrives along this line is carried on
@@ -2449,7 +2436,7 @@ namespace bolt {
             int v[3] = {0, 0, 0};
         };
         std::vector<Tri> tris;
-        const Real q = std::max(static_cast<Real>(1e-6) * field_->radius(), static_cast<Real>(1e-12));
+        const Real q = static_cast<Real>(1e-6) * field_->radius();
         std::map<std::array<long long, 3>, int> vertex_id;
         const auto vertex = [&](Vec3 pt) {
             const std::array<long long, 3> k{std::llround(pt.x / q), std::llround(pt.y / q), std::llround(pt.z / q)};

@@ -65,7 +65,9 @@ namespace bolt {
         // The cell of directions, and of relative distance, an arrival belongs to, all of a patch seen from one point.
         using Bin = std::tuple<bool, bool, int, int, int, int>;
 
-        Bin bin_of(const ArrivalPlace& p, Vec3 at, int directions) {
+        // `nearest` is the least distance, from the point, of the places of the patch that are not far: the bins of
+        // distance are of the ratio to it, which no unit of lengths touches.
+        Bin bin_of(const ArrivalPlace& p, Vec3 at, int directions, Real nearest) {
             const Vec3 way = p.far ? p.from : p.from - at;
             const int axis = std::abs(way.x) >= std::abs(way.y) ? (std::abs(way.x) >= std::abs(way.z) ? 0 : 2)
                                                                 : (std::abs(way.y) >= std::abs(way.z) ? 1 : 2);
@@ -74,7 +76,7 @@ namespace bolt {
                 return std::min(directions - 1, static_cast<int>((Real(0.5) * (v / major + Real(1.0))) * directions));
             };
             const int distance =
-                p.far ? 0 : static_cast<int>(std::floor(std::log(length(way)) * Real(0.5) * directions));
+                p.far ? 0 : static_cast<int>(std::floor(std::log(length(way) / nearest) * Real(0.5) * directions));
             return {p.far,
                     p.bent,
                     2 * axis + (way[axis] < 0.0 ? 1 : 0),
@@ -133,8 +135,8 @@ namespace bolt {
 
     void give_unfound_field(const Carrier& carrier, const AssembledScene& scene, const FieldSolution& solution,
                             const UnfoundDeposits& deposits, Unfound* out) {
-        out->field.u.resize(solution.u.size());
-        out->field.xu.resize(solution.xu.size());
+        out->field.u.resize(static_cast<std::size_t>(scene.numbering.unknown_count));
+        out->field.xu.resize(out->field.u.size());
         out->field.products.resize(solution.products.size());
         for (const auto& [g, w] : deposits.entered) {
             Colour& v = out->field.xu[static_cast<std::size_t>(g)];
@@ -175,9 +177,22 @@ namespace bolt {
         auto out = std::make_unique<Unfound>();
         std::map<std::pair<int, int>, std::map<Bin, Sum>> patches;
         std::map<std::pair<int, int>, Vec3> seen_from;
+        std::map<std::pair<int, int>, Real> nearest;
         for (const UnfoundDeposits::Arrival& a : deposits.arrivals) {
             const std::pair<int, int> patch{a.cell, a.patch};
             const Vec3 at = seen_from.emplace(patch, a.at).first->second;
+            const ArrivalPlace place = a.place.bent ? a.place.seen_from(at) : a.place;
+            if (!place.far) {
+                const Real distance = length(place.from - at);
+                const auto found = nearest.emplace(patch, distance);
+                if (!found.second && distance < found.first->second) {
+                    found.first->second = distance;
+                }
+            }
+        }
+        for (const UnfoundDeposits::Arrival& a : deposits.arrivals) {
+            const std::pair<int, int> patch{a.cell, a.patch};
+            const Vec3 at = seen_from.at(patch);
             const ArrivalPlace place = a.place.bent ? a.place.seen_from(at) : a.place;
             const Real spread = place.spread(a.at);
             const Colour strength = spread > 0.0 ? (1.0 / spread) * a.irradiance : Colour{};
@@ -185,7 +200,7 @@ namespace bolt {
             if (!(weight > 0.0)) {
                 continue;
             }
-            Sum& s = patches[patch][bin_of(place, at, directions)];
+            Sum& s = patches[patch][bin_of(place, at, directions, place.far ? Real(1.0) : nearest.at(patch))];
             s.from = s.from + weight * place.from;
             for (std::size_t k = 0; k < s.turn.size(); ++k) {
                 s.turn[k] = s.turn[k] + weight * place.turn[k];

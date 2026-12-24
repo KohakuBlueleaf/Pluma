@@ -6,6 +6,9 @@
 #include <cstdio>
 #include <set>
 
+#include "entry_groups.hpp"
+#include "operator_levels.hpp"
+
 namespace bolt::gaze {
 
     namespace {
@@ -76,32 +79,36 @@ namespace bolt::gaze {
         }
     }  // namespace
 
+    Arrived arrived_in(const Asset& asset, const Frame& frame, int c, const CellLight& light) {
+        Arrived at;
+        at.leaving = asset.emitted_again;
+        for (std::size_t s = 0; !light.sets.empty() && s < at.leaving.size(); ++s) {
+            for (std::size_t k = 0; k < at.leaving[s].size(); ++k) {
+                at.leaving[s][k] = at.leaving[s][k] + light.sets[s][k];
+            }
+        }
+        for (std::size_t h = 0; h < HISTORIES; ++h) {
+            if (h < SOLVED) {
+                at.incident[h] = asset.own_incident[h];
+                at.landed[h] = asset.own_landed[h];
+                at.in[h] = light.apart[h];
+            }
+            const auto laid = frame.sources.apart[h].find(c);
+            if (laid == frame.sources.apart[h].end()) {
+                continue;
+            }
+            at.crossed[h] = laid->second.met;
+            add_to(laid->second.incident, &at.incident[h]);
+            add_to(laid->second.sets, &at.landed[h]);
+        }
+        return at;
+    }
+
     std::map<int, Arrived> arrived(World& world, const Frame& frame) {
         std::map<int, Arrived> out;
         for (const int c : frame.region.cells) {
-            Arrived& at = out[c];
-            const auto light = frame.light.cells.find(c);
-            at.leaving = world.asset(c).emitted_again;
-            for (std::size_t s = 0; light != frame.light.cells.end() && s < at.leaving.size(); ++s) {
-                for (std::size_t k = 0; k < at.leaving[s].size(); ++k) {
-                    at.leaving[s][k] = at.leaving[s][k] + light->second.sets[s][k];
-                }
-            }
-            for (std::size_t h = 0; h < HISTORIES; ++h) {
-                if (h < SOLVED) {
-                    const Asset& asset = world.asset(c);
-                    at.incident[h] = asset.own_incident[h];
-                    at.landed[h] = asset.own_landed[h];
-                    at.in[h] = light != frame.light.cells.end() ? light->second.apart[h] : at.in[h];
-                }
-                const auto laid = frame.sources.apart[h].find(c);
-                if (laid == frame.sources.apart[h].end()) {
-                    continue;
-                }
-                at.crossed[h] = laid->second.met;
-                add_to(laid->second.incident, &at.incident[h]);
-                add_to(laid->second.sets, &at.landed[h]);
-            }
+            const Asset& asset = world.asset(c);
+            out[c] = arrived_in(asset, frame, c, light_on(asset, frame.light, c));
         }
         return out;
     }
@@ -137,7 +144,8 @@ namespace bolt::gaze {
             missed = std::max(missed, missed_share(a));
             shut_in = std::max(shut_in, a.shut_in);
         }
-        long asked_entries = 0, by_lines = 0, by_field = 0, tried = 0, went_on = 0;
+        long asked_entries = 0, merged_entries = 0, groups = 0, items = 0, by_lines = 0, by_field = 0, tried = 0,
+             went_on = 0;
         Real lost = 0, asked_measure = 0;
         for (const auto& [port, relation] : r.relations) {
             ++asked_entries;
@@ -146,7 +154,24 @@ namespace bolt::gaze {
             tried += relation.tried;
             went_on += relation.went_on;
             lost += relation.lost;
-            asked_measure += world.asset(port.cell).entries.in_measure[static_cast<std::size_t>(port.entry)];
+            items += static_cast<long>(relation.seen.size());
+            for (const LineEnd& end : relation.ends) {
+                items += static_cast<long>(end.row.size());
+            }
+            if (!r.merged(port)) {
+                asked_measure += world.asset(port.cell).entries.in_measure[static_cast<std::size_t>(port.entry)];
+            }
+        }
+        for (const auto& [cell, first] : r.first_of_group) {
+            const CellEntries& of = world.asset(cell).entries;
+            const EntryGroups with_demand = groups_of(r, cell, of);
+            merged_entries += with_demand.size();
+            for (std::size_t i = 0; i < first.size(); ++i) {
+                if (first[i] >= 0 && r.relations.count({cell, first[i]}) > 0) {
+                    asked_measure += of.in_measure[i];
+                    groups += first[i] == static_cast<int>(i) ? 1 : 0;
+                }
+            }
         }
         std::string text;
         line(&text, "measurement: %d beams, %ld lines, %ld segments, %zu events", m.beams, m.lines, m.segments,
@@ -163,6 +188,48 @@ namespace bolt::gaze {
              "looks: %ld, %ld directions of faces, %ld points, %ld regions drawn; measure lost %.3g of what was asked",
              r.looks.looks, r.looks.directions, r.looks.points, r.looks.regions_drawn,
              shown(asked_measure > 0 ? lost / asked_measure : Real(0)));
+        line(
+            &text,
+            "merged: %ld of the looks are of groups, for %ld entries with demand; %zu faces of %zu asked; %ld items in "
+            "the rows of all looks",
+            groups, merged_entries, r.merged_faces, r.asked.size(), items);
+        line(&text, "near lamps looked at by pieces not asked: %ld entries, %ld points", s.looks.looks, s.looks.points);
+        line(&text, "faces the measurement names: %zu", r.named_faces);
+        if (const ScaleTree* const tree = world.tree()) {
+            long standing = 0, closed = 0, solved = 0;
+            for (int c = 0; c < world.carrier().count(); ++c) {
+                standing += world.stands(c) ? 1 : 0;
+                closed += world.stands(c) && tree->is_node(c) ? 1 : 0;
+            }
+            for (const int c : r.cells) {
+                solved += tree->is_node(c) ? 1 : 0;
+            }
+            line(&text,
+                 "told apart: %td nodes open of %td; %ld cells stand, %ld of them closed nodes, %ld of these in the "
+                 "solve; "
+                 "%ld times a cell took rows back; %ld entries looked on from an opened node, %ld points",
+                 std::count(world.open_nodes().begin(), world.open_nodes().end(), 1),
+                 std::count(tree->node.begin(), tree->node.end(), 1), standing, closed, solved, r.taken_back,
+                 r.looks.went_on, r.looks.points_on);
+            std::set<const LazyLevels*> kept;  // one for all cells of one asset
+            long by_blocks = 0;
+            std::size_t tables = 0, records = 0, own = 0;
+            for (const auto& [c, at] : r.cuts) {
+                const Asset& asset = world.asset(c);
+                by_blocks += at->by_unknown ? 0 : 1;
+                if (kept.insert(asset.levels.get()).second) {
+                    tables += levels_of(asset).bytes();
+                    records += asset.levels->record.bytes();
+                    own += operator_bytes(asset);
+                }
+            }
+            line(&text,
+                 "operators: %ld cells go by blocks, %zu by their own operator; of %zu assets the tables between "
+                 "blocks hold "
+                 "%.3f GB, the rows of the record %.3f GB, the operators as they are %.3f GB",
+                 by_blocks, r.cuts.size() - static_cast<std::size_t>(by_blocks), kept.size(),
+                 static_cast<double>(tables) / 1e9, static_cast<double>(records) / 1e9, static_cast<double>(own) / 1e9);
+        }
         line(&text, "lines of the looks: %ld tried, %ld went on, %ld segments, %ld events", tried, went_on,
              r.looks.segments, r.looks.events);
         line(&text, "sources: %zu taken, %ld connections, %ld lines, %ld segments", s.taken.size(), s.connections,

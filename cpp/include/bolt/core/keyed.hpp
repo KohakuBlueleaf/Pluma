@@ -3,6 +3,7 @@
 // the same thing draw the same number.
 #pragma once
 
+#include <cmath>
 #include <cstdint>
 #include <limits>
 
@@ -29,6 +30,13 @@ namespace bolt {
         constexpr int bits = std::numeric_limits<Real>::digits;
         constexpr Real scale = Real(1) / static_cast<Real>(std::uint64_t(1) << bits);
         return static_cast<Real>(h >> (64 - bits)) * scale;
+    }
+
+    // A real as a word of a key, in steps of 1 / 65536 (of its unit: a position is given in the cell's own length, a
+    // direction is a unit vector): the rounding of the number, which moving or scaling the scene changes, does not
+    // change the key (but for a number that lies on a step's edge).
+    inline std::uint64_t keyed_word(Real r) {
+        return static_cast<std::uint64_t>(static_cast<std::int64_t>(std::llround(r * Real(65536))));
     }
 
     // What a number decides: the emitter, the point on it (two), the direction (two),

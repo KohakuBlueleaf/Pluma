@@ -3,6 +3,7 @@
 // light.
 #pragma once
 
+#include <array>
 #include <functional>
 #include <vector>
 
@@ -107,6 +108,10 @@ namespace bolt {
         std::vector<Real> share;
         std::vector<Vec3> middle;
         std::vector<Real> solid_angle;
+        // By part and channel the integral of the radiance times the direction.
+        std::vector<std::array<Vec3, 3>> moment;
+        // The borders of the rows, angles from the cell's y axis, and of the columns, angles about it from x towards z.
+        std::vector<Real> polar, azimuth;
         // The part that holds a unit direction away from the scene.
         std::function<int(Vec3 d)> of;
         // The source toward x drawn in a part of share above 0; the density is that within the part.

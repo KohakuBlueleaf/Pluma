@@ -25,6 +25,10 @@ namespace bolt::front {
     void World::Walk::follow(Packet p) {
         int view_index = std::exchange(p.direction_sample, -1);
         left_by_ = -1;
+        if (p.to_cut) {
+            p.to_cut = false;
+            cut(p);
+        }
         for (;;) {
             if (p.at == Packet::At::EMPTY && !cross_empty(p, std::exchange(view_index, -1))) {
                 return;
@@ -42,6 +46,24 @@ namespace bolt::front {
             }
             const int i = p.cell;
             const UnifiedCell& c = cell(i);
+            if (p.past_cut && std::find(passed_.begin(), passed_.end(), i) != passed_.end()) {
+                Line line;
+                line.direction = c.placement.to_local_direction(p.direction);
+                RayExit exit;
+                if (!ray_exit(c.geometry, c.placement.to_local(p.point), line.direction, exit)) {
+                    return;
+                }
+                Answer straight;
+                straight.kind = Answer::Kind::PASS;
+                straight.face = exit.face;
+                straight.st = exit.st;
+                straight.point = exit.point;
+                straight.direction = line.direction;
+                straight.weight = p.weight;
+                pass(p, line, straight);
+                view_index = -1;
+                continue;
+            }
             if (p.crossing_ahead && p.at == Packet::At::ENTER) {
                 p.crossing_ahead = false;
                 if (!c.source.present() && c.declaration.gives != Gives::FIELD_ONLY && c.rays.present()) {
@@ -183,6 +205,7 @@ namespace bolt::front {
             // What the last event took of the sources no longer stands for what the turned line meets.
             p.connected = false;
             p.mapped_taken = false;
+            p.past_cut = false;
             p.hit_share = 1;
             p.hit_density = -1;
             p.direction = c.placement.to_world_direction(a.direction);
@@ -279,6 +302,7 @@ namespace bolt::front {
         child.weight = g.factor * (p.weight * d.weight);
         child.lattice_spent = p.lattice_spent || g.of_lattice;
         child.connected = straight && p.connected;
+        child.past_cut = straight && p.past_cut;
         child.mapped_taken = straight && p.mapped_taken;
         child.key = mix64(p.key ^ (KEY_LINE * (g.index + 1)));
         const Lamps::SlotShare share = w_.lamps_.line_share(c, e, g, d.direction, floor);

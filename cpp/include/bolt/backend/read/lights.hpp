@@ -172,8 +172,6 @@ namespace bolt {
         // must be farther than the probes' spread and a cell and a half.
         enum PatchState : std::uint8_t { UNKNOWN = 0, LIT = 1, SHADOW = 2, MIXED = 3 };
         int patch_split_ = 0;
-        // By cell: the index in its lent triangles of a key.
-        std::vector<std::unordered_map<std::uint64_t, int>> triangle_of_;
         // By cell: the number of the cell's first pencil among all mapped pencils.
         std::vector<std::size_t> pencil_base_;
         std::size_t pencil_total_ = 0;

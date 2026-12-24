@@ -4,6 +4,7 @@
 #pragma once
 
 #include <map>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -60,7 +61,25 @@ namespace bolt {
         Colour relation_in{};
     };
 
+    // The light on the unknowns of one cell, by its own numbering, said when it is asked for: `in` and `out` the flux
+    // of an entry as in xu and u, `held` the value of a private unknown; and whether an entry is dark.
+    class CellSolution {
+    public:
+        virtual ~CellSolution() = default;
+        virtual Colour in(int entry) const = 0;
+        virtual Colour out(int entry) const = 0;
+        virtual Colour held(int set, int unknown) const = 0;
+        bool dark_in(int entry) const { return is_none(in(entry)); }
+        bool dark_out(int entry) const { return is_none(out(entry)); }
+
+    private:
+        static bool is_none(const Colour& c) { return c.x == 0 && c.y == 0 && c.z == 0; }
+    };
+
     struct FieldSolution {
+        // By cell, in the place of u, xu and dark, which are empty then: a solution that is kept with its cells. Null:
+        // a cell it says nothing of, whose light is 0.
+        std::vector<std::shared_ptr<const CellSolution>> by_cell;
         // By unknown: the flux each out-entry sends on and each private unknown's value;
         // zero on the in-entries.
         std::vector<Colour> u;

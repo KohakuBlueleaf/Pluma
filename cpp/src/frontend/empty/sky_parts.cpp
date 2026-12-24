@@ -35,6 +35,16 @@ namespace bolt::empty_detail {
             }
         };
 
+        // The integral of the direction over the solid angle of a pixel.
+        Vec3 pixel_moment(const EnvironmentMap& map, int row, int column) {
+            const Real a = PI * row / map.height(), b = PI * (row + 1) / map.height(),
+                       f = 2 * PI * column / map.width(), g = 2 * PI * (column + 1) / map.width();
+            // Of sin^2 and of sin cos over the polar angle.
+            const Real across = Real(0.5) * ((b - a) - Real(0.5) * (std::sin(2 * b) - std::sin(2 * a)));
+            const Real up = Real(0.5) * (std::sin(b) * std::sin(b) - std::sin(a) * std::sin(a));
+            return {across * (std::sin(g) - std::sin(f)), up * (g - f), across * (std::cos(f) - std::cos(g))};
+        }
+
         // Which of the `count` chances from `at(0)` on holds the number u of their sum; u goes on within it.
         template <class At> int pick(int count, Real sum, Real* u, At at) {
             Real left = *u * sum;
@@ -67,6 +77,13 @@ namespace bolt::empty_detail {
         out.columns = columns;
         out.middle.resize(count);
         out.solid_angle.resize(count);
+        out.moment.resize(count);
+        for (int r = 0; r <= rows; ++r) {
+            out.polar.push_back(PI * Blocks::first(r, rows, map.height()) / map.height());
+        }
+        for (int c = 0; c <= columns; ++c) {
+            out.azimuth.push_back(2 * PI * Blocks::first(c, columns, map.width()) / map.width());
+        }
         for (int r = 0; r < rows; ++r) {
             const int j0 = Blocks::first(r, rows, map.height()), j1 = Blocks::first(r + 1, rows, map.height());
             const Real top = std::cos(PI * j0 / map.height()), bottom = std::cos(PI * j1 / map.height());
@@ -89,6 +106,16 @@ namespace bolt::empty_detail {
                     sum += row;
                 }
                 blocks->share[k] = sum;
+                for (int j = j0; j < j1; ++j) {
+                    for (int i = i0; i < i1; ++i) {
+                        const Colour radiance = map.within(j, i, {Real(0.5), Real(0.5)}).radiance;
+                        const Vec3 direction = pixel_moment(map, j, i);
+                        for (int ch = 0; ch < 3; ++ch) {
+                            out.moment[k][static_cast<std::size_t>(ch)] =
+                                out.moment[k][static_cast<std::size_t>(ch)] + radiance[ch] * direction;
+                        }
+                    }
+                }
             }
         }
         out.share = blocks->share;

@@ -27,8 +27,8 @@ namespace bolt::gaze {
             }
         });
         for (const auto& [port, flux] : sources.unfound_entered) {
-            const std::vector<int>& in = numbering.in_global[static_cast<std::size_t>(port.cell)];
-            all.entered.emplace_back(in.at(static_cast<std::size_t>(port.entry)), flux);
+            all.entered.emplace_back(
+                numbering.in(static_cast<std::size_t>(port.cell), static_cast<std::size_t>(port.entry)), flux);
         }
         for (UnfoundDeposits& part : parts) {
             all.append(std::move(part));

@@ -485,6 +485,11 @@ namespace bolt {
         // this share of the sum of the absolute products (the computed dot product is within 2 eps of the
         // exact one, relative to that sum; this is four times it).
         Real support_round;
+        // What stands between places of the world is judged from coordinates of the world: a surface that reaches into
+        // the hull of two polygons by no more than this share of the largest coordinate touches it, and one within
+        // that of a plane lies in it (a corner is brought into its cell's frame and back and a line's end is made of
+        // some ten roundings, each half an epsilon: 16 of them).
+        Real shaft_touch;
         // Two places the light of a source without extent comes from (carry/unfound.hpp) are one where they differ by
         // no more than this share of their distance: each is made by a turn or some at coordinates of the scene's size.
         Real unfound_same_place;

@@ -168,9 +168,9 @@ namespace bolt::carry_detail {
                     if (enters != nullptr && locators_[static_cast<std::size_t>(t.cell)]) {
                         const int in = locators_[static_cast<std::size_t>(t.cell)]->find(t.face, t.st, line.direction);
                         if (in >= 0) {
-                            out.entered.emplace_back(scene_.numbering.in_global[static_cast<std::size_t>(t.cell)]
-                                                                               [static_cast<std::size_t>(in)],
-                                                     *enters * t.weight);
+                            out.entered.emplace_back(
+                                scene_.numbering.in(static_cast<std::size_t>(t.cell), static_cast<std::size_t>(in)),
+                                *enters * t.weight);
                         }
                     }
                 } else {

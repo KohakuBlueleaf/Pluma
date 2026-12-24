@@ -8,3 +8,5 @@ foreach(app pencil_camera pencil_light pencil_lamp_end)
     bolt_app(backend/pencil ${app} bolt_backend_pencil bolt_backend_carry
              bolt_frontend_triangles bolt_frontend_handmade bolt_scene bolt_io)
 endforeach()
+
+bolt_check(backend/pencil lent_surfaces bolt_backend_pencil bolt_backend_carry bolt_frontend_triangles bolt_scene)

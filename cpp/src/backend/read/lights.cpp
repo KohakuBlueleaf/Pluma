@@ -141,7 +141,7 @@ namespace bolt {
                     (!mesh.empty() && room == 0)) {
                     complete_support_ = false;
                 } else if (mesh.size() > room) {
-                    Vec3 low = mesh.front().p[0], high = low;
+                    Vec3 low = mesh[0].p[0], high = low;
                     for (const auto& t : mesh) {
                         if (t.cover_varies || t.cover != 1) {
                             complete_support_ = false;
@@ -341,16 +341,6 @@ namespace bolt {
             }
         }
         if (patch_split_ > 0) {
-            triangle_of_.resize(static_cast<std::size_t>(carrier.count()));
-            for (int c = 0; c < carrier.count(); ++c) {
-                if (!carrier.cell(c).abilities.has(Ability::LENDS_TRIANGLES)) {
-                    continue;
-                }
-                const auto& triangles = carrier.cell(c).abilities.triangles;
-                for (std::size_t q = 0; q < triangles.size(); ++q) {
-                    triangle_of_[static_cast<std::size_t>(c)][triangles[q].key] = static_cast<int>(q);
-                }
-            }
             for (const int c : cells_) {
                 pencil_base_[static_cast<std::size_t>(c)] = pencil_total_;
                 pencil_total_ += carrier.cell(c).source.pencils.size();
@@ -728,7 +718,7 @@ namespace bolt {
                 const Vec3 start = pv.start(x, y);
                 return dot(xw - start, normal) / across_normal;
             };
-            const Real tol = numerics().edge_depth_tolerance * std::max<Real>(1.0, std::abs(depth));
+            const Real tol = numerics().edge_depth_tolerance * std::abs(depth);
             if (!(cell_size > 0 && depth > 0 && width > 0)) {
                 return -1.0;
             }
@@ -963,7 +953,7 @@ namespace bolt {
         if (f.partner[at] < 0) {
             return t;
         }
-        const Real tol = numerics().edge_depth_tolerance * std::max<Real>(1.0, std::abs(depth));
+        const Real tol = numerics().edge_depth_tolerance * std::abs(depth);
         const PencilHit& own = map.at(vw, i, j);
         const PencilView& view = map.pencil.views[vw];
         // The cell across the nearest change: the nearest source cell itself when its first
@@ -1100,8 +1090,9 @@ namespace bolt {
         if (!E.abilities.has(Ability::LENDS_TRIANGLES)) {
             return PatchState::MIXED;
         }
-        const auto found = triangle_of_[static_cast<std::size_t>(e)].find(a.visibility.key);
-        if (found == triangle_of_[static_cast<std::size_t>(e)].end()) {
+        const auto& place = E.abilities.triangles.mesh(E.geometry).place;
+        const auto found = place.find(a.visibility.key);
+        if (found == place.end()) {
             return PatchState::MIXED;
         }
         const LentTriangle& lt = E.abilities.triangles[static_cast<std::size_t>(found->second)];
@@ -1240,7 +1231,7 @@ namespace bolt {
                             break;
                         }
                         const Real plane_depth = dot(w0 - start, normal) / across_normal;
-                        const Real tol = numerics().edge_depth_tolerance * std::max<Real>(1.0, std::abs(plane_depth));
+                        const Real tol = numerics().edge_depth_tolerance * std::abs(plane_depth);
                         const bool lit = map.at(w, ci, cj).distance >= plane_depth - tol;
                         if (lit != (state == PatchState::LIT)) {
                             state = PatchState::MIXED;
@@ -1405,7 +1396,7 @@ namespace bolt {
         // Lit or shadow for the point.
         const Vec3 rel = xw - pv.origin;
         const Real depth_x = length(rel);
-        const Real tol = numerics().edge_depth_tolerance * std::max<Real>(1.0, std::abs(depth_x));
+        const Real tol = numerics().edge_depth_tolerance * std::abs(depth_x);
         const Real rel_normal = dot(rel, normal);
         const auto plane_depth = [&](int x, int y) -> Real {
             const Real across_normal = dot(pv.direction(x, y), normal);

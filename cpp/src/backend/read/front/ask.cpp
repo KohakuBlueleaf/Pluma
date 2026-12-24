@@ -26,12 +26,14 @@ namespace bolt::front {
 
     private:
         Packet first(const FirstMeeting& meeting);
+        void cut(Packet& p) override;
         void wrote(const Packet& p, const Answer& a, std::uint32_t first) override;
         bool event(Packet& p, const Line& line, const Answer& a, std::uint32_t row) override;
         void open_slot(const Packet& p, const Event& e, const GoesOn& g, std::uint64_t key, Real floor) override;
 
         Landing& landing_;
         const SkyEvent* sky_ = nullptr;
+        const PixelCut* cut_ = nullptr;
         // The question of the cell that answered last.
         CellQuestion asked_;
     };
@@ -90,7 +92,7 @@ namespace bolt::front {
 
     void World::sky(const OpenSky& open, Record& record, ReadStats& stats) const {
         for (const OpenSky::At& at : open.events) {
-            const Event e{at.cell, at.answer, at.point, at.stream, at.sample, at.key};
+            const Event e{at.cell, at.answer, at.point, at.stream, at.sample, at.key, at.group};
             record.light[at.light] = at.weight * lamps_.broad_at(e, at.camera, stats);
         }
     }
@@ -101,14 +103,15 @@ namespace bolt::front {
         }
         step(Step::Kind::LIGHT, out_.light.size(), part);
         later_->events.push_back({static_cast<std::uint32_t>(out_.light.size()), e.cell, e.answer, e.point, weight,
-                                  e.stream, e.sample, e.key, camera});
+                                  e.stream, e.sample, e.key, camera, e.group});
         out_.light.push_back({});
     }
 
     void World::Landings::land(const FirstMeeting& meeting, std::uint64_t line, int rep) {
         stream_ = mix64(line ^ mix64(w_.options_.stream));
         sample_ = static_cast<std::uint64_t>(rep);
-        sky_ = meeting.sky.present() ? &meeting.sky : nullptr;
+        cut_ = meeting.cut.get();
+        sky_ = meeting.sky.present() && cut_ == nullptr ? &meeting.sky : nullptr;
         const long long walked = st_.walked_from_camera, steps = st_.steps;
         const std::size_t first_run = out_.runs.size();
         landing_.first_event.push_back(static_cast<std::uint32_t>(landing_.events.size()));
@@ -202,6 +205,14 @@ namespace bolt::front {
         p.point = meeting.origin;
         p.direction = meeting.direction;
         p.key = mix64(stream_ ^ mix64(sample_ + 1));
+        if (meeting.cut) {
+            p.to_cut = p.past_cut = true;
+            if (meeting.cut->inside >= 0) {
+                p.at = Packet::At::INSIDE;
+                p.cell = meeting.cut->inside;
+            }
+            return p;
+        }
         if (meeting.cell < 0) {
             p.leaves = true;
         } else if (meeting.entered) {
@@ -224,6 +235,91 @@ namespace bolt::front {
             }
         }
         return p;
+    }
+
+    // Every region asks its cells from the front to the back, each with what the last has left; one line goes on for
+    // all of them, from a place drawn in proportion to what is left there, with the whole of it.
+    void World::Landings::cut(Packet& p) {
+        const PixelCut& pixel = *cut_;
+        std::vector<Colour> left;
+        std::vector<Real> up_to;
+        Real sum = 0, areas = 0;
+        std::vector<Vec2> polygon;
+        for (const PixelCut::Region& region : pixel.regions) {
+            Colour weight{region.area, region.area, region.area};
+            areas += region.area;
+            for (const PixelCut::Entered& e : region.through) {
+                const UnifiedCell& c = cell(e.cell);
+                const FaceGeometry& face = c.geometry.faces[static_cast<std::size_t>(e.face)];
+                AreaLines lines;
+                lines.face = e.face;
+                lines.eye = c.placement.to_local(pixel.eye);
+                lines.forward = c.placement.to_local_direction(pixel.forward);
+                lines.weight = weight;
+                polygon.clear();
+                const Vec3 normal = face.normal();
+                for (const Vec2 at : region.polygon) {
+                    const Vec3 d = c.placement.to_local_direction(pixel.toward(at));
+                    polygon.push_back(
+                        face.coords(lines.eye + (dot(face.origin - lines.eye, normal) / dot(d, normal)) * d));
+                }
+                lines.polygon = polygon;
+                const auto row_first = static_cast<std::uint32_t>(out_.weights.size());
+                RowNotes notes(known(e.cell) ? &out_.weights : nullptr);
+                const Colour passes = c.rays.area(lines, notes);
+                const std::size_t count = out_.weights.size() - row_first;
+                if (w_.in_.asks && count > 0) {
+                    landing_.questions.push_back(
+                        {e.cell, row_first, static_cast<std::int32_t>(count), p.share, largest(weight)});
+                }
+                row(e.cell, row_first, count, Row::Kind::SEGMENT, {});
+                st_.rows_written += count > 0 ? 1 : 0;
+                ++st_.cut_answers;
+                weight = passes;
+            }
+            left.push_back(weight);
+            sum += largest(weight);
+            up_to.push_back(sum);
+        }
+        ++st_.cut_pixels;
+        st_.cut_regions += static_cast<long>(pixel.regions.size());
+        st_.cut_most = std::max(st_.cut_most, static_cast<long>(pixel.regions.size()));
+        st_.cut_apart = std::max(st_.cut_apart, std::abs(areas - 1));
+        p.weight = {};
+        if (!(sum > 0)) {
+            return;
+        }
+        random_ = true;
+        const Real at = uniform(p, PURPOSE_PIXEL_REGION) * sum;
+        std::size_t k = 0;
+        while (k + 1 < up_to.size() && !(at < up_to[k])) {
+            ++k;
+        }
+        while (!(largest(left[k]) > 0)) {
+            --k;  // (the last that leaves anything, where rounding runs past the end)
+        }
+        // (One colour stands for all: each channel by its own share of what is left there.)
+        const Real over = sum / largest(left[k]);
+        p.weight = over * left[k];
+        // A place of the region, evenly: a triangle of its fan by area, and a point of it.
+        const std::vector<Vec2>& corners = pixel.regions[k].polygon;
+        Real rest = uniform(p, PURPOSE_PIXEL_REGION + 1) * pixel.regions[k].area;
+        Vec2 a = corners[0], b = corners[1], c = corners[2];
+        for (std::size_t t = 1; t + 1 < corners.size(); ++t) {
+            b = corners[t];
+            c = corners[t + 1];
+            const Real part = std::abs(cross(b - a, c - a)) / 2;
+            if (rest < part) {
+                break;
+            }
+            rest -= part;
+        }
+        const Real s = std::sqrt(uniform(p, PURPOSE_PIXEL_REGION + 2)), t = uniform(p, PURPOSE_PIXEL_REGION + 3);
+        p.direction = normalize(pixel.toward((1 - s) * a + (s * (1 - t)) * b + (s * t) * c));
+        passed_.clear();
+        for (const PixelCut::Entered& e : pixel.regions[k].through) {
+            passed_.push_back(e.cell);
+        }
     }
 
     void World::Landings::wrote(const Packet& p, const Answer&, std::uint32_t first) {

@@ -29,6 +29,24 @@ namespace bolt::gaze {
             std::unordered_map<int, int> place_;
         };
 
+        // The rows in the order of the unknowns read, one link for the many lines of an entry that read
+        // the same unknown.
+        void gather(std::vector<RowLink>* rows) {
+            const auto place = [](const RowLink& r) { return std::tuple(r.set, r.from, r.to, r.met); };
+            std::stable_sort(rows->begin(), rows->end(),
+                             [&](const RowLink& a, const RowLink& b) { return place(a) < place(b); });
+            std::size_t kept = 0;
+            for (std::size_t k = 0; k < rows->size(); ++k) {
+                if (kept > 0 && place((*rows)[kept - 1]) == place((*rows)[k])) {
+                    (*rows)[kept - 1].weight = (*rows)[kept - 1].weight + (*rows)[k].weight;
+                } else {
+                    (*rows)[kept++] = (*rows)[k];
+                }
+            }
+            rows->resize(kept);
+            rows->shrink_to_fit();
+        }
+
         // The links of the entries of one receiving cell, by sender.
         class Gathered {
         public:
@@ -90,24 +108,6 @@ namespace bolt::gaze {
                 return links;
             }
 
-            // The rows in the order of the unknowns read, one link for the many lines of an entry that read
-            // the same unknown.
-            static void gather(std::vector<RowLink>* rows) {
-                const auto place = [](const RowLink& r) { return std::tuple(r.set, r.from, r.to, r.met); };
-                std::stable_sort(rows->begin(), rows->end(),
-                                 [&](const RowLink& a, const RowLink& b) { return place(a) < place(b); });
-                std::size_t kept = 0;
-                for (std::size_t k = 0; k < rows->size(); ++k) {
-                    if (kept > 0 && place((*rows)[kept - 1]) == place((*rows)[k])) {
-                        (*rows)[kept - 1].weight = (*rows)[kept - 1].weight + (*rows)[k].weight;
-                    } else {
-                        (*rows)[kept++] = (*rows)[k];
-                    }
-                }
-                rows->resize(kept);
-                rows->shrink_to_fit();
-            }
-
             const std::vector<const Asset*>& assets_;
             const Places& places_;
             std::map<int, SenderLinks> by_sender_;
@@ -135,6 +135,24 @@ namespace bolt::gaze {
             links[k] = receiver.take();
         });
         return links;
+    }
+
+    void gather(SenderLinks* links) {
+        const auto place = [](const LookLink& l) { return std::tuple(l.from, l.to, l.through); };
+        std::vector<LookLink>& looks = links->looks;
+        std::sort(looks.begin(), looks.end(),
+                  [&](const LookLink& a, const LookLink& b) { return place(a) < place(b); });
+        std::size_t kept = 0;
+        for (std::size_t k = 0; k < looks.size(); ++k) {
+            if (kept > 0 && place(looks[kept - 1]) == place(looks[k])) {
+                looks[kept - 1].weight += looks[k].weight;
+            } else {
+                looks[kept++] = looks[k];
+            }
+        }
+        looks.resize(kept);
+        gather(&links->rows);
+        gather(&links->laid);
     }
 
 }  // namespace bolt::gaze

@@ -3,7 +3,10 @@
 #include <algorithm>
 #include <chrono>
 #include <cstddef>
+#include <memory>
 #include <stdexcept>
+
+#include <omp.h>
 
 #include "repetition.hpp"
 #include "spatial/calibration.hpp"
@@ -61,7 +64,8 @@ namespace bolt {
     }
 
     void FlightLines::serve(const front::World& world, int rep, int begin, int end, const front::Landing& landed,
-                            front::Record& record, ReadStats& stats, front::OpenSky* later) {
+                            front::Record& record, ReadStats& stats, front::OpenSky* later,
+                            const front::KnownLamps* lamps) {
         front::Landing anew;
         std::size_t next = 0;
         for (int p = begin; p < end; ++p) {
@@ -77,6 +81,9 @@ namespace bolt {
                 } else {
                     anew.clear();
                     world.land(camera_.first_meeting(q, world.cells()), key, rep, anew, stats);
+                    if (lamps != nullptr) {
+                        lamps->recognise(p, anew);
+                    }
                     world.serve(anew, 0, record, stats, later);
                 }
             }
@@ -155,30 +162,50 @@ namespace bolt {
         FlightLines lines(camera, out);
         lines.take_nodes(carrier, in.known);
         const int n = out.width * out.height, blocks = (n + BLOCK - 1) / BLOCK;
+        std::vector<front::Landing> landings(static_cast<std::size_t>(blocks));
+        const auto begun = Clock::now();
+#pragma omp parallel
+        {
+            ReadStats local;
+            std::size_t held = 0, most = 0;
+#pragma omp for schedule(dynamic, 1)
+            for (int block = 0; block < blocks; ++block) {
+                front::Landing& landed = landings[static_cast<std::size_t>(block)];
+                lines.land(world, block * BLOCK, std::min(n, (block + 1) * BLOCK), landed, local);
+                held += landed.bytes();
+                most = std::max(most, landed.bytes());
+            }
+#pragma omp critical
+            {
+                out.stats.add(local);
+                out.halves.landing += held;
+                out.halves.landing_block = std::max(out.halves.landing_block, most);
+            }
+        }
+        const std::unique_ptr<const front::KnownLamps> lamps =
+            known_lamps(carrier, options, in.lamps, out, BLOCK, landings);
+        // (Its seconds are those of all threads.)
+        out.halves.land = seconds(begun, Clock::now()) * static_cast<Real>(omp_get_max_threads());
+        out.halves.ask = out.halves.land;
+        const front::Landing no_landing;
         for (int rep = 0; rep < out.reps; ++rep) {
             ReadStats& stats = rep == 0 ? out.stats : out.repeated_stats;
 #pragma omp parallel
             {
                 ReadStats local;
                 LookupPicture::Halves spent;
-                front::Landing landed;
                 front::Record record;
 #pragma omp for schedule(dynamic, 1)
                 for (int block = 0; block < blocks; ++block) {
                     const int begin = block * BLOCK, end = std::min(n, begin + BLOCK);
                     record.clear();
-                    landed.clear();
                     const auto start = Clock::now();
-                    if (rep == 0) {
-                        lines.land(world, begin, end, landed, local);
-                    }
-                    const auto all_landed = Clock::now();
-                    lines.serve(world, rep, begin, end, landed, record, local);
+                    front::Landing& landed = landings[static_cast<std::size_t>(block)];
+                    lines.serve(world, rep, begin, end, rep == 0 ? landed : no_landing, record, local, nullptr,
+                                lamps.get());
+                    landed = {};
                     const auto asked = Clock::now();
-                    spent.land += seconds(start, all_landed);
                     spent.ask += seconds(start, asked);
-                    spent.landing += landed.bytes();
-                    spent.landing_block = std::max(spent.landing_block, landed.bytes());
                     lines.read(light, rep, begin, end, record, local);
                     spent.light += seconds(asked, Clock::now());
                     spent.record += record.bytes();
@@ -188,9 +215,6 @@ namespace bolt {
                 {
                     stats.add(local);
                     out.halves.ask += spent.ask;
-                    out.halves.land += spent.land;
-                    out.halves.landing += spent.landing;
-                    out.halves.landing_block = std::max(out.halves.landing_block, spent.landing_block);
                     out.halves.light += spent.light;
                     out.halves.record += spent.record;
                     out.halves.block = std::max(out.halves.block, spent.block);

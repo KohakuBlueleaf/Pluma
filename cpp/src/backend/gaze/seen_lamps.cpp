@@ -9,25 +9,39 @@
 namespace bolt::gaze {
 
     std::unordered_map<int, std::vector<int>> seen_lamps(const World& world, const Region& region) {
-        std::unordered_map<int, std::set<int>> found;
-        for (const auto& [in, relation] : region.relations) {
-            // The entries of one cell seen come one after the other.
-            int last = -1;
-            for (const Seen& s : relation.seen) {
-                if (s.out.cell != last && world.cell(s.out.cell).source.present()) {
-                    found[in.cell].insert(s.out.cell);
+        std::vector<char> lit(static_cast<std::size_t>(world.carrier().count()));
+        for (std::size_t c = 0; c < lit.size(); ++c) {
+            lit[c] = world.cell(static_cast<int>(c)).source.present() ? 1 : 0;
+        }
+        // The entries of one cell stand side by side.
+        std::vector<std::vector<int>> found(region.cells.size());
+#pragma omp parallel for schedule(dynamic, 1)
+        for (std::size_t k = 0; k < found.size(); ++k) {
+            const int cell = region.cells[k];
+            std::set<int> lamps;
+            for (auto at = region.relations.lower_bound({cell, 0});
+                 at != region.relations.end() && at->first.cell == cell; ++at) {
+                // So do those of one cell seen.
+                int last = -1;
+                for (const Seen& s : at->second.seen) {
+                    if (s.out.cell != last && lit[static_cast<std::size_t>(s.out.cell)] != 0) {
+                        lamps.insert(s.out.cell);
+                    }
+                    last = s.out.cell;
                 }
-                last = s.out.cell;
-            }
-            for (const EmissionMet& met : relation.emitted) {
-                if (!met.turned && met.cell >= 0) {
-                    found[in.cell].insert(met.cell);
+                for (const EmissionMet& met : at->second.emitted) {
+                    if (!met.turned && met.cell >= 0) {
+                        lamps.insert(met.cell);
+                    }
                 }
             }
+            found[k].assign(lamps.begin(), lamps.end());
         }
         std::unordered_map<int, std::vector<int>> out;
-        for (const auto& [cell, lamps] : found) {
-            out[cell].assign(lamps.begin(), lamps.end());
+        for (std::size_t k = 0; k < found.size(); ++k) {
+            if (!found[k].empty()) {
+                out[region.cells[k]] = std::move(found[k]);
+            }
         }
         return out;
     }

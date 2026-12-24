@@ -11,15 +11,19 @@
 namespace bolt::line_keys {
 
     // What a number of the read decides (with the line's key).
-    inline constexpr std::uint64_t PURPOSE_LINE = 100;                  // + 2 i
-    inline constexpr std::uint64_t PURPOSE_CONNECTION = 1000;           // + 2 k
-    inline constexpr std::uint64_t PURPOSE_POINTS = 2000;               // + 2 k
-    inline constexpr std::uint64_t PURPOSE_LATTICE = 3000;              // + 0, 1
-    inline constexpr std::uint64_t PURPOSE_LAMP_CHOICE = 3200;          // which lamps an event takes
-    inline constexpr std::uint64_t PURPOSE_LAMP_POINT = 3201;           // + 0, 1
-    inline constexpr std::uint64_t PURPOSE_PLACE = 3203;                // which places of unfound light an event takes
-    inline constexpr std::uint64_t PURPOSE_LAMP_KEPT = 3204;            // which of the lamps drawn for a lobe
-    inline constexpr std::uint64_t PURPOSE_LATTICE_PICK = 3100;         // which line of a lobe's lattice goes on
+    inline constexpr std::uint64_t PURPOSE_LINE = 100;           // + 2 i
+    inline constexpr std::uint64_t PURPOSE_CONNECTION = 1000;    // + 2 k
+    inline constexpr std::uint64_t PURPOSE_POINTS = 2000;        // + 2 k
+    inline constexpr std::uint64_t PURPOSE_LATTICE = 3000;       // + 0, 1
+    inline constexpr std::uint64_t PURPOSE_LAMP_CHOICE = 3200;   // which lamps an event takes
+    inline constexpr std::uint64_t PURPOSE_LAMP_POINT = 3201;    // + 0, 1
+    inline constexpr std::uint64_t PURPOSE_PLACE = 3203;         // which places of unfound light an event takes
+    inline constexpr std::uint64_t PURPOSE_LAMP_KEPT = 3204;     // which of the lamps drawn for a lobe
+    inline constexpr std::uint64_t PURPOSE_PIXEL_REGION = 3205;  // where in its pixel a line goes on: + 0 to 3
+    inline constexpr std::uint64_t PURPOSE_SKY_CHOICE = 3210;    // which squares of the sky an event takes
+    inline constexpr std::uint64_t PURPOSE_SKY_POINT = 3211;     // + 0, 1
+    inline constexpr std::uint64_t PURPOSE_SKY_REST = 3213;      // + 0, 1, 2: what a law departs from its closed form
+    inline constexpr std::uint64_t PURPOSE_LATTICE_PICK = 3100;  // which line of a lobe's lattice goes on
     inline constexpr std::uint64_t SHELL_DRAW = 0x84dbaac326a905bfULL;  // the control of a continued line
     inline constexpr std::uint64_t KEY_STEP = 0x51ed2701f3a5c2b7ULL;
     inline constexpr std::uint64_t KEY_LINE = 0x2545f4914f6cdd1dULL;

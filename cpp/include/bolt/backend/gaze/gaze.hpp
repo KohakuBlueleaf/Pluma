@@ -52,6 +52,8 @@ namespace bolt::gaze {
     };
     // By cell in the solve; of a frame made with GazeCounts::history.
     std::map<int, Arrived> arrived(World& world, const Frame& frame);
+    // Of one of them, whose light by unknown (light_on) is `light`.
+    Arrived arrived_in(const Asset& asset, const Frame& frame, int cell, const CellLight& light);
 
     // The frame in the form the read takes: every cell of the carrier in its order, a cell that is
     // not in the solve with no entries; and `known`, by cell (ReadInputs::known). The products the read's
@@ -76,7 +78,8 @@ namespace bolt::gaze {
     Handed hand_to_read(World& world, const Frame& frame);
     // Its two parts. The cells need no light: the scene, `known` (a cell that is only partly known is not told apart
     // yet) and the bound cells. The light, once it is driven: the solution of all cells, and what a read makes of it
-    // (products, `unanswered`, the scattered light) of those that `wanted` says (by cell; null: all).
+    // (products, `unanswered`, the scattered light) of those that `wanted` says (by cell; null: all). The solution is
+    // by cell (FieldSolution::by_cell) and asks the frame and the world's assets, which must outlive it.
     Handed hand_cells(World& world, const Region& region);
     void hand_light(World& world, const Frame& frame, const std::vector<char>* wanted, Handed* handed);
     // Of the record of scattered light in it (Handed::complement), what the region alone says, before any light: by the

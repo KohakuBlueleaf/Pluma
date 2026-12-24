@@ -301,9 +301,15 @@ continued line has from its path (events and answers so far, its share, the gain
 open slots; the proof of the sky; and, where light may arrive that no line finds, the event's own row. It holds a handle, so the cells
 must live until it is served.
 
+**What neighbours know is made between the two.** When all lines of the first repetition have landed, their events are put
+into groups by tiles of pixels and what is proven of the lamps for each is listed (`front::KnownLamps`;
+[`implementation.md`](implementation.md) 7.1). It takes the cells and the index of the lamps, no light and no number. An
+event keeps the name of its group; one of a later repetition finds the group again by its place. So the picture's landings
+all stand before the first event is served, in `ray_render` and `flight_render` as in the fused frame.
+
 Landing is the small part of A, 9 to 13 % of its seconds in four scenes (`reading_room` 9, `arcade` 10, `blog_spheres` 11, `workshop` 13). By the full
 solve at 480 x 270 it holds 690 bytes a camera line in `blog_spheres`, 1,770 in `workshop`, 1,470 in `arcade`, 500 in `reading_room`. The lines of
-a block of pixels all land before the first of them is served (`ask_pixels`); a repetition above the first lands and is served by itself.
+the picture all land before the first of them is served; a repetition above the first lands and is served by itself.
 
 The fused frame ([`gaze.md`](gaze.md) 12) lands all beams before the solve and serves them inside it.
 
@@ -322,7 +328,7 @@ weight, and the terms of the wide law.
 
 | share | operation | half | as Ray? |
 |---|---|---|---|
-| `D` | the lamps, the sky and the narrow sources at the event: maps and connections | A, `serve` | the same call |
+| `D` | the lamps, the sky and the narrow sources at the event: closed forms where a lamp is seen whole, maps and connections | A, `serve` | the same call |
 | `D` | the emission met without a turn: by the camera's line; the continued lines leave it out | A | the same rule |
 | `T` | the light no line finds: the response toward its places, or the event's row on it | A asks, B reads the strengths | the same call |
 | `T` | `g x g` continued lines: emission after a turn, sources without extent through a lobe; the end is the next broad event | A, `serve` | the same lines; of a lobe's lattice one line goes on at every event |
@@ -422,6 +428,27 @@ three. The pictures are equal to rounding but at the events by the Ray rule, 0 t
 take another line of a lobe's lattice. No count of operations is above that read's.
 `checks/backend/read/flight_halves` holds the readings of a record apart.
 
+## 4c. A pixel as an area, where light passes a cell in part
+
+A closed group of cells ([`cells.md`](cells.md), "The group") lets a share of every line through and says what the rest is on the mean. A pixel
+that holds the edges of several such boxes cannot be answered by one line: which box the line meets is chance. So there the pixel is an
+area (`backend/read/pixel_cut`):
+
+1. **What stands before it.** The line through the middle of the pixel is followed past all closed groups to the first thing beside them that
+   stops or turns it. Groups behind that are not seen by the pixel.
+2. **The cut.** The square of the pixel is cut by the faces of the groups' boxes that look at the eye: convex polygons cut by the planes
+   through the eye and an edge, exactly, on the picture. All lines of a region go through the same faces, in one order, for two regions of space
+   do not cross. The areas of the regions are together the pixel's. No line is sent for this.
+3. **The answers.** Every region asks its groups from the front to the back (`RayPart::area`), each with what the last has left. A group gives
+   what goes straight through and one row, both the mean over the area: it divides the polygon by the places of `tau`. The rows stand in the
+   record like those of a medium and ask the solve like any.
+4. **What is left goes on as one line**, from a place of the pixel drawn in proportion to what is left there, with the whole of it, and passes
+   the groups that have answered. It is right in the mean; how much it scatters from one run to the next is that of one line a pixel on whatever
+   stands behind.
+
+Within a region the shares of two groups one behind the other are multiplied as means, and a part of the polygon has the direction squares of its
+middle line: a pixel is far narrower than a square, so few hold the border of two. A pixel that meets no closed group is as before, bit by bit.
+
 ## 5. Other instruments on the same record
 
 After B, each line `(a, w)` (the point where it crosses a reference plane of the lens, its direction) has one
@@ -463,6 +490,7 @@ asked, and their first meetings, since the camera's raster serves one origin at 
 | `front/ask` | A: `front::World::land`, one camera line to its events, and `serve`, the whole line appended to a record |
 | `front/landing` | what stands at the events between the two (section 4a) |
 | `front/lamps` | the lamps' direct light at an event, for A |
+| `front/known_lamps`, `front/known_sky`, `front/shaft`, `front/blockers` | what groups of neighbouring events know of the lamps and the sky by proof; the hull of two polygons; what stands in it or covers it |
 | `front/light` | B: `front::Light::read`, the answer of one line of a record |
 | `front/control` | the control, a part of B that B is given or not; A only notes where it would stand |
 | `front/scattered` | what Flight reads of the light with a broad event behind it (`front::Complement`): by a cell's question on a side of squares, by an event's row elsewhere |

@@ -313,8 +313,8 @@ namespace bolt {
         }
         if (lamp_end) {
             for (std::size_t w = 0; w < pencil.views.size(); ++w) {
-                std::vector<int> first{0};
-                std::vector<PencilCrossing> list;
+                PencilCrossings crossings{std::max<std::size_t>(walked[w].size(), 1), {{}}, {}};
+                std::vector<PencilCrossing>& list = crossings.band.front();
                 std::size_t all = 0;
                 for (const std::vector<PencilCrossing>& point : walked[w]) {
                     all += point.size();
@@ -324,11 +324,10 @@ namespace bolt {
                 // crossings are never held twice.
                 for (std::vector<PencilCrossing>& point : walked[w]) {
                     list.insert(list.end(), point.begin(), point.end());
-                    first.push_back(static_cast<int>(list.size()));
+                    crossings.end.push_back(static_cast<int>(list.size()));
                     std::vector<PencilCrossing>().swap(point);
                 }
-                map.crossing_first.push_back(std::move(first));
-                map.crossing_list.push_back(std::move(list));
+                map.crossings.push_back(std::move(crossings));
             }
         }
         if (counts != nullptr) {

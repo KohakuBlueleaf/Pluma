@@ -9,7 +9,8 @@
 
 namespace bolt {
 
-    // The scene of that name. A name nobody knows throws std::invalid_argument whose text lists the known names.
+    // The scene of that name; NAME*F is the scene NAME with every length multiplied by F. A name nobody knows throws
+    // std::invalid_argument whose text lists the known names.
     Scene load_scene(const std::string& name, int width, int height);
 
     // Every name load_scene knows (a .gltf or .glb path besides).

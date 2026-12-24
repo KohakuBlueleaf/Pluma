@@ -353,6 +353,8 @@ namespace bolt {
             {"march_singular", &Numerics::march_singular, 1e-9, Single::same},
             // 8 eps, four times the 2 eps of a dot product's rounding: 2^-49 under double precision (multiple).
             {"support_round", &Numerics::support_round, 0x1p-49, Single::multiple},
+            // 16 eps: 2^-48 under double precision (multiple).
+            {"shaft_touch", &Numerics::shaft_touch, 0x1p-48, Single::multiple},
             // In either type: the triangles of a flat mirror come from files in single precision, and 512 of its
             // epsilon are some ten turns, each a few roundings of coordinates that may be ten times the distance.
             {"unfound_same_place", &Numerics::unfound_same_place, 0x1p-14, Single::same},

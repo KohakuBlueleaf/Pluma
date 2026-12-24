@@ -24,9 +24,11 @@ namespace bolt {
 
     namespace {
 
-        // The furnaces of crossings (toy_scenes.hpp) by name: furnace_crossings_<variant>_<rho in tenths>, for the control
-        // path tracer and its realisations (they hold no regions).
-        const char* const CROSSING_VARIANTS[] = {"empty", "plate_mask", "plate_blend", "sheet_blend", "glass_blocks", "glass_ball", "glass_floor", "glass_wall", "glass_air", "glass_two_air", "glass_floor_air", "glass_wall_air"};
+        // The furnaces of crossings (toy_scenes.hpp) by name: furnace_crossings_<variant>_<rho in tenths>, for the
+        // control path tracer and its realisations (they hold no regions).
+        const char* const CROSSING_VARIANTS[] = {"empty",        "plate_mask",    "plate_blend",     "sheet_blend",
+                                                 "glass_blocks", "glass_ball",    "glass_floor",     "glass_wall",
+                                                 "glass_air",    "glass_two_air", "glass_floor_air", "glass_wall_air"};
 
         bool crossing_scene(const std::string& name, std::string* variant, Real* rho) {
             const std::string prefix = "furnace_crossings_";
@@ -63,6 +65,17 @@ namespace bolt {
     }
 
     Scene load_scene(const std::string& name, int width, int height) {
+        // NAME*F: the scene NAME with every length multiplied by F (transform_scene: a scene that is
+        // the same scene in other units).
+        if (const std::size_t star = name.rfind('*'); star != std::string::npos && star > 0) {
+            char* end = nullptr;
+            const std::string factor = name.substr(star + 1);
+            const double scale = std::strtod(factor.c_str(), &end);
+            if (!factor.empty() && end == factor.c_str() + factor.size() && scale > 0.0) {
+                return transform_scene(load_scene(name.substr(0, star), width, height), static_cast<Real>(scale),
+                                       {0.0, 0.0, 1.0}, 0.0, {0.0, 0.0, 0.0});
+            }
+        }
         {
             std::string variant;
             Real rho = 0.0;

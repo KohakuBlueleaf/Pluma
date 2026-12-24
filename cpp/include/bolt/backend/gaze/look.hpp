@@ -6,8 +6,11 @@
 namespace bolt::gaze {
 
     struct LookCounts {
-        // The entries that looked, the directions of faces drawn, their points, and the regions drawn on them.
+        // The entries (or groups of them) that looked, the directions of faces drawn, their points, and the regions
+        // drawn on them.
         long looks = 0, directions = 0, points = 0, regions_drawn = 0;
+        // The entries whose points went on into a node that was opened, and those points (section 13).
+        long went_on = 0, points_on = 0;
         // Tries of lines and those refused, their answers and events (in the seen cell and after it).
         long lines = 0, lines_refused = 0, segments = 0, events = 0;
         Real largest_row = 0;  // of (B1) and (B3), over the entry's measure
@@ -17,11 +20,13 @@ namespace bolt::gaze {
         void add(const LookCounts& other);
     };
 
-    // In-entries of one face that look out together, each with its demand w nu.
+    // In-entries of one face that look out together, each with its demand w nu. At a `level` above 0 each is the first
+    // of a group (docs/gaze.md 13) and looks for all of it, with the demand of all.
     struct Looking {
         Face face;
         std::vector<Port> in;
         std::vector<Real> demand;
+        int level = 0;
     };
 
     // (LOOK) for in-entries of one face, `demand[k]` the demand w nu of `in[k]` (its number of lines follows it).
@@ -40,6 +45,6 @@ namespace bolt::gaze {
     // What the entries see first and the sky, nothing else: no line, no demand, no way through (section 7: a
     // piece that was not asked looks at its near lamps).
     std::vector<Relation> look_seen(World& world, Face face, const std::vector<Port>& in, const GazeCounts& counts,
-                                    LookCounts* done);
+                                    LookCounts* done, int level = 0);
 
 }  // namespace bolt::gaze

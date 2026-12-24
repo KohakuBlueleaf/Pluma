@@ -141,10 +141,7 @@ namespace bolt {
                 Unsure why;
                 int component = -1;
                 if (own != nullptr) {
-                    const int t = map.triangle_of(own->cell, own->key);
-                    if (t >= 0 && !map.component.empty()) {
-                        component = map.component[w][static_cast<std::size_t>(t)];
-                    }
+                    component = map.component_of(w, own->cell, own->key);
                 }
                 const Sight by = by_surface(c, component, distance, &why);
                 r.why = Unsure::MANY_PLANES;
@@ -216,10 +213,7 @@ namespace bolt {
             // The rule by surface, with the point's own component where it is known.
             int component = -1;
             if (own != nullptr) {
-                const int t = map.triangle_of(own->cell, own->key);
-                if (t >= 0 && !map.component.empty()) {
-                    component = map.component[w][static_cast<std::size_t>(t)];
-                }
+                component = map.component_of(w, own->cell, own->key);
             }
             Unsure why;
             const Sight by = by_surface(c, component, distance, &why);

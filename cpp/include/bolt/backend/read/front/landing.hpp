@@ -12,6 +12,8 @@
 
 namespace bolt::front {
 
+    struct LampGroup;
+
     // A narrow lobe of an event whose line keeps a share of the lamps it hits: the rest of their light is still to be
     // connected through it (Lamps::slot_light). `key`: of the line that went on by it.
     struct OpenSlot {
@@ -50,6 +52,8 @@ namespace bolt::front {
         // by the Ray rule; and whether nothing stands before it in its line, whose weight and share are whole.
         std::int32_t scattered = -1;
         bool clean = false;
+        // What its neighbours know of the lamps with it, or null.
+        const LampGroup* group = nullptr;
     };
 
     // A row that a cell wrote for a line on its way or at its event: what the line's value depends on there.

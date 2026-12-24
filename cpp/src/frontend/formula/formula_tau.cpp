@@ -1448,6 +1448,7 @@ namespace bolt {
                 const int own_square = static_cast<int>(a) - patches.arriving_first(patch_index);
                 std::vector<std::pair<Real, int>> hits;
                 std::vector<Crossing> crossings;
+                const Real reach = geometry.reach();
                 Real area = 0.0;
                 for (const int fi : P.fragments) {
                     const Fragment& fr = patches.fragments()[static_cast<std::size_t>(fi)];
@@ -1517,10 +1518,10 @@ namespace bolt {
                                     // crossing.
                                     if (pieces[static_cast<std::size_t>(j2)].plane ==
                                         pieces[static_cast<std::size_t>(fr.piece)].plane) {
-                                        c.own_plane_hits += t > SELF_HIT ? 1 : 0;
+                                        c.own_plane_hits += t > SELF_HIT * reach ? 1 : 0;
                                         continue;
                                     }
-                                    if (t <= SELF_HIT) {
+                                    if (t <= SELF_HIT * reach) {
                                         continue;  // another plane's surface at the point the line starts on (a
                                                    // contact)
                                     }
@@ -1717,6 +1718,15 @@ namespace bolt {
             const Real NEG = -std::numeric_limits<Real>::infinity();
             std::vector<Real> raw(slot_count, 0.0), log_j(slot_count, NEG), log_s(static_cast<std::size_t>(nodes), NEG),
                 log_e(static_cast<std::size_t>(nodes), NEG), row_ratio(static_cast<std::size_t>(nodes), 0.0);
+            // THE LOGARITHMS ARE TAKEN OF A MEASURE OVER THE LARGEST ELEMENT'S: the scaling and the rows only
+            // use differences of logarithms, so one common unit changes nothing in them, and the numbers
+            // that enter a logarithm are ratios, which a scene's scale (the unit of its lengths) does not
+            // touch: a logarithm of the measure itself is rounded differently at every scale.
+            Real unit = 0.0;
+            for (int s = 0; s < nodes; ++s) {
+                unit = std::max(unit, exact[static_cast<std::size_t>(s)]);
+            }
+            unit = unit > 0.0 ? unit : Real(1.0);
             long unmatched = 0;
             for (int s = 0; s < nodes; ++s) {
                 const Column& col = column_of(s);
@@ -1728,10 +1738,10 @@ namespace bolt {
                     raw[static_cast<std::size_t>(slot++)] = v;
                 }
                 if (exact[static_cast<std::size_t>(s)] > 0.0) {
-                    log_e[static_cast<std::size_t>(s)] = std::log(exact[static_cast<std::size_t>(s)]);
+                    log_e[static_cast<std::size_t>(s)] = std::log(exact[static_cast<std::size_t>(s)] / unit);
                 }
                 if (sink[static_cast<std::size_t>(s)] > 0.0) {
-                    log_s[static_cast<std::size_t>(s)] = std::log(sink[static_cast<std::size_t>(s)]);
+                    log_s[static_cast<std::size_t>(s)] = std::log(sink[static_cast<std::size_t>(s)] / unit);
                 }
             }
             for (std::size_t slot = 0; slot < slot_count; ++slot) {
@@ -1740,7 +1750,7 @@ namespace bolt {
                 // The table is symmetric by its construction; the two sums of one pair differ by the
                 // rounding of the order they were added in: the candidate takes their mean.
                 const Real w = back >= 0 ? Real(0.5) * (raw[slot] + raw[static_cast<std::size_t>(back)]) : raw[slot];
-                log_j[slot] = w > 0.0 ? std::log(w) : NEG;
+                log_j[slot] = w > 0.0 ? std::log(w / unit) : NEG;
             }
             const std::vector<Real> log_j0 = log_j;
             const auto log_row = [&](const std::vector<Real>& lj, const std::vector<Real>& ls, int s) {
@@ -2056,18 +2066,21 @@ namespace bolt {
                     }
                     const Real lr = log_r[static_cast<std::size_t>(s)];
                     Moment accepted_total{}, refused_total{};
-                    Real loss_weight = 0.0;
+                    Real loss_share = 0.0;
                     const int first = graph.start[static_cast<std::size_t>(s)];
                     const int arrive_count = static_cast<int>(col.arrive.size());
+                    // The hand-out is made in SHARES OF THE ELEMENT'S MEASURE (d, h of the text above divided
+                    // by e_a): a share is a ratio that no scale of the scene touches, where the measure
+                    // times a share of 1e-40 is a subnormal number rounded to another step at every scale.
                     const auto hand = [&](int slot, Real* tau_value, Moment* mom) {
                         const int t = graph.to[static_cast<std::size_t>(slot)];
                         const int back = graph.rev[static_cast<std::size_t>(slot)];
                         Real h = 0.0, d = 0.0;
                         if (best_j[static_cast<std::size_t>(slot)] > NEG) {
-                            d = e * std::exp(best_j[static_cast<std::size_t>(slot)] - lr);
+                            d = std::exp(best_j[static_cast<std::size_t>(slot)] - lr);
                             const Real dba = back >= 0 && active[static_cast<std::size_t>(t)] &&
                                                      best_j[static_cast<std::size_t>(back)] > NEG
-                                                 ? exact[static_cast<std::size_t>(t)] *
+                                                 ? exact[static_cast<std::size_t>(t)] / e *
                                                        std::exp(best_j[static_cast<std::size_t>(back)] -
                                                                 log_r[static_cast<std::size_t>(t)])
                                                  : Real(0.0);
@@ -2078,16 +2091,17 @@ namespace bolt {
                         // part H, the refused part D - H (the loss's).
                         Moment accepted{}, refused{};
                         if (w > 0.0) {
+                            const Real per_line = e / w;
                             for (std::size_t q = 0; q < MOMENT_COMPONENTS; ++q) {
-                                accepted[q] = (*mom)[q] * (h / w);
-                                refused[q] = (*mom)[q] * ((d - h) / w);
+                                accepted[q] = (*mom)[q] * (h * per_line);
+                                refused[q] = (*mom)[q] * ((d - h) * per_line);
                             }
                         }
                         for (std::size_t q = 0; q < MOMENT_COMPONENTS; ++q) {
                             accepted_total[q] += accepted[q];
                             refused_total[q] += refused[q];
                         }
-                        loss_weight += d - h;
+                        loss_share += d - h;
                         *mom = accepted;
                         *tau_value = h;
                     };
@@ -2097,14 +2111,14 @@ namespace bolt {
                     for (std::size_t k = 0; k < col.out.size(); ++k) {
                         hand(first + arrive_count + static_cast<int>(k), &col.out_tau[k], &col.out_mom[k]);
                     }
-                    const Real h_sink = best_s[static_cast<std::size_t>(s)] > NEG
-                                            ? e * std::exp(best_s[static_cast<std::size_t>(s)] - lr)
-                                            : Real(0.0);
+                    const Real sink_share = best_s[static_cast<std::size_t>(s)] > NEG
+                                                ? std::exp(best_s[static_cast<std::size_t>(s)] - lr)
+                                                : Real(0.0);
                     Moment sink_moment{};
                     if (sink[static_cast<std::size_t>(s)] > 0.0) {
                         for (std::size_t q = 0; q < MOMENT_COMPONENTS; ++q) {
-                            sink_moment[q] =
-                                sink_mom[static_cast<std::size_t>(s)][q] * (h_sink / sink[static_cast<std::size_t>(s)]);
+                            sink_moment[q] = sink_mom[static_cast<std::size_t>(s)][q] *
+                                             (sink_share * (e / sink[static_cast<std::size_t>(s)]));
                         }
                     }
                     // The moments about the mean place of the element's lines: over every destination,
@@ -2125,22 +2139,20 @@ namespace bolt {
                         }
                     };
                     for (std::size_t k = 0; k < col.arrive.size(); ++k) {
-                        centre(col.arrive_mom[k], col.arrive_tau[k]);
-                        col.arrive_tau[k] /= e;
+                        centre(col.arrive_mom[k], col.arrive_tau[k] * e);
                     }
                     for (std::size_t k = 0; k < col.out.size(); ++k) {
-                        centre(col.out_mom[k], col.out_tau[k]);
-                        col.out_tau[k] /= e;
+                        centre(col.out_mom[k], col.out_tau[k] * e);
                     }
                     col.sink_mom = sink_moment;
-                    centre(col.sink_mom, h_sink);
-                    col.sink = h_sink / e;
+                    centre(col.sink_mom, sink_share * e);
+                    col.sink = sink_share;
                     col.loss_mom = refused_total;
-                    centre(col.loss_mom, loss_weight);
-                    col.loss = loss_weight / e;
-                    tau.quad_loss += loss_weight;
+                    centre(col.loss_mom, loss_share * e);
+                    col.loss = loss_share;
+                    tau.quad_loss += loss_share * e;
                     tau.quad_loss_worst = std::max<Real>(tau.quad_loss_worst, col.loss);
-                    const Real r = std::exp(lr);
+                    const Real r = unit * std::exp(lr);
                     off += std::abs(r - e);
                     residual_weighted_total += e;
                 }
@@ -2343,7 +2355,14 @@ namespace bolt {
                         const Real vb = kb < other.arrive_tau.size() ? other.arrive_tau[kb]
                                                                      : other.out_tau[kb - other.arrive_tau.size()];
                         const Real x = e * v, y = exact[static_cast<std::size_t>(t)] * vb;
-                        if (!(std::abs(x - y) <= TEST_ULPS_PER_TERM * eps * (x + y))) {
+                        // The last place of a transfer is its relative eps below the type's smallest normal
+                        // number and the smallest subnormal step above it (a transfer far below the element's
+                        // measure is stored as a subnormal number whose last place is that absolute step), so
+                        // the measure it carries has the step of the stored transfer times the measure.
+                        const Real step = std::numeric_limits<Real>::denorm_min();
+                        if (!(std::abs(x - y) <=
+                              TEST_ULPS_PER_TERM *
+                                  (eps * (x + y) + (e + exact[static_cast<std::size_t>(t)] + 2.0) * step))) {
                             fail("the pair " + where(s) + " and " + where(t) + " is not reciprocal in the measure: " +
                                  std::to_string(x) + " against " + std::to_string(y));
                         }

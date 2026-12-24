@@ -15,10 +15,11 @@ namespace bolt {
     struct SourceItem {
         int cell = -1, pencil = -1;
     };
-    // A source drawn from the index in proportion to its bound; `probability` the whole of it.
+    // A source drawn from the index in proportion to its bound; `probability` the whole of it. `within`: what is left
+    // of the number that chose it, itself even over [0, 1).
     struct SourceDrawn {
         SourceItem source;
-        Real bound = 0, probability = 0;
+        Real bound = 0, probability = 0, within = 0;
     };
 
     class SourceIndex {
@@ -41,6 +42,25 @@ namespace bolt {
         Real bound_of_lamp(Vec3 x, Real reach, Vec3 n, int cell) const;
         SourceDrawn chance_of_lamp(Vec3 x, Real reach, Vec3 n, int cell, long* tested) const;
         long near(Vec3 lo, Vec3 hi, Vec3 n, Real span, std::vector<SourceItem>* sources) const;
+        // The tree of the sources with extent, by branch: its box, and its two branches or, for one source, its cell.
+        // The root is -1 where there is none.
+        struct Branch {
+            Vec3 lo{}, hi{};
+            int left = -1, right = -1, cell = -1;
+        };
+        int root() const { return lamps_.root; }
+        std::size_t branches() const { return lamps_.nodes.size(); }
+        Branch branch(int id) const {
+            const Emitters& e = lamps_.nodes[static_cast<std::size_t>(id)];
+            return {e.lo, e.hi, e.left, e.right, e.source.cell};
+        }
+        Real bound_of_branch(int id, Vec3 x, Real reach, Vec3 n) const {
+            return bound(lamps_.nodes[static_cast<std::size_t>(id)], x, reach, n);
+        }
+        // `draw_lamp` within a branch.
+        bool draw_in(int id, Vec3 x, Real reach, Vec3 n, Real u, SourceDrawn* drawn, long* tested) const;
+        // Whether `near` gives the source that this branch is, for a point.
+        bool is_near(int id, Vec3 x, Vec3 n, Real span) const;
         long narrow_toward(Vec3 lo, Vec3 hi, std::vector<SourceItem>* sources) const;
         bool has_narrow() const { return narrow_.root >= 0 || !everywhere_.empty(); }
 
@@ -63,8 +83,11 @@ namespace bolt {
         static Emitters joined(const Emitters& a, const Emitters& b);
         static int build(std::vector<Emitters>& leaves, int begin, int end, Tree* tree);
         static Real bound(const Emitters& e, Vec3 x, Real reach, Vec3 n);
-        // Down the lamps' tree from the root, whose bound is `here`, by u; `probability` is multiplied on.
-        bool descend(Vec3 x, Real reach, Vec3 n, Real u, Real here, Real probability, SourceDrawn* drawn,
+        // Whether a branch is near the box [lo, hi], or may hold one that is (`near`); `sine`: of the half angle it
+        // spans.
+        static bool within(const Emitters& e, Vec3 lo, Vec3 hi, Vec3 n, Real sine);
+        // Down the lamps' tree from `id`, whose bound is `here`, by u; `probability` is multiplied on.
+        bool descend(int id, Vec3 x, Real reach, Vec3 n, Real u, Real here, Real probability, SourceDrawn* drawn,
                      long* tested) const;
         // From the lamp up; `probability` is that of the root.
         SourceDrawn climb(Vec3 x, Real reach, Vec3 n, int cell, Real probability, long* tested) const;

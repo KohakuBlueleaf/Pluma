@@ -22,18 +22,23 @@ namespace bolt::gaze {
             return d;
         }
 
-        // The lamps near a piece. Their assets are not asked for: such a lamp can stand behind a wall.
-        std::set<int> near_piece(World& world, int cell, const EntryPiece& piece, Real span) {
+        // The lamps near some pieces of a face taken together. Their assets are not asked for: such a lamp can stand
+        // behind a wall.
+        std::set<int> near_pieces(World& world, int cell, const std::vector<int>& pieces, Real span) {
+            const std::vector<EntryPiece>& all = world.asset(cell).entries.pieces;
             const UnifiedCell& c = world.cell(cell);
-            const FaceGeometry& g = c.geometry.faces[static_cast<std::size_t>(piece.face)];
+            const FaceGeometry& g =
+                c.geometry.faces[static_cast<std::size_t>(all[static_cast<std::size_t>(pieces.front())].face)];
             Vec3 lo{}, hi{};
             bool first = true;
-            for (const Polygon& polygon : piece.polygons) {
-                for (const Vec2& st : polygon) {
-                    const Vec3 p = c.placement.to_world(g.point(st));
-                    lo = first ? p : Vec3{std::min(lo.x, p.x), std::min(lo.y, p.y), std::min(lo.z, p.z)};
-                    hi = first ? p : Vec3{std::max(hi.x, p.x), std::max(hi.y, p.y), std::max(hi.z, p.z)};
-                    first = false;
+            for (const int k : pieces) {
+                for (const Polygon& polygon : all[static_cast<std::size_t>(k)].polygons) {
+                    for (const Vec2& st : polygon) {
+                        const Vec3 p = c.placement.to_world(g.point(st));
+                        lo = first ? p : Vec3{std::min(lo.x, p.x), std::min(lo.y, p.y), std::min(lo.z, p.z)};
+                        hi = first ? p : Vec3{std::max(hi.x, p.x), std::max(hi.y, p.y), std::max(hi.z, p.z)};
+                        first = false;
+                    }
                 }
             }
             std::vector<World::SourceItem> found;
@@ -59,14 +64,26 @@ namespace bolt::gaze {
             }
             const CellEntries& entries = world.asset(c).entries;
             const Real span = counts.lamp_share * 2 * PI;
+            // By the first piece of a block its pieces, and what is near them.
+            std::map<int, std::vector<int>> blocks;
+            std::vector<int> block_of(entries.pieces.size());
+            for (std::size_t p = 0; p < entries.pieces.size(); ++p) {
+                const Port row = region.row_of({c, entries.in_group[p].first});
+                block_of[p] = entries.in_ref[static_cast<std::size_t>(row.entry)].piece;
+                blocks[block_of[p]].push_back(static_cast<int>(p));
+            }
+            std::map<int, std::set<int>> near;
             std::map<int, std::pair<LitFace, Colour>> faces;
             for (std::size_t p = 0; p < entries.pieces.size(); ++p) {
                 const Colour d = demand_of(entries, p, held->second.in);
                 if (largest(d) > 0) {
                     auto& [lit, sum] = faces[entries.pieces[p].face];
                     sum = sum + d;
-                    lit.pieces.push_back(
-                        {static_cast<int>(p), largest(d), near_piece(world, c, entries.pieces[p], span)});
+                    const auto [found, fresh] = near.try_emplace(block_of[p]);
+                    if (fresh) {
+                        found->second = near_pieces(world, c, blocks.at(block_of[p]), span);
+                    }
+                    lit.pieces.push_back({static_cast<int>(p), largest(d), found->second});
                 }
             }
             for (auto& [f, found] : faces) {

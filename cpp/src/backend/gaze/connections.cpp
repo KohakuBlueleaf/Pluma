@@ -495,8 +495,8 @@ namespace bolt::gaze {
             }
             // Whether the entry was asked and takes what comes through a cell in the field.
             bool in_the_field(const LitFace& face, Port in) const {
-                const auto found = region_.relations.find(in);
-                return face.asked && found != region_.relations.end() && found->second.by == Through::FIELD;
+                const Relation* const relation = face.asked ? region_.relation_of(in) : nullptr;
+                return relation != nullptr && relation->by == Through::FIELD;
             }
             // The cell whose region the way meets first; -1: none.
             int first_met(const LitFace& face, Port in, Vec3 x, Vec3 d, std::uint64_t key) const {

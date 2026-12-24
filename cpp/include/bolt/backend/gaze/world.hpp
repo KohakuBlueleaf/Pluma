@@ -12,6 +12,7 @@
 #include "bolt/backend/carry/source_index.hpp"
 #include "bolt/backend/gaze/types.hpp"
 #include "bolt/unified/build_field.hpp"
+#include "bolt/unified/scale_tree.hpp"
 #include "bolt/unified/unified_cell.hpp"
 
 namespace bolt::gaze {
@@ -32,6 +33,8 @@ namespace bolt::gaze {
         std::vector<int> unknowns;
         std::vector<Real> sums;
     };
+
+    struct LazyLevels;
 
     struct Asset {
         CellEntries entries;
@@ -90,6 +93,8 @@ namespace bolt::gaze {
         Real shut_in = 0;
         // What making the asset cost.
         MadeCost made;
+        // Its operator for blocks of its unknowns (operator_levels.hpp), made when it is first asked for.
+        std::shared_ptr<const LazyLevels> levels;
     };
 
     // A region in the world: its faces' planes (outward normals), and the faces' polygons one after another,
@@ -125,9 +130,22 @@ namespace bolt::gaze {
         // The cells of the carrier; both outlive the world. `counts`: how the framework's builder makes the
         // part of a cell that does not express its own. `store` outlives the world too.
         World(const Carrier& carrier, const FieldBuildCounts& counts, AssetStore& store);
+        // A world with a tree (docs/gaze.md 13): of all `cells`, nodes among them, those stand that `open` leaves; the
+        // others have no region. It begins with every node closed. The cells and the tree outlive the world.
+        World(std::vector<const UnifiedCell*> cells, const ScaleTree& tree, const FieldBuildCounts& counts,
+              AssetStore& store);
         ~World();
 
         const Carrier& carrier() const;
+        // The tree, or null; by cell whether it is an open node; whether the cell stands.
+        const ScaleTree* tree() const;
+        const std::vector<char>& open_nodes() const;
+        // All cells of the tree, standing or not, by number.
+        const std::vector<const UnifiedCell*>& all_cells() const;
+        bool stands(int c) const;
+        // From one thread, outside a loop: these nodes are open from now on and no others. Every cell keeps its number;
+        // what was asked before stays valid as it was then.
+        void open(const std::vector<char>& nodes);
         const UnifiedCell& cell(int c) const;
         // The asset of a cell, made at the first call and kept. Throws std::invalid_argument for a cell with no
         // region or whose part section 2 does not hold. From several threads only inside `in_parallel`, or where the
@@ -225,6 +243,9 @@ namespace bolt::gaze {
         struct State;
         explicit World(std::unique_ptr<State> state);
         std::unique_ptr<State> state_;
+        // Of a world with a tree: its cells, what is open, the carrier of those that stand, and what there was before.
+        struct Scaled;
+        std::unique_ptr<Scaled> scaled_;
     };
 
 }  // namespace bolt::gaze

@@ -3,6 +3,7 @@
 #pragma once
 
 #include <memory>
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -51,7 +52,9 @@ namespace bolt::front {
             // Of the solution, of what was not answered (a cell held in part), and of what no line can find.
             std::vector<Product> products, open, unfound;
             std::unique_ptr<EntryLocator> locator;
-            std::unique_ptr<Reconstruction> reconstruction;
+            // Made for the first row that asks for it (reconstruction()).
+            mutable std::once_flag once;
+            mutable std::unique_ptr<const Reconstruction> built;
         };
         // The value of a row, what the reconstruction changed in it, its range, and its weight on arrivals.
         struct RowValue {
@@ -65,7 +68,8 @@ namespace bolt::front {
                      const std::vector<Product>& products, ReadStats& stats) const;
         // The light that leaves the face, times `scale`; false: no entry holds the place.
         bool face(const Face& face, const FieldSolution& field, Colour scale, Colour* value, LookupTally* tally) const;
-        Colour radiance(const std::vector<Colour>& field, std::size_t cell, bool in, int local) const;
+        Colour radiance(const FieldSolution& field, std::size_t cell, bool in, int local) const;
+        const Reconstruction& reconstruction(std::size_t cell) const;
 
         LightInputs in_;
         const AssembledScene& scene_;

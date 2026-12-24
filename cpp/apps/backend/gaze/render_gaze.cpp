@@ -36,6 +36,8 @@
 #include "bolt/backend/read/camera_read.hpp"
 #include "bolt/backend/read/reader.hpp"
 #include "bolt/core/numerics.hpp"
+#include "bolt/frontend/group/group_cell.hpp"
+#include "bolt/frontend/group/world_tree.hpp"
 #include "bolt/io/npy.hpp"
 
 using namespace bolt;
@@ -58,11 +60,25 @@ namespace {
     std::vector<KeyInfo> gaze_keys() {
         return {
             {"by", 'w', "gaze", "gaze | full: the solve | fused: the gaze and the read in one frame"},
+            {"groups", 'w', "none",
+             "none | a set of groups the scene names: its cells are closed, each group one cell"},
+            {"groupn", 'i', "2", "groups: the places a side of a group's table"},
+            {"groupK", 'i', "4", "groups: the direction squares a side of a group's table"},
+            {"tauplaces", 'i', "8", "groups: the places a side of what goes straight through a group"},
+            {"taudirs", 'i', "8", "groups: the direction squares a side of the same"},
+            {"grouplines", 'i', "64", "groups: the lines that each number of it is counted from"},
+            {"groupevents", 'i', "1024", "groups: the most events of a line inside a group"},
             {"quality", 'w', "normal",
              "fast | normal | fine: sets held, price, lineprice and mapside where they are not given"},
             {"held", 'r', "quality", "the most demand held in the end, as a share of what the measurement reads"},
             {"price", 'r', "quality", "the price of asking a face, in beams, where it starts"},
             {"lineprice", 'r', "quality", "the demand one line of a look stands for"},
+            {"apart", 'w', "all",
+             "all: every cell and every square of a face is told apart | rule: only what spans more than a pixel as "
+             "the "
+             "camera sees it, or has indirect demand over the price; else cells answer as one group and squares look "
+             "out "
+             "as one (by=fused; docs/gaze.md 13)"},
             {"tries", 'i', "256", "the most lines tried for an entry"},
             {"further", 'i', "256",
              "the most further lines of an entry of a cell's own turned light that found none of it"},
@@ -115,6 +131,10 @@ namespace {
                     std::find_if(QUALITIES.begin(), QUALITIES.end(), [&](const Quality& q) { return text == q.name; });
                 good = found != QUALITIES.end();
                 quality = good ? &*found : nullptr;
+            } else if (k.name == "apart") {
+                good = text == "all" || text == "rule";
+            } else if (k.name == "groups") {
+                good = !text.empty();
             } else {
                 good = text == "gaze" || text == "full" || text == "fused";
             }
@@ -151,6 +171,45 @@ namespace {
         c.still_waves = g.whole("still");
         c.stream = stream;
         return c;
+    }
+
+    GroupCounts group_counts_of(const GazeKeys& g, const ReadFrame& rf) {
+        return {g.whole("groupn"),  g.whole("groupK"),     g.whole("tauplaces"),
+                g.whole("taudirs"), g.whole("grouplines"), g.whole("groupevents"),
+                rf.stream};
+    }
+
+    // Closes the groups that `groups` names, and prints what they are and what they cost.
+    void close_named_groups(const GazeKeys& g, ReadFrame* rf) {
+        const std::string set = g.value.at("groups");
+        if (set == "none") {
+            return;
+        }
+        if (!rf->scene) {
+            throw std::invalid_argument("groups: only a scene names them");
+        }
+        const GroupCounts counts = group_counts_of(g, *rf);
+        const std::size_t before = rf->cells.size();
+        const auto start = Clock::now();
+        const std::vector<GroupMade> made = close_groups(*rf->scene, set, counts, &rf->cells);
+        GroupMade all;
+        for (const GroupMade& m : made) {
+            const Real part = Real(1) / static_cast<Real>(made.size());
+            all.straight += part * m.straight;
+            all.scattered += part * m.scattered;
+            all.absorbed += part * m.absorbed;
+            all.cut += part * m.cut;
+            all.largest_column = std::max(all.largest_column, m.largest_column);
+            all.lines += m.lines;
+            all.answers += m.answers;
+        }
+        std::printf(
+            "groups: %zu of the set %s, %zu cells where %zu were; made by %ld lines, %ld answers, %.3f s; of even "
+            "light %.4f goes straight through, %.4f is scattered, %.4f absorbed, %.2g cut; the largest column %.4f\n",
+            made.size(), set.c_str(), rf->cells.size(), before, all.lines, all.answers,
+            static_cast<double>(seconds_since(start)), static_cast<double>(all.straight),
+            static_cast<double>(all.scattered), static_cast<double>(all.absorbed), static_cast<double>(all.cut),
+            static_cast<double>(all.largest_column));
     }
 
     // The cells, the carrier and the gaze's frame, which the read's inputs point into.
@@ -198,7 +257,18 @@ namespace {
             throw std::invalid_argument("by=fused is for reader=ray and reader=flight");
         }
         const FieldBuildCounts builder = builder_of(rf, rk, g);
-        const Carrier carrier(cells_of(rf));
+        const bool rule = g.value.at("apart") == "rule";
+        ScaleTree tree;
+        if (rule) {
+            const auto start = Clock::now();
+            tree = add_nodes(group_counts_of(g, rf), &rf.cells);
+            std::printf("tree: %td nodes over %zu cells, %.3f s; %td cells lie in none\n",
+                        std::count(tree.node.begin(), tree.node.end(), 1),
+                        rf.cells.size() - static_cast<std::size_t>(std::count(tree.node.begin(), tree.node.end(), 1)),
+                        static_cast<double>(seconds_since(start)),
+                        std::count(tree.parent.begin(), tree.parent.end(), -1));
+        }
+        const std::unique_ptr<const Carrier> carrier = rule ? nullptr : std::make_unique<const Carrier>(cells_of(rf));
         fused::ReadCounts read;
         read.options = make_read_options(rf, rk);
         read.lattice = static_cast<int>(rk.key("lat"));
@@ -213,7 +283,9 @@ namespace {
         for (int k = 0; k < g.whole("frames"); ++k) {
             say_begin("the fused read: a frame");
             const auto t0 = Clock::now();
-            gaze::World world(carrier, builder, store);
+            const auto made_world = rule ? std::make_unique<gaze::World>(cells_of(rf), tree, builder, store)
+                                         : std::make_unique<gaze::World>(*carrier, builder, store);
+            gaze::World& world = *made_world;
             const Real index = seconds_since(t0);
             fused::FusedRead made = fused::solve_and_read(world, rf.camera, counts, read);
             store.let_go(g.whole("keep"));
@@ -327,13 +399,20 @@ namespace {
         GazeRun run;
         ReadInputs inputs;
         if (by == "full") {
+            if (g.value.at("groups") != "none") {
+                throw std::invalid_argument("groups: the full solve closes none");
+            }
             build_read_frame(rf, name, w, h, rk);
             inputs = make_read_inputs(rf, rk, false);
             std::printf("seconds: frame %.3f\n", static_cast<double>(rf.frame->seconds));
         } else {
             cut_cells(rf, name, w, h, rk);
+            close_named_groups(g, &rf);
             if (by == "fused") {
                 return run_fused(rf, rk, g, store);
+            }
+            if (g.value.at("apart") != "all") {
+                throw std::invalid_argument("apart=rule is for by=fused");
             }
             run_gaze(rf, rk, g, store, &run);
             inputs.scene = &run.handed.scene;
@@ -367,6 +446,18 @@ namespace {
         return picture;
     }
 
+    // Light is never negative; a pixel that is shows an estimate that takes more away than it gave.
+    void print_negative(const std::vector<Real>& picture) {
+        long count = 0;
+        Real worst = 0;
+        for (std::size_t k = 0; k + 2 < picture.size(); k += 3) {
+            const Real least = std::min({picture[k], picture[k + 1], picture[k + 2]});
+            count += least < 0 ? 1 : 0;
+            worst = std::min(worst, least);
+        }
+        std::printf("pixels with a negative channel: %ld, the worst %.4g\n", count, static_cast<double>(worst));
+    }
+
     // One view: the picture and its files (`suffix` in their names).
     void make_view(const std::string& name, int w, int h, const ReadKeys& rk, const GazeKeys& g,
                    const std::string& suffix, gaze::AssetStore& store) {
@@ -394,6 +485,7 @@ namespace {
         std::printf("means: picture %.6g %.6g %.6g; weight unknown %.4g %.4g %.4g\n", static_cast<double>(mean.x),
                     static_cast<double>(mean.y), static_cast<double>(mean.z), static_cast<double>(unknown.x),
                     static_cast<double>(unknown.y), static_cast<double>(unknown.z));
+        print_negative(picture.mean);
         const std::string dir = rk.word("out");
         std::filesystem::create_directories(dir);
         const std::string tag = rk.word("tag");

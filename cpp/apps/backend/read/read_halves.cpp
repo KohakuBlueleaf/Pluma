@@ -116,21 +116,33 @@ namespace {
                                       inputs.unfound != nullptr ? &inputs.unfound->arrivals : nullptr},
                                      options);
             t = std::chrono::steady_clock::now();
+            std::vector<front::Landing> landings(records.size());
+            const auto by_block = [&](const auto& each) {
 #pragma omp parallel
-            {
-                RayCounts local;
-#pragma omp for schedule(dynamic, 1)
-                for (int b = 0; b < blocks; ++b) {
-                    ask_pixels(world, camera, b * BLOCK, end_of(b), out, records[static_cast<std::size_t>(b)], local);
-                }
-#pragma omp critical
                 {
-                    counts.first.add(local.first);
-                    counts.repeated.add(local.repeated);
-                    counts.lines += local.lines;
-                    counts.repeats += local.repeats;
+                    RayCounts local;
+#pragma omp for schedule(dynamic, 1)
+                    for (int b = 0; b < blocks; ++b) {
+                        each(b, landings[static_cast<std::size_t>(b)], local);
+                    }
+#pragma omp critical
+                    {
+                        counts.first.add(local.first);
+                        counts.repeated.add(local.repeated);
+                        counts.lines += local.lines;
+                        counts.repeats += local.repeats;
+                    }
                 }
-            }
+            };
+            by_block([&](int b, front::Landing& landed, RayCounts& local) {
+                land_pixels(world, camera, b * BLOCK, end_of(b), out, landed, local);
+            });
+            const auto lamps = known_lamps(carrier, options, inputs.lamps, out, BLOCK, landings);
+            by_block([&](int b, front::Landing& landed, RayCounts& local) {
+                serve_pixels(world, camera, b * BLOCK, end_of(b), out, landed, records[static_cast<std::size_t>(b)],
+                             local, nullptr, nullptr, lamps.get());
+                landed = {};
+            });
             ask_seconds = since(t);
         }
         // The world goes: the cells, the carrier, the lamps' maps, the channels, the scene.

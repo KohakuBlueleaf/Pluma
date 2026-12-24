@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <limits>
+#include <map>
 #include <optional>
 #include <stdexcept>
 
@@ -475,98 +476,190 @@ namespace bolt::gaze {
         return start;
     }
 
-    std::optional<LightAt> follow_way(const Carrier& carrier, const MetCellOf& met, const LightStart& start,
-                                      const Landing& landing, int line_steps) {
-        class Nothing : public Receiver {
-            void add(const Unknown&, Colour) override {}
-        } nothing;
-        LightAt out;
-        out.cell = start.cell >= 0 ? start.cell : carrier.inside(start.point);
-        out.point = start.point;
-        out.direction = start.direction;
-        out.place = start.place.value_or(ArrivalPlace{});
-        Line& line = out.line;
-        line.carries = Line::Carries::LIGHT;
-        line.weight = {1, 1, 1};
-        line.key = landing.at.line.key;
-        line.start = Line::Start::INSIDE;
-        bool empty = out.cell < 0;
-        std::size_t turns = 0;
-        for (int step = 0; step < line_steps; ++step) {
-            if (empty) {
-                CarrierHit hit;
-                if (!carrier.first_region(out.point, out.direction, out.cell, line.key, &hit)) {
-                    return std::nullopt;
+    namespace {
+
+        // A line sent the ways of some landings: how far it has come, and which of them it is still on the way to.
+        class SentAlong {
+        public:
+            SentAlong(const Carrier& carrier, const MetCellOf& met, const std::vector<const Landing*>& landings,
+                      int line_steps)
+                : carrier_(carrier), met_(met), landings_(landings), line_steps_(line_steps), out_(landings.size()) {}
+
+            std::vector<std::optional<LightAt>> run(const LightStart& start) {
+                Going first;
+                first.at.cell = start.cell >= 0 ? start.cell : carrier_.inside(start.point);
+                first.at.point = start.point;
+                first.at.direction = start.direction;
+                first.at.place = start.place.value_or(ArrivalPlace{});
+                first.at.line.carries = Line::Carries::LIGHT;
+                first.at.line.weight = {1, 1, 1};
+                first.at.line.key = landings_.front()->at.line.key;
+                first.at.line.start = Line::Start::INSIDE;
+                first.empty = first.at.cell < 0;
+                for (std::size_t n = 0; n < landings_.size(); ++n) {
+                    first.to.push_back(n);
                 }
-                out.cell = hit.cell;
-                out.point = hit.point;
-                line.start = Line::Start::ENTER;
-                line.face = hit.face;
-                line.st = hit.st;
-                empty = false;
-            }
-            const UnifiedCell& cell = carrier.cell(out.cell);
-            const MetCell* const known = met(out.cell);
-            const RayPart& rays = known ? *known->rays : cell.rays;
-            if (!cell.rays.present() || cell.declaration.gives == Gives::FIELD_ONLY) {
-                return std::nullopt;
-            }
-            line.origin = cell.placement.to_local(out.point);
-            line.direction = cell.placement.to_local_direction(out.direction);
-            const Answer a = rays.answer(line, nothing);
-            const bool last = turns == landing.way.size();
-            if (a.kind == Answer::Kind::EVENT && last) {
-                const Answer& own = landing.at.answer;
-                if (out.cell != landing.at.cell || a.lines != own.lines || a.handle.lattice != own.handle.lattice ||
-                    (a.patch >= 0) != (own.patch >= 0)) {
-                    return std::nullopt;
+                going_.push_back(std::move(first));
+                while (!going_.empty()) {
+                    Going g = std::move(going_.back());
+                    going_.pop_back();
+                    while (g.steps < line_steps_ && step(&g)) {
+                    }
                 }
-                out.answer = a;
-                out.point = cell.placement.to_world(a.point);
-                out.weight = landing.at.weight;
-                return out;
+                return std::move(out_);
             }
-            if (a.kind == Answer::Kind::EVENT) {
-                const Landing::Turn turn = landing.way[turns++];
-                if (turn.cell != out.cell || turn.slot < 0 || turn.slot >= a.lines || !rays.line) {
-                    return std::nullopt;
+
+        private:
+            struct Going {
+                LightAt at;
+                bool empty = false;
+                std::size_t turns = 0;
+                int steps = 0;
+                std::vector<std::size_t> to;
+            };
+
+            const std::vector<Landing::Turn>& way(std::size_t n) const { return landings_[n]->way; }
+
+            // One answer of a cell. False: the line ends here, or goes on as others.
+            bool step(Going* g) {
+                LightAt& at = g->at;
+                Line& line = at.line;
+                ++g->steps;
+                if (g->empty) {
+                    CarrierHit hit;
+                    if (!carrier_.first_region(at.point, at.direction, at.cell, line.key, &hit)) {
+                        return false;
+                    }
+                    at.cell = hit.cell;
+                    at.point = hit.point;
+                    line.start = Line::Start::ENTER;
+                    line.face = hit.face;
+                    line.st = hit.st;
+                    g->empty = false;
                 }
-                const LineDraw d = rays.line(a.handle, turn.slot, {Real(0.5), Real(0.5)});
-                const Vec3 on = cell.placement.to_world_direction(d.direction),
-                           from = cell.placement.to_world(d.origin);
-                if (!continues_straight(line, d.direction)) {
-                    out.place = turned(out.place, cell.placement.to_world(a.point), from, on);
-                    out.direction = on;
+                const UnifiedCell& cell = carrier_.cell(at.cell);
+                const MetCell* const known = met_(at.cell);
+                const RayPart& rays = known ? *known->rays : cell.rays;
+                if (!cell.rays.present() || cell.declaration.gives == Gives::FIELD_ONLY) {
+                    return false;
                 }
-                out.point = from;
-                line.start = Line::Start::LEAVE;
-                line.handle = a.handle;
-                continue;
-            }
-            if (a.kind != Answer::Kind::PASS) {
-                return std::nullopt;
-            }
-            const Vec3 exit = cell.placement.to_world(a.point);
-            if (!continues_straight(line, a.direction)) {
-                if (last || landing.way[turns].cell != out.cell || landing.way[turns].slot >= 0) {
-                    return std::nullopt;
+                line.origin = cell.placement.to_local(at.point);
+                line.direction = cell.placement.to_local_direction(at.direction);
+                class Nothing : public Receiver {
+                    void add(const Unknown&, Colour) override {}
+                } nothing;
+                const Answer a = rays.answer(line, nothing);
+                if (a.kind == Answer::Kind::EVENT) {
+                    land(*g, cell, a);
+                    part(*g, cell, rays, a);
+                    return false;
                 }
-                ++turns;
-                const Vec3 on = cell.placement.to_world_direction(a.direction);
-                out.place = turned(out.place, out.point, exit, on);
-                out.direction = on;
+                return a.kind == Answer::Kind::PASS && pass(g, cell, a);
             }
-            out.point = exit;
-            const Across across = carrier.across(out.cell, a.face, out.point, line.key);
-            empty = across.cell < 0;
-            if (!empty) {
-                out.cell = across.cell;
-                line.start = Line::Start::ENTER;
-                line.face = across.face;
-                line.st = across.st;
+
+            // The landings whose way ends at this event.
+            void land(const Going& g, const UnifiedCell& cell, const Answer& a) {
+                for (const std::size_t n : g.to) {
+                    const LightAt& of = landings_[n]->at;
+                    if (way(n).size() == g.turns && g.at.cell == of.cell && a.lines == of.answer.lines &&
+                        a.handle.lattice == of.answer.handle.lattice && (a.patch >= 0) == (of.answer.patch >= 0)) {
+                        LightAt& out = out_[n].emplace(g.at);
+                        out.answer = a;
+                        out.point = cell.placement.to_world(a.point);
+                        out.weight = of.weight;
+                    }
+                }
             }
+
+            // The others go on from it, those of one slot together.
+            void part(const Going& g, const UnifiedCell& cell, const RayPart& rays, const Answer& a) {
+                std::map<int, std::vector<std::size_t>> by_slot;
+                for (const std::size_t n : g.to) {
+                    if (way(n).size() > g.turns && way(n)[g.turns].cell == g.at.cell) {
+                        by_slot[way(n)[g.turns].slot].push_back(n);
+                    }
+                }
+                for (auto& [slot, to] : by_slot) {
+                    if (slot < 0 || slot >= a.lines || !rays.line) {
+                        continue;
+                    }
+                    const LineDraw d = rays.line(a.handle, slot, {Real(0.5), Real(0.5)});
+                    const Vec3 on = cell.placement.to_world_direction(d.direction),
+                               from = cell.placement.to_world(d.origin);
+                    Going next{g.at, false, g.turns + 1, g.steps, std::move(to)};
+                    if (!continues_straight(g.at.line, d.direction)) {
+                        next.at.place = turned(g.at.place, cell.placement.to_world(a.point), from, on);
+                        next.at.direction = on;
+                    }
+                    next.at.point = from;
+                    next.at.line.start = Line::Start::LEAVE;
+                    next.at.line.handle = a.handle;
+                    going_.push_back(std::move(next));
+                }
+            }
+
+            // Through the cell; where that turns it, with those alone that were turned there too.
+            bool pass(Going* g, const UnifiedCell& cell, const Answer& a) {
+                LightAt& at = g->at;
+                const Vec3 exit = cell.placement.to_world(a.point);
+                if (!continues_straight(at.line, a.direction)) {
+                    std::erase_if(g->to, [&](std::size_t n) {
+                        return way(n).size() == g->turns || way(n)[g->turns].cell != at.cell ||
+                               way(n)[g->turns].slot >= 0;
+                    });
+                    if (g->to.empty()) {
+                        return false;
+                    }
+                    ++g->turns;
+                    const Vec3 on = cell.placement.to_world_direction(a.direction);
+                    at.place = turned(at.place, at.point, exit, on);
+                    at.direction = on;
+                }
+                at.point = exit;
+                const Across across = carrier_.across(at.cell, a.face, at.point, at.line.key);
+                g->empty = across.cell < 0;
+                if (!g->empty) {
+                    at.cell = across.cell;
+                    at.line.start = Line::Start::ENTER;
+                    at.line.face = across.face;
+                    at.line.st = across.st;
+                }
+                return true;
+            }
+
+            const Carrier& carrier_;
+            const MetCellOf& met_;
+            const std::vector<const Landing*>& landings_;
+            const int line_steps_;
+            std::vector<Going> going_;
+            std::vector<std::optional<LightAt>> out_;
+        };
+
+    }  // namespace
+
+    std::vector<std::optional<LightAt>> follow_ways(const Carrier& carrier, const MetCellOf& met,
+                                                    const LightStart& start,
+                                                    const std::vector<const Landing*>& landings, int line_steps) {
+        return landings.empty() ? std::vector<std::optional<LightAt>>{}
+                                : SentAlong(carrier, met, landings, line_steps).run(start);
+    }
+
+    void weigh(LightLine* line, Real weight) {
+        if (weight == 1) {
+            return;  // (Most lines are the only estimate of their light.)
         }
-        return std::nullopt;
+        for (Laid& laid : line->laid) {
+            laid.flux = weight * laid.flux;
+        }
+        for (Colour* sum : {&line->elsewhere, &line->left, &line->cut, &line->lost, &line->unread, &line->home}) {
+            *sum = weight * *sum;
+        }
+        for (Landing& landing : line->landings) {
+            landing.power = weight * landing.power;
+        }
+        for (auto& [port, flux] : line->unfound_entered) {
+            flux = weight * flux;
+        }
     }
 
     LightLine follow_light(const Carrier& carrier, const MetCellOf& met, const LightStart& start, int line_steps,

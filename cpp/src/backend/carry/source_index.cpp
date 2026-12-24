@@ -234,12 +234,13 @@ namespace bolt {
         Real at = u * all;
         for (const SourceDrawn& s : skies_) {
             if (at < s.bound || !(lamps > 0)) {
-                *drawn = {s.source, s.bound, s.bound / all};
+                *drawn = {s.source, s.bound, s.bound / all, std::min(at / s.bound, Real(1))};
                 return true;
             }
             at -= s.bound;
         }
-        return descend(x, reach, n, std::clamp(at / lamps, Real(0), Real(1)), lamps, lamps / all, drawn, tested);
+        return descend(lamps_.root, x, reach, n, std::clamp(at / lamps, Real(0), Real(1)), lamps, lamps / all, drawn,
+                       tested);
     }
 
     bool SourceIndex::draw_lamp(Vec3 x, Real reach, Vec3 n, Real u, SourceDrawn* drawn, long* tested) const {
@@ -248,16 +249,21 @@ namespace bolt {
         }
         ++*tested;
         const Real lamps = bound(lamps_.nodes[static_cast<std::size_t>(lamps_.root)], x, reach, n);
-        return lamps > 0 && descend(x, reach, n, u, lamps, 1, drawn, tested);
+        return lamps > 0 && descend(lamps_.root, x, reach, n, u, lamps, 1, drawn, tested);
     }
 
-    bool SourceIndex::descend(Vec3 x, Real reach, Vec3 n, Real u, Real here, Real probability, SourceDrawn* drawn,
-                              long* tested) const {
+    bool SourceIndex::draw_in(int id, Vec3 x, Real reach, Vec3 n, Real u, SourceDrawn* drawn, long* tested) const {
+        ++*tested;
+        const Real here = bound(lamps_.nodes[static_cast<std::size_t>(id)], x, reach, n);
+        return here > 0 && descend(id, x, reach, n, u, here, 1, drawn, tested);
+    }
+
+    bool SourceIndex::descend(int id, Vec3 x, Real reach, Vec3 n, Real u, Real here, Real probability,
+                              SourceDrawn* drawn, long* tested) const {
         const auto bound_of = [&](int id) {
             ++*tested;
             return bound(lamps_.nodes[static_cast<std::size_t>(id)], x, reach, n);
         };
-        int id = lamps_.root;
         while (lamps_.nodes[static_cast<std::size_t>(id)].left >= 0) {
             const Emitters& e = lamps_.nodes[static_cast<std::size_t>(id)];
             const Real l = bound_of(e.left), r = bound_of(e.right);
@@ -271,7 +277,7 @@ namespace bolt {
             id = left ? e.left : e.right;
             here = left ? l : r;
         }
-        *drawn = {lamps_.nodes[static_cast<std::size_t>(id)].source, here, probability};
+        *drawn = {lamps_.nodes[static_cast<std::size_t>(id)].source, here, probability, u};
         return true;
     }
 
@@ -328,12 +334,41 @@ namespace bolt {
         return {{cell, -1}, own, probability};
     }
 
-    long SourceIndex::near(Vec3 lo, Vec3 hi, Vec3 n, Real span, std::vector<SourceItem>* sources) const {
+    bool SourceIndex::within(const Emitters& e, Vec3 lo, Vec3 hi, Vec3 n, Real sine) {
         const Vec3 x = Real(0.5) * (lo + hi);
         const Real wide = std::max({hi.x - lo.x, hi.y - lo.y, hi.z - lo.z});
-        // The sine of the half angle of a cone of that solid angle.
+        // The gap between the two boxes, the distance from the piece's middle, and how far the box lies ahead.
+        const bool every_side = n.x == 0 && n.y == 0 && n.z == 0;
+        Real gap2 = 0, d2 = 0, ahead = 0;
+        for (int a = 0; a < 3; ++a) {
+            const Real between = std::max({e.lo[a] - hi[a], lo[a] - e.hi[a], Real(0)});
+            const Real out = std::max({e.lo[a] - x[a], x[a] - e.hi[a], Real(0)});
+            gap2 += between * between;
+            d2 += out * out;
+            ahead += n[a] * ((n[a] > 0 ? e.hi[a] : e.lo[a]) - x[a]);
+        }
+        const Real radius = Real(0.5) * length(e.hi - e.lo);
+        const Real touch = numerics().shared_plane_gap * std::max(wide, 2 * radius);
+        if (!every_side && !(ahead > touch)) {
+            return false;
+        }
+        // A region in the branch is no larger than its box and no nearer than the box's near side.
+        const Real away = e.left < 0 ? length(Real(0.5) * (e.lo + e.hi) - x) : std::sqrt(d2);
+        return !(std::sqrt(gap2) > std::max(wide, touch) && radius < sine * away);
+    }
+
+    // The sine of the half angle of a cone of the solid angle `span`.
+    static Real sine_of(Real span) {
         const Real cosine = std::clamp(1 - span / (2 * PI), Real(0), Real(1));
-        const Real sine = std::sqrt(1 - cosine * cosine);
+        return std::sqrt(1 - cosine * cosine);
+    }
+
+    bool SourceIndex::is_near(int id, Vec3 x, Vec3 n, Real span) const {
+        return within(lamps_.nodes[static_cast<std::size_t>(id)], x, x, n, sine_of(span));
+    }
+
+    long SourceIndex::near(Vec3 lo, Vec3 hi, Vec3 n, Real span, std::vector<SourceItem>* sources) const {
+        const Real sine = sine_of(span);
         long tested = 0;
         std::vector<int> stack;
         if (lamps_.root >= 0) {
@@ -343,28 +378,10 @@ namespace bolt {
             const Emitters& e = lamps_.nodes[static_cast<std::size_t>(stack.back())];
             stack.pop_back();
             ++tested;
-            // The gap between the two boxes, the distance from the piece's middle, and how far the box lies ahead.
-            const bool every_side = n.x == 0 && n.y == 0 && n.z == 0;
-            Real gap2 = 0, d2 = 0, ahead = 0;
-            for (int a = 0; a < 3; ++a) {
-                const Real between = std::max({e.lo[a] - hi[a], lo[a] - e.hi[a], Real(0)});
-                const Real out = std::max({e.lo[a] - x[a], x[a] - e.hi[a], Real(0)});
-                gap2 += between * between;
-                d2 += out * out;
-                ahead += n[a] * ((n[a] > 0 ? e.hi[a] : e.lo[a]) - x[a]);
-            }
-            const Real radius = Real(0.5) * length(e.hi - e.lo);
-            const Real touch = numerics().shared_plane_gap * std::max(wide, 2 * radius);
-            if (!every_side && !(ahead > touch)) {
+            if (!within(e, lo, hi, n, sine)) {
                 continue;
             }
-            // A region in the branch is no larger than its box and no nearer than the box's near side.
-            const bool leaf = e.left < 0;
-            const Real away = leaf ? length(Real(0.5) * (e.lo + e.hi) - x) : std::sqrt(d2);
-            if (std::sqrt(gap2) > std::max(wide, touch) && radius < sine * away) {
-                continue;
-            }
-            if (leaf) {
+            if (e.left < 0) {
                 sources->push_back(e.source);
             } else {
                 stack.push_back(e.right);

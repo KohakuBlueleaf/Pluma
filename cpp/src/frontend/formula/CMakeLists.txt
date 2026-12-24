@@ -9,3 +9,6 @@ bolt_property(frontend/formula/properties patch_reconstruction bolt_frontend_for
 bolt_check(frontend/formula direction_tent bolt_frontend_formula bolt_frontend_triangles bolt_backend_assembly bolt_scene)
 bolt_check(frontend/formula open_directions bolt_frontend_formula bolt_frontend_triangles bolt_backend_assembly bolt_scene)
 bolt_check(frontend/formula lamp_sides bolt_frontend_formula bolt_frontend_triangles bolt_backend_assembly bolt_scene)
+
+# The check of the scale (checks/frontend/formula/): a scene with its lengths multiplied by a power of two gives the same tables, in single precision.
+bolt_check_single(frontend/formula scaled_tables bolt_frontend_formula bolt_frontend_triangles bolt_backend_assembly bolt_scene)

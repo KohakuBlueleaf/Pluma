@@ -7,6 +7,8 @@
 
 #include "cell_sums.hpp"
 #include "connections.hpp"
+#include "entry_groups.hpp"
+#include "operator_levels.hpp"
 #include "in_parallel.hpp"
 #include "narrow_lines.hpp"
 #include "near_lamps.hpp"
@@ -38,6 +40,7 @@ namespace bolt::gaze {
                     int cell = -1;
                     std::vector<const Relation*> relations;
                     std::vector<Brought> found;
+                    EntryGroups groups;
                     std::set<int> taken, by_lines;
                     bool lays = false;
                 };
@@ -50,6 +53,7 @@ namespace bolt::gaze {
                         c.relations.push_back(&at->second);
                     }
                     c.found.resize(c.relations.size());
+                    c.groups = groups_of(region_, c.cell, world_.asset(c.cell).entries);
                 });
                 std::vector<std::pair<OfCell*, std::size_t>> blocks;
                 for (OfCell& c : cells) {
@@ -82,17 +86,26 @@ namespace bolt::gaze {
                 in_parallel(cells.size(), [&](std::size_t n) {
                     for (std::size_t k = 0; cells[n].lays && k < cells[n].found.size(); ++k) {
                         const Brought& found = cells[n].found[k];
-                        if (any(found.flux)) {
-                            lay_at(places[n], cells[n].relations[k]->in, found.flux, found.apart);
+                        if (!any(found.flux)) {
+                            continue;
                         }
+                        cells[n].groups.over(cells[n].relations[k]->in.entry, [&](int entry, Real share) {
+                            Apart apart = found.apart;
+                            for (Colour& part : apart) {
+                                part = share * part;
+                            }
+                            lay_at(places[n], {cells[n].cell, entry}, share * found.flux, apart);
+                        });
                     }
                 });
             }
 
-            // A piece that was not asked looks at its near lamps, and at nothing else.
+            // What stands on a face that was not asked, an entry or a block, looks at its near lamps, and at nothing
+            // else.
             void looked_at(const NearLamps& lamps, const GazeCounts& counts) {
                 struct Looking {
                     Face face;
+                    int level = 0;
                     std::vector<Port> in;
                     std::vector<const LitPiece*> pieces;
                 };
@@ -100,15 +113,25 @@ namespace bolt::gaze {
                 for (const LitFace& face : lamps.faces()) {
                     const CellEntries& of = world_.asset(face.face.cell).entries;
                     const std::vector<Colour>& w = region_.demand.at(face.face.cell).in;
-                    // A task is the entries of one face and one direction square: all that share a raster.
-                    std::map<int, Looking> here;
+                    if (face.asked) {
+                        continue;
+                    }
+                    const std::vector<int> levels = levels_of_pieces(face.face.cell);
+                    // A task is what stands on one face at one level with one direction square: all that share a
+                    // raster.
+                    std::map<std::pair<int, int>, Looking> here;
+                    std::set<int> rows;
                     for (const LitPiece& piece : face.pieces) {
                         const EntryGroup& group = of.in_group[static_cast<std::size_t>(piece.piece)];
                         for (int i = group.first; i < group.first + group.count; ++i) {
-                            if (!face.asked && !piece.near.empty() && any(w[static_cast<std::size_t>(i)])) {
-                                Looking& look = here[of.in_ref[static_cast<std::size_t>(i)].square];
+                            const Port row = region_.row_of({face.face.cell, i});
+                            if (!piece.near.empty() && any(w[static_cast<std::size_t>(i)]) &&
+                                rows.insert(row.entry).second) {
+                                const int level = levels.empty() ? 0 : levels[static_cast<std::size_t>(piece.piece)];
+                                Looking& look = here[{level, of.in_ref[static_cast<std::size_t>(i)].square}];
                                 look.face = face.face;
-                                look.in.push_back({face.face.cell, i});
+                                look.level = level;
+                                look.in.push_back(row);
                                 look.pieces.push_back(&piece);
                             }
                         }
@@ -121,8 +144,10 @@ namespace bolt::gaze {
                 std::vector<LookCounts> done(looks.size());
                 world_.in_parallel(looks.size(), [&](std::size_t k) {
                     done[k] = {};
-                    found[k] = look_seen(world_, looks[k].face, looks[k].in, counts, &done[k]);
+                    found[k] = look_seen(world_, looks[k].face, looks[k].in, counts, &done[k], looks[k].level);
                 });
+                EntryGroups groups;
+                int groups_cell = -1;
                 for (std::size_t k = 0; k < looks.size(); ++k) {
                     out_.looks.add(done[k]);
                     for (std::size_t n = 0; n < looks[k].in.size(); ++n) {
@@ -142,12 +167,41 @@ namespace bolt::gaze {
                                 out_.taken.insert(s.out.cell);
                             }
                         }
-                        if (any(flux)) {
-                            lay(looks[k].in[n], flux);
-                            lay_apart(looks[k].in[n], apart);
+                        if (!any(flux)) {
+                            continue;
                         }
+                        const Port in = looks[k].in[n];
+                        if (groups_cell != in.cell) {
+                            groups_cell = in.cell;
+                            groups = groups_of(region_, in.cell, world_.asset(in.cell).entries);
+                        }
+                        groups.over(in.entry, [&](int entry, Real share) {
+                            Apart part = apart;
+                            for (Colour& c : part) {
+                                c = share * c;
+                            }
+                            lay({in.cell, entry}, share * flux);
+                            lay_apart({in.cell, entry}, part);
+                        });
                     }
                 }
+            }
+
+            // By piece of a cell the level of the block it stands in; empty where nothing of the region goes by blocks.
+            std::vector<int> levels_of_pieces(int cell) const {
+                const auto at = region_.cuts.find(cell);
+                if (at == region_.cuts.end()) {
+                    return {};
+                }
+                const PlaceTree& tree = levels_of(world_.asset(cell)).in;
+                std::vector<int> levels(world_.asset(cell).entries.pieces.size());
+                for (const int n : at->second->cut.in) {
+                    const PlaceTree::Node& node = tree.nodes[static_cast<std::size_t>(n)];
+                    for (const int p : node.places) {
+                        levels[static_cast<std::size_t>(p)] = node.level;
+                    }
+                }
+                return levels;
             }
 
             void connected(const NearLamps& lamps, const GazeCounts& counts) {
@@ -178,7 +232,7 @@ namespace bolt::gaze {
                         std::make_unique<EntryLocator>(world_.cell(c).geometry, asset.entries);
                     cells[c] = {&asset.rays, locator.get()};
                 }
-                const NarrowLight light = narrow_lines(
+                NarrowLight light = narrow_lines(
                     world_, region_,
                     [&](int c) -> const MetCell* {
                         const auto found = cells.find(c);
@@ -188,11 +242,11 @@ namespace bolt::gaze {
                     [&](int source, const std::vector<LightLine>& lines) { take(source, lines); });
                 finish_lines();
                 out_.lines = light.lines;
-                out_.pilots = light.pilots;
+                out_.divided = light.divided;
                 out_.segments = light.segments;
                 out_.narrow.emitted = light.emitted;
-                out_.unfound = light.unfound;
-                out_.unfound_entered = light.unfound_entered;
+                out_.unfound = std::move(light.unfound);
+                out_.unfound_entered = std::move(light.unfound_entered);
             }
 
             Sources take_all() { return std::move(out_); }
@@ -319,8 +373,12 @@ namespace bolt::gaze {
                 // By stretch: the cell, how it is laid (LAID, INCIDENT, CROSSED), the set and the stretch of the
                 // indices.
                 using Stretch = std::array<int, 5>;
+                struct OfStretch {
+                    std::vector<const Laid*> laid;
+                    std::array<bool, HISTORIES> of{};  // the histories it has light of
+                };
                 struct Sorted {
-                    std::map<Stretch, std::vector<const Laid*>> laid;
+                    std::map<Stretch, OfStretch> laid;
                     NarrowLedger ledger;
                     bool brings = false;
                 };
@@ -329,7 +387,7 @@ namespace bolt::gaze {
                     Sorted& block = blocks[n];
                     NarrowLedger& ledger = block.ledger;
                     Stretch last{};
-                    std::vector<const Laid*>* to = nullptr;
+                    OfStretch* to = nullptr;
                     for (std::size_t k = n * LINES; k < std::min(lines.size(), (n + 1) * LINES); ++k) {
                         const LightLine& line = lines[k];
                         ledger.elsewhere = ledger.elsewhere + line.elsewhere;
@@ -346,13 +404,14 @@ namespace bolt::gaze {
                                 to = &block.laid[at];
                                 last = at;
                             }
-                            to->push_back(&laid);
+                            to->laid.push_back(&laid);
+                            to->of[laid.history] = true;
                             block.brings = block.brings || laid.as == Laid::As::LAID;
                             ledger.laid = laid.as == Laid::As::LAID ? ledger.laid + laid.flux : ledger.laid;
                         }
                     }
                 });
-                std::map<Stretch, std::vector<const std::vector<const Laid*>*>> stretches;
+                std::map<Stretch, std::vector<const OfStretch*>> stretches;
                 for (const Sorted& block : blocks) {
                     add_to(block.ledger, &out_.narrow);
                     if (block.brings) {
@@ -365,31 +424,31 @@ namespace bolt::gaze {
                 struct Summing {
                     CellSums* sums;
                     std::array<CellSums*, HISTORIES> apart;
-                    const std::vector<const std::vector<const Laid*>*>* laid;
+                    const std::vector<const OfStretch*>* laid;
                     bool kept;
                 };
                 std::vector<Summing> tasks;
                 for (const auto& [at, laid] : stretches) {
                     const int cell = at.front();
-                    const Laid& one = *laid.front()->front();
+                    const Laid& one = *laid.front()->laid.front();
                     CellSums& sums = by_lines_of_.try_emplace(cell, world_.asset(cell), &out_.laid[cell]).first->second;
                     sums.open(one);
                     // (On the out-entries all of it is light that left.)
                     const bool kept = history_ && (one.as != Laid::As::LAID || one.unknown.set.kind != SetKind::OUT);
                     std::array<CellSums*, HISTORIES> apart{};
-                    for (std::size_t h = 0; history_ && h < HISTORIES; ++h) {
-                        apart[h] = &apart_by_lines_[h]
-                                        .try_emplace(cell, world_.asset(cell), &out_.apart[h][cell])
-                                        .first->second;
-                        if (kept) {
+                    for (std::size_t h = 0; kept && h < HISTORIES; ++h) {
+                        if (std::any_of(laid.begin(), laid.end(), [h](const OfStretch* some) { return some->of[h]; })) {
+                            apart[h] = &apart_by_lines_[h]
+                                            .try_emplace(cell, world_.asset(cell), &out_.apart[h][cell])
+                                            .first->second;
                             apart[h]->open(one);
                         }
                     }
                     tasks.push_back({&sums, apart, &laid, kept});
                 }
                 in_parallel(tasks.size(), [&](std::size_t n) {
-                    for (const std::vector<const Laid*>* const some : *tasks[n].laid) {
-                        for (const Laid* const laid : *some) {
+                    for (const OfStretch* const some : *tasks[n].laid) {
+                        for (const Laid* const laid : some->laid) {
                             tasks[n].sums->add(*laid);
                             if (tasks[n].kept) {
                                 tasks[n].apart[laid->history]->add(*laid);

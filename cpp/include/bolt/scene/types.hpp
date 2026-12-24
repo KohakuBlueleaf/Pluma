@@ -107,6 +107,12 @@ namespace bolt {
         Colour emitted;
     };
 
+    // A group that a scene names (docs/scenes.md): the regions whose name begins with `prefix` and a slash, in the set
+    // `set` of groups that are closed together.
+    struct RegionGroup {
+        std::string set, prefix;
+    };
+
     struct Scene {
         std::string name;
         std::vector<Material> materials;
@@ -114,6 +120,7 @@ namespace bolt {
         // The textures the materials name (Material::base_texture).
         std::vector<Texture> textures;
         std::vector<Region> regions;
+        std::vector<RegionGroup> groups;
         // The media, each filling a region of its own (docs/implementation.md 13).
         std::vector<Medium> media;
         Camera camera;

@@ -46,7 +46,8 @@ namespace bolt::interface_build {
                 Vec2 n{dot(pc.eu, rg.normal), dot(pc.ev, rg.normal)};
                 Real cc = dot(pc.origin - rg.origin, rg.normal);
                 const Real len = std::sqrt(dot(n, n));
-                if (len <= numerics().cut_plane_parallel) {
+                // (n is in the length of the face's axes: parallel is a share of them.)
+                if (len <= numerics().cut_plane_parallel * std::sqrt(dot(pc.eu, pc.eu) + dot(pc.ev, pc.ev))) {
                     continue;  // parallel to the face
                 }
                 n = (1.0 / len) * n;

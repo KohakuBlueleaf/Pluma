@@ -34,8 +34,8 @@ namespace bolt {
         bool is_scatter(const Handle& handle);
 
         // The distance the line flies before it scatters: the free flight of its own key
-        // (infinity for a medium that does not extinguish).
-        Real flight_of(const MediumLaw& law, const Line& line, Vec3 origin);
+        // (infinity for a medium that does not extinguish); `unit` is the cell's own length (CellGeometry::reach).
+        Real flight_of(const MediumLaw& law, const Line& line, Vec3 origin, Real unit);
 
         LineDraw scatter_line(const MediumLaw& law, const Handle& handle, int i, Vec2 u);
         KernelValue scatter_kernel(const MediumLaw& law, const RegionContent& content, const Handle& handle,

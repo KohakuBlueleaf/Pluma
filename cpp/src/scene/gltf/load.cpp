@@ -108,6 +108,7 @@ namespace bolt {
             }
             apply_overrides(rf);
             out_.scene.regions = rf.regions;
+            out_.scene.groups = rf.groups;
             out_.scene.environment = rf.environment;
             for (const PointLamp& l : rf.points)
                 out_.scene.points.push_back(l);

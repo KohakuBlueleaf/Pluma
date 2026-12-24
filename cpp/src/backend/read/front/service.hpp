@@ -25,7 +25,9 @@ namespace bolt::front {
         // The light no line finds; whether numbers were drawn for it.
         bool unfound_light(const Landed& at);
         // The event as the lamps take it.
-        static Event event_of(const Landed& at) { return {at.cell, at.answer, at.point, at.stream, at.sample, at.key}; }
+        static Event event_of(const Landed& at) {
+            return {at.cell, at.answer, at.point, at.stream, at.sample, at.key, at.group};
+        }
         // The g x g draws of the field's law at a camera event, each a line to the next event.
         void lattice(const Landed& at);
         // The lattice's line `j` is about to leave.

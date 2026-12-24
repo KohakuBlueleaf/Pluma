@@ -189,6 +189,79 @@ namespace bolt::gaze {
     }
     World::World(std::unique_ptr<State> state) : state_(std::move(state)) {
     }
+
+    struct World::Scaled {
+        std::vector<const UnifiedCell*> cells;
+        const ScaleTree& tree;
+        FieldBuildCounts counts;
+        AssetStore& store;
+        std::vector<char> open;
+        // In the place of a cell that does not stand.
+        const UnifiedCell nothing{};
+        // The carriers so far and the states on them: a line of the read may still be on one.
+        std::vector<std::unique_ptr<const Carrier>> carriers;
+        std::vector<std::unique_ptr<State>> before;
+        long made = 0;
+
+        const Carrier& standing() {
+            std::vector<const UnifiedCell*> stand;
+            for (std::size_t c = 0; c < cells.size(); ++c) {
+                stand.push_back(tree.stands(static_cast<int>(c), open) ? cells[c] : &nothing);
+            }
+            carriers.push_back(std::make_unique<const Carrier>(std::move(stand)));
+            return *carriers.back();
+        }
+    };
+
+    World::World(std::vector<const UnifiedCell*> cells, const ScaleTree& tree, const FieldBuildCounts& counts,
+                 AssetStore& store) {
+        const std::size_t count = cells.size();
+        if (tree.parent.size() != count || tree.node.size() != count) {
+            throw std::invalid_argument("gaze: a tree of other cells than the world's");
+        }
+        scaled_ = std::unique_ptr<Scaled>(
+            new Scaled{std::move(cells), tree, counts, store, std::vector<char>(count, 0), {}, {}, {}, 0});
+        state_ = std::make_unique<State>(std::make_shared<Common>(scaled_->standing(), counts, store),
+                                         std::numeric_limits<long>::max(), nullptr);
+        store.state().begin();
+    }
+
+    const ScaleTree* World::tree() const {
+        return scaled_ ? &scaled_->tree : nullptr;
+    }
+
+    const std::vector<char>& World::open_nodes() const {
+        if (!scaled_) {
+            throw std::logic_error("gaze: a world without a tree has no nodes");
+        }
+        return scaled_->open;
+    }
+
+    const std::vector<const UnifiedCell*>& World::all_cells() const {
+        if (!scaled_) {
+            throw std::logic_error("gaze: a world without a tree has no nodes");
+        }
+        return scaled_->cells;
+    }
+
+    bool World::stands(int c) const {
+        return cell(c).geometry.has_region();
+    }
+
+    void World::open(const std::vector<char>& nodes) {
+        if (nodes.size() != open_nodes().size()) {
+            throw std::invalid_argument("gaze: which nodes are open is said of every cell");
+        }
+        if (nodes == scaled_->open) {
+            return;
+        }
+        Scaled& s = *scaled_;
+        s.open = nodes;
+        s.made += state_->common->made.load();
+        s.before.push_back(std::move(state_));
+        state_ = std::make_unique<State>(std::make_shared<Common>(s.standing(), s.counts, s.store),
+                                         std::numeric_limits<long>::max(), nullptr);
+    }
     World::~World() = default;
 
     const Carrier& World::carrier() const {
@@ -419,8 +492,8 @@ namespace bolt::gaze {
     }
 
     World::Counts World::counts() const {
-        return {state_->common->cuts.count(), state_->common->made.load(), state_->common->regions_tested.load(),
-                state_->common->sources_tested.load()};
+        return {state_->common->cuts.count(), state_->common->made.load() + (scaled_ ? scaled_->made : 0),
+                state_->common->regions_tested.load(), state_->common->sources_tested.load()};
     }
 
 }  // namespace bolt::gaze

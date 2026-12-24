@@ -68,10 +68,13 @@ namespace bolt {
 
         // The key of the flight: the line's own key and its own start and direction, so
         // that lines given one key (a probe's) still draw their own flights.
-        std::uint64_t line_key(const Line& line, Vec3 origin) {
+        // The start is taken in the cell's own length `unit` and every number in steps of 1 / 65536 (keyed_word), so
+        // that the key changes neither with the unit of the scene's lengths nor with the rounding of a number.
+        std::uint64_t line_key(const Line& line, Vec3 origin, Real unit) {
             std::uint64_t h = mix64(line.key);
-            for (const Real r : {origin.x, origin.y, origin.z, line.direction.x, line.direction.y, line.direction.z}) {
-                h = mix64(h ^ bits(r));
+            for (const Real r : {origin.x / unit, origin.y / unit, origin.z / unit, line.direction.x, line.direction.y,
+                                 line.direction.z}) {
+                h = mix64(h ^ keyed_word(r));
             }
             return h;
         }
@@ -86,9 +89,10 @@ namespace bolt {
                 return ended(0.0);
             }
             const Real way = std::max<Real>(0.0, x.distance);
-            const Real flight = c.sigma > 0.0
-                                    ? flight_distance(keyed_uniform(line_key(line, o), 0, 0, PURPOSE_FLIGHT), c.sigma)
-                                    : std::numeric_limits<Real>::infinity();
+            const Real flight =
+                c.sigma > 0.0 ? flight_distance(
+                                    keyed_uniform(line_key(line, o, c.geometry.reach()), 0, 0, PURPOSE_FLIGHT), c.sigma)
+                              : std::numeric_limits<Real>::infinity();
             Answer a;
             a.drawn = c.sigma > 0.0;
             if (!(flight < way)) {

@@ -32,9 +32,10 @@ namespace bolt {
         // the residual halving per doubling at twice the cost, and its loss no longer moves).
         constexpr Real BALANCE_GAIN = 1e-4;
 
-        // A hit nearer than this along a line that starts on a surface is that surface itself where the
-        // surface is another plane's (a contact at the state's point): the surface's OWN plane is excluded
-        // by the geometry (a flat piece is not met again by a line that leaves it), at any distance.
+        // A hit nearer than this share of the cell's length (its faces' longest axis) along a line that
+        // starts on a surface is that surface itself where the surface is another plane's (a contact at
+        // the state's point): the surface's OWN plane is excluded by the geometry (a flat piece is not
+        // met again by a line that leaves it), at any distance.
         constexpr Real SELF_HIT = 1e-9;
 
         // A direction of the neighbours' spread whose eigenvalue is below this share of the largest

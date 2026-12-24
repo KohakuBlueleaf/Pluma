@@ -136,6 +136,12 @@ namespace bolt::fused {
                 return out;
             }
 
+            // What the events know of the lamps together: made of the cells and the index before the first is served.
+            const front::KnownLamps* learn(const Carrier& carrier, const front::LampIndex& lamps) {
+                known_ = known_lamps(carrier, options_, &lamps, picture_, BLOCK, landings_);
+                return known_.get();
+            }
+
             // The lamps' light of every record and its continued lines, on the cells as they are handed; all but the
             // connections to the broad part of the sky.
             // `before`: what the region says of the scattered light, for Flight.
@@ -155,12 +161,12 @@ namespace bolt::fused {
                     unsolved[b] = pixels_in_unsolved_medium(landings_[b], handed.known);
                     if (flight_) {
                         flight_->serve(front, 0, begin(b), end(b), landings_[b], records_[b], counts_[b].first,
-                                       &first_sky_[b]);
+                                       &first_sky_[b], known_.get());
                         landings_[b] = {};
                         return;
                     }
                     serve_pixels(front, lines_, begin(b), end(b), picture_, landings_[b], records_[b], counts_[b],
-                                 &first_sky_[b], &other_sky_[b]);
+                                 &first_sky_[b], &other_sky_[b], known_.get());
                     landings_[b] = {};
                 });
                 for (const long n : unsolved) {
@@ -173,7 +179,7 @@ namespace bolt::fused {
                     in_parallel(blocks_, [&](std::size_t b) {
                         const std::size_t at = blocks_ * static_cast<std::size_t>(rep) + b;
                         flight_->serve(front, rep, begin(b), end(b), none, records_[at], counts_[b].repeated,
-                                       &other_sky_[at]);
+                                       &other_sky_[at], known_.get());
                     });
                 }
                 if (flight_) {
@@ -413,12 +419,76 @@ namespace bolt::fused {
             std::vector<RayCounts> counts_;
             long in_unsolved_medium_ = 0;
             std::unique_ptr<FlightLines> flight_;
+            std::unique_ptr<const front::KnownLamps> known_;
         };
+
+        // The lamps that the camera's events take each for itself, by how many see it in part.
+        std::vector<gaze::OwnLamp> lamps_with_maps(const gaze::World& world, const std::set<int>& taken,
+                                                   const front::KnownLamps* known, const std::vector<Vec3>& places,
+                                                   const ReadOptions& options) {
+            std::vector<gaze::OwnLamp> out = gaze::lamps_for_themselves(
+                world, taken, known == nullptr ? places : known->alone(), options.lamp_draws, options.lamp_near);
+            if (known == nullptr) {
+                return out;
+            }
+            const bool all =
+                options.lamp_draws <= 0 || known->index().lamps() <= static_cast<std::size_t>(options.lamp_draws);
+            std::map<int, long> events = known->in_part(all, options.lamp_near);
+            for (const gaze::OwnLamp& lamp : out) {
+                events[lamp.cell] += lamp.events;
+            }
+            out.clear();
+            for (const auto& [cell, count] : events) {
+                if (count > 0 && taken.count(cell) > 0) {
+                    out.push_back({cell, count});
+                }
+            }
+            return out;
+        }
 
     }  // namespace
 
-    FusedRead solve_and_read(gaze::World& world, const CarryCamera& camera, const gaze::GazeCounts& counts,
+    namespace {
+
+        // The nodes that are open for the eye: it stands in them, or they span more than a pixel (docs/gaze.md 13).
+        std::vector<char> open_for_eye(const gaze::World& world, const std::vector<const UnifiedCell*>& cells, Vec3 eye,
+                                       Real pixel, bool standing_in_alone) {
+            const ScaleTree& tree = *world.tree();
+            std::vector<char> open(cells.size());
+            for (std::size_t c = 0; c < cells.size(); ++c) {
+                if (!tree.is_node(static_cast<int>(c))) {
+                    continue;
+                }
+                const UnifiedCell& cell = *cells[c];
+                const Vec3 own = cell.placement.to_local(eye);
+                Real side = 0;
+                bool inside = true;
+                for (const FaceGeometry& face : cell.geometry.faces) {
+                    side = std::max({side, length(face.eu), length(face.ev)});
+                    inside = inside && dot(own - face.origin, face.normal()) <= 0;
+                }
+                const Vec3 to = cell.placement.origin - eye;
+                open[c] = inside || (!standing_in_alone && side > pixel * length(to)) ? 1 : 0;
+            }
+            return open;
+        }
+
+    }  // namespace
+
+    FusedRead solve_and_read(gaze::World& world, const CarryCamera& camera, const gaze::GazeCounts& given,
                              const ReadCounts& read) {
+        gaze::GazeCounts counts = given;
+        std::vector<const UnifiedCell*> all;
+        if (world.tree() != nullptr) {
+            if (read.reps > 1) {
+                throw std::invalid_argument("fused: a world with a tree is read once");
+            }
+            counts.eye = camera.position;
+            counts.pixel = 2 * std::tan(camera.fov_x_degrees * PI / 360) / static_cast<Real>(camera.width);
+            // For the beams every node is open that is more than a pixel: they walk down the tree by what they see.
+            all = world.all_cells();
+            world.open(open_for_eye(world, all, counts.eye, counts.pixel, false));
+        }
         const ReadOptions& options = read.options;
         const bool flight = options.strategy == ReadStrategy::FLIGHT;
         if ((options.strategy != ReadStrategy::RAY && !flight) || options.shell > 1) {
@@ -446,6 +516,17 @@ namespace bolt::fused {
         out.seconds.land = lap();
         // 2 to 4. They ask, the region answers, and the sources lay their light on it.
         gaze::Measurement measurement = beams.ask(counts.beam_degrees);
+        if (world.tree() != nullptr) {
+            // What they did not come to is closed again.
+            std::vector<char> open = open_for_eye(world, all, counts.eye, counts.pixel, true);
+            for (const gaze::FirstEvent& event : measurement.events) {
+                for (int p = world.tree()->parent[static_cast<std::size_t>(event.cell)]; p >= 0;
+                     p = world.tree()->parent[static_cast<std::size_t>(p)]) {
+                    open[static_cast<std::size_t>(p)] = 1;
+                }
+            }
+            world.open(open);
+        }
         out.seconds.ask = lap();
         gaze::Frame& frame = out.frame;
         frame = gaze::lit_frame(world, std::move(measurement), counts);
@@ -464,10 +545,17 @@ namespace bolt::fused {
         for (const auto& [c, cell] : handed.passed) {
             cells[static_cast<std::size_t>(c)] = &cell;
         }
+        if (options.lamp_draws > 0) {
+            lamps.seen = gaze::seen_lamps(world, frame.region);
+        }
+        const Carrier as_met(cells);
+        const front::KnownLamps* const known = beams.learn(as_met, lamps);
+        out.known = known != nullptr ? known->report() : std::string();
+        out.seconds.known = lap();
         // The lamps that a record takes for itself, by the records: each repetition takes them again.
-        LampMaps lamp_maps(read.maps.side > 0 ? gaze::lamps_for_themselves(world, frame.sources.taken, beams.places(),
-                                                                           options.lamp_draws, options.lamp_near)
-                                              : std::vector<gaze::OwnLamp>{},
+        LampMaps lamp_maps(read.maps.side > 0
+                               ? lamps_with_maps(world, frame.sources.taken, known, beams.places(), options)
+                               : std::vector<gaze::OwnLamp>{},
                            static_cast<Real>(read.reps), gaze::asked_pieces(handed, frame.region), read.maps, &cells);
         const Carrier carrier(cells);
         lamp_maps.make(carrier);
@@ -478,9 +566,6 @@ namespace bolt::fused {
             deposits.empty()
                 ? nullptr
                 : unfound_places(static_cast<std::size_t>(carrier.count()), deposits, frame.unfound_directions);
-        if (options.lamp_draws > 0) {
-            lamps.seen = gaze::seen_lamps(world, frame.region);
-        }
         const LightMaps maps(carrier, lamp_maps.given(), read.edge, read.patch_split, options.direct);
         // For Flight, which cells will have a record of the scattered light and which states of it may be open.
         const front::ScatteredBefore before =
@@ -554,18 +639,30 @@ namespace bolt::fused {
                                     {"segments", looks.segments}});
         line("sources to the faces", {{"connections", sources.connections},
                                       {"lines", sources.lines},
-                                      {"lines that only find the way", sources.pilots},
-                                      {"segments of both", sources.segments}});
+                                      {"of them divided for others", sources.divided},
+                                      {"segments", sources.segments}});
         line("lamps and sky at the camera's events",
              {{"connections", both([](const ReadStats& s) { return s.connections; })},
               {"blocked", both([](const ReadStats& s) { return s.blocked; })},
-              {"of them to the sky", both([](const ReadStats& s) { return s.broad_walks; })}});
+              {"of them to the sky", both([](const ReadStats& s) { return s.broad_walks; })},
+              {"lamps seen whole", both([](const ReadStats& s) { return s.lamps_whole; })}});
         line("the lamps' maps", {{"maps", maps != nullptr ? static_cast<long long>(maps->count()) : 0},
                                  {"lattice points", maps != nullptr ? maps->lattice_points() : 0},
                                  {"events that look them up", both([](const ReadStats& s) { return s.arrival_map; })}});
         line("continued lines", {{"lines", both([](const ReadStats& s) { return s.lattice_lines; })},
                                  {"segments", steps - landing},
                                  {"places read", both([](const ReadStats& s) { return s.lookup_events; })}});
+        if (const long long cut = both([](const ReadStats& s) { return s.cut_pixels; }); cut > 0) {
+            line("pixels cut among cells that light passes in part",
+                 {{"lines", cut},
+                  {"regions", both([](const ReadStats& s) { return s.cut_regions; })},
+                  {"at most in one", std::max(picture.stats.cut_most, picture.repeated_stats.cut_most)},
+                  {"answers", both([](const ReadStats& s) { return s.cut_answers; })}});
+            char apart[96];
+            std::snprintf(apart, sizeof apart, "operations: the areas of a cut pixel are its own to %.2g\n",
+                          static_cast<double>(std::max(picture.stats.cut_apart, picture.repeated_stats.cut_apart)));
+            text += apart;
+        }
         const long long taken = both([](const ReadStats& s) { return s.flight_hits + s.flight_chain; });
         if (taken > 0) {
             line("the scattered light by patch",
@@ -587,14 +684,16 @@ namespace bolt::fused {
             "records\n"
             "fused: %ld of the %zu cells in the solve are read; %ld of %.0f pixels cross the medium of a cell "
             "that is not; %ld events took the sky after the light\n"
-            "seconds: frame %.3f: beams land %.3f, they ask %.3f, region %.3f, sources %.3f, lamps' maps %.3f, records "
+            "seconds: frame %.3f: beams land %.3f, they ask %.3f, region %.3f, sources %.3f, lamps known %.3f, lamps' "
+            "maps %.3f, records "
             "served "
             "%.3f, light %.3f, handed over %.3f, their sky %.3f, records read %.3f\n",
             records, picture.lines, shown(landing_bytes) / 1e9, shown(record_bytes) / 1e9, cells_named,
             frame.region.cells.size(), pixels_in_unsolved_medium, shown(pixels), skies, shown(seconds.whole()),
-            shown(seconds.land), shown(seconds.ask), shown(seconds.region), shown(seconds.sources), shown(seconds.maps),
-            shown(seconds.serve), shown(seconds.light), shown(seconds.hand), shown(seconds.sky), shown(seconds.read));
-        return maps + operations + text;
+            shown(seconds.land), shown(seconds.ask), shown(seconds.region), shown(seconds.sources),
+            shown(seconds.known), shown(seconds.maps), shown(seconds.serve), shown(seconds.light), shown(seconds.hand),
+            shown(seconds.sky), shown(seconds.read));
+        return known + maps + operations + text;
     }
 
 }  // namespace bolt::fused

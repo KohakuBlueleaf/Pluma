@@ -2,8 +2,9 @@
 // reads the scattered light at each event of a line, and calibrates by the first alone; where it has no answer, a line in
 // doubt is Ray's, and one that was not is given its calibrating line's estimate. And a coated floor that mirrors a wall
 // under a sun: the sun by its map and by connections is the same light at both events of a line. And the same floor under a
-// sky, in the order of a frame that asks before it has the light: all lines land, all repetitions are served without the
-// sky, the sky comes after, and the blocks are read from the last to the first; the picture is that of the read at once.
+// sky, in the order of a frame that asks before it has the light: all lines land, their events are put into groups, all
+// repetitions are served without the sky, the sky comes after, and the blocks are read from the last to the first; the
+// picture is that of the read at once.
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -309,11 +310,13 @@ namespace {
         for (int b = 0; b < blocks; ++b) {
             lines.land(blind, b * BLOCK, end(b), landed[static_cast<std::size_t>(b)], stats);
         }
+        const auto known = known_lamps(cells, options, nullptr, picture, BLOCK, landed);
         std::size_t later = 0;
         for (int rep = 0; rep < REPETITIONS; ++rep) {
             for (int b = 0; b < blocks; ++b) {
                 const auto k = static_cast<std::size_t>(rep * blocks + b);
-                lines.serve(world, rep, b * BLOCK, end(b), landed[static_cast<std::size_t>(b)], records[k], stats, &skies[k]);
+                lines.serve(world, rep, b * BLOCK, end(b), landed[static_cast<std::size_t>(b)], records[k], stats, &skies[k],
+                            known.get());
                 later += skies[k].events.size();
             }
         }

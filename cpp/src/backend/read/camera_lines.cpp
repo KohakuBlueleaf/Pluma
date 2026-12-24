@@ -14,6 +14,12 @@ namespace bolt {
 
         constexpr Real INF = std::numeric_limits<Real>::infinity();
 
+        CarryCamera divided(CarryCamera camera, int lattice) {
+            camera.width *= lattice;
+            camera.height *= lattice;
+            return camera;
+        }
+
     }  // namespace
 
     FirstMeeting meeting_of(const Carrier& carrier, const PencilMap& map, const std::vector<int>& field_only,
@@ -63,11 +69,8 @@ namespace bolt {
         }
         // The face by which the line entered the cell it meets: the crossing of that
         // cell nearest the meeting (a convex region is entered once).
-        const std::vector<int>& first = map.crossing_first[0];
-        const std::vector<PencilCrossing>& list = map.crossing_list[0];
         Real gap = INF;
-        for (int k = first[static_cast<std::size_t>(p)]; k < first[static_cast<std::size_t>(p) + 1]; ++k) {
-            const PencilCrossing& x = list[static_cast<std::size_t>(k)];
+        for (const PencilCrossing& x : map.crossings[0].of(static_cast<std::size_t>(p))) {
             if (x.cell == cell && x.entering && std::fabs(x.distance - hit.distance) < gap) {
                 gap = std::fabs(x.distance - hit.distance);
                 m.face = x.face;
@@ -108,9 +111,7 @@ namespace bolt {
 
     CameraLines::CameraLines(const Carrier& carrier, const CarryCamera& camera, int lattice, PencilMode mode,
                              PencilMap& map, PencilCounts& counts)
-        : carrier_(carrier), map_(map), fine(camera) {
-        fine.width = camera.width * lattice;
-        fine.height = camera.height * lattice;
+        : carrier_(carrier), map_(map), fine(divided(camera, lattice)), cutter(carrier, fine) {
         if (mode == PencilMode::RASTER) {
             map = raster_camera(carrier, fine, &counts, &entries);
             return;
@@ -131,6 +132,7 @@ namespace bolt {
         FirstMeeting m = meeting_of(carrier_, map_, field_only, entries, q, fine.position,
                                     fine.direction(q % fine.width, q / fine.width), asked);
         m.sky = sky.event(q);
+        m.cut = cutter.cut(q % fine.width, q / fine.width, asked);
         return m;
     }
 

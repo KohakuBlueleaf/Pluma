@@ -18,6 +18,7 @@
 #include "look_gather.hpp"
 #include "look_lines.hpp"
 #include "look_raster.hpp"
+#include "telling_apart.hpp"
 
 namespace bolt::gaze {
 
@@ -50,20 +51,25 @@ namespace bolt::gaze {
         // The look of the entries of one face: what each sees, and the points something comes through at.
         class FaceLook {
         public:
-            FaceLook(World& world, Face face, const std::vector<Port>& in, const GazeCounts& counts, bool openings)
+            FaceLook(World& world, Face face, const std::vector<Port>& in, int level, const GazeCounts& counts,
+                     bool openings)
                 : world_(world), face_(face), in_(in), counts_(counts), want_openings_(openings),
                   cell_(world.cell(face.cell)), entries_(world.asset(face.cell).entries),
                   geometry_(cell_.geometry.faces.at(static_cast<std::size_t>(face.face))), frame_(geometry_.frame()),
-                  raster_(world, face, counts.look_points), relations_(in.size()), openings_(in.size()) {
+                  raster_(world, face, counts.look_points, level), relations_(in.size()), openings_(in.size()) {
                 const std::size_t pieces = entries_.pieces.size();
                 asked_.resize(pieces);
+                measure_.resize(in.size());
                 slot_.resize(pieces);
-                count_.resize(pieces);
+                count_.resize(in.size());
                 for (std::size_t k = 0; k < in.size(); ++k) {
                     const EntryRef ref = entries_.in_ref.at(static_cast<std::size_t>(in[k].entry));
                     if (in[k].cell != face.cell ||
                         entries_.pieces[static_cast<std::size_t>(ref.piece)].face != face.face) {
                         throw std::invalid_argument("gaze: a look by face is given an entry of another face");
+                    }
+                    if (raster_.groups()[static_cast<std::size_t>(ref.piece)] != ref.piece) {
+                        throw std::invalid_argument("gaze: a group looks out by its first entry");
                     }
                     relations_[k].in = in[k];
                     by_square_[ref.square].push_back({ref.piece, static_cast<int>(k)});
@@ -79,6 +85,16 @@ namespace bolt::gaze {
                         asked_[static_cast<std::size_t>(piece)] = 1;
                         slot_[static_cast<std::size_t>(piece)] = slot;
                     }
+                    // The pieces of a group do as its first, and its measure is that of all.
+                    for (std::size_t p = 0; p < asked_.size(); ++p) {
+                        const int first = raster_.groups()[p];
+                        if (first >= 0 && asked_[static_cast<std::size_t>(first)] != 0) {
+                            asked_[p] = 1;
+                            slot_[p] = slot_[static_cast<std::size_t>(first)];
+                            measure_[static_cast<std::size_t>(slot_[p])] +=
+                                entries_.in_measure[static_cast<std::size_t>(entries_.in_group[p].first + square)];
+                        }
+                    }
                     for (int b = 0; b < counts_.look_side; ++b) {
                         for (int a = 0; a < counts_.look_side; ++a) {
                             along(square, a, b, done);
@@ -91,6 +107,8 @@ namespace bolt::gaze {
             }
 
             std::vector<Relation>& relations() { return relations_; }
+            // By entry, its measure, or its group's.
+            const std::vector<Real>& measures() const { return measure_; }
             // By entry, in the order they were given.
             std::vector<std::vector<Opening>>& openings() { return openings_; }
 
@@ -150,18 +168,17 @@ namespace bolt::gaze {
                 done->points += static_cast<long>(points.size());
                 std::fill(count_.begin(), count_.end(), 0);
                 for (const LookPoint& p : points) {
-                    ++count_[static_cast<std::size_t>(p.piece)];
+                    ++count_[static_cast<std::size_t>(slot_[static_cast<std::size_t>(p.piece)])];
                 }
                 met_.clear();
                 const Real part = Real(1) / static_cast<Real>(side * side);
                 const LookPoint* last = nullptr;  // the last point that found something, and what
                 bool single = false, opened = false;
                 for (const LookPoint& p : points) {
-                    const std::size_t piece = static_cast<std::size_t>(p.piece);
-                    const int slot = slot_[piece];
+                    const int slot = slot_[static_cast<std::size_t>(p.piece)];
                     Relation& r = relations_[static_cast<std::size_t>(slot)];
-                    const Real measure = entries_.in_measure[static_cast<std::size_t>(r.in.entry)] * part /
-                                         static_cast<Real>(count_[piece]);
+                    const Real measure = measure_[static_cast<std::size_t>(slot)] * part /
+                                         static_cast<Real>(count_[static_cast<std::size_t>(slot)]);
                     if (p.cell < 0) {
                         // (A direction's part of the sky is one term, whatever its points.)
                         if (r.sky.empty() || !(r.sky.back().direction.x == d.x && r.sky.back().direction.y == d.y &&
@@ -175,9 +192,9 @@ namespace bolt::gaze {
                         r.lost += measure;
                         continue;
                     }
-                    if (last != nullptr && last->piece == p.piece && last->cell == p.cell &&
-                        last->piece_there == p.piece_there && single) {
-                        // (A piece lies on one face: the point before found the same.)
+                    if (last != nullptr && slot_[static_cast<std::size_t>(last->piece)] == slot &&
+                        last->cell == p.cell && last->piece_there == p.piece_there && single) {
+                        // (The point before, of the same entry, found the same.)
                         ++found_.back().count;
                         if (opened) {
                             open(slot, p, measure, d);
@@ -186,7 +203,8 @@ namespace bolt::gaze {
                     }
                     const Met& m = met_by(p.cell, p.face, d);
                     const int first = m.asset->entries.out_group[static_cast<std::size_t>(p.piece_there)].first;
-                    bool opens = false;
+                    // (A point on a node is kept whatever passes there: it goes on when the node is opened.)
+                    bool opens = world_.tree() != nullptr && world_.tree()->is_node(p.cell);
                     for (int k = 0; k < m.count; ++k) {
                         const int out = first + m.held[k].first;
                         found_.push_back({slot, {p.cell, out}, measure * m.held[k].second});
@@ -228,7 +246,9 @@ namespace bolt::gaze {
             // The entries of each direction square: the piece and the place in the list.
             std::map<int, std::vector<std::pair<int, int>>> by_square_;
             std::vector<char> asked_;
-            std::vector<int> slot_, count_;  // by piece
+            std::vector<int> slot_;      // by piece
+            std::vector<int> count_;     // by slot, the points of the direction in hand
+            std::vector<Real> measure_;  // by slot
             std::vector<Met> met_;
             std::vector<Found> found_;
             std::vector<Relation> relations_;
@@ -254,9 +274,9 @@ namespace bolt::gaze {
         };
 
         // (B1), what comes through and by which way; nothing where that is not by lines.
-        std::optional<Drawing> settle(World& world, std::size_t entry, Real demand, const GazeCounts& counts,
+        // `nu`: the measure of the entry, or of its group.
+        std::optional<Drawing> settle(World& world, std::size_t entry, Real nu, Real demand, const GazeCounts& counts,
                                       Relation* r, LookCounts* done) {
-            const Real nu = world.asset(r->in.cell).entries.in_measure[static_cast<std::size_t>(r->in.entry)];
             Real all = r->lost;
             // The field's way: what it would carry, and whether it is open (nothing seen turns light, and what passes
             // a seen entry is a row of at most 1).
@@ -320,6 +340,15 @@ namespace bolt::gaze {
             }
         }
 
+        // Whether a node stands in what the entry sees or where its lines end.
+        bool sees_node(const World& world, const Relation& r) {
+            const ScaleTree* const tree = world.tree();
+            return tree != nullptr &&
+                   (std::any_of(r.seen.begin(), r.seen.end(),
+                                [&](const Seen& s) { return tree->is_node(s.out.cell); }) ||
+                    std::any_of(r.ends.begin(), r.ends.end(), [&](const LineEnd& e) { return tree->is_node(e.cell); }));
+        }
+
         // What a look has found: the entries whose lines are still to be drawn, the points these start from, and what
         // was done for the face and for each entry.
         struct Seeing {
@@ -337,6 +366,8 @@ namespace bolt::gaze {
         directions += o.directions;
         points += o.points;
         regions_drawn += o.regions_drawn;
+        went_on += o.went_on;
+        points_on += o.points_on;
         lines += o.lines;
         lines_refused += o.lines_refused;
         segments += o.segments;
@@ -350,6 +381,13 @@ namespace bolt::gaze {
 
     std::vector<std::vector<Relation>> look_out(World& world, const std::vector<Looking>& looks,
                                                 const GazeCounts& counts, LookCounts* done) {
+        return look_out(world, looks, counts, done, nullptr, nullptr);
+    }
+
+    std::vector<std::vector<Relation>> look_out(World& world, const std::vector<Looking>& looks,
+                                                const GazeCounts& counts, LookCounts* done,
+                                                std::vector<std::vector<std::vector<Opening>>>* openings,
+                                                std::vector<std::vector<Real>>* measures) {
         check(counts);
         const bool matched =
             std::all_of(looks.begin(), looks.end(), [](const Looking& l) { return l.demand.size() == l.in.size(); });
@@ -358,16 +396,27 @@ namespace bolt::gaze {
                                         "more, and a line price above 0");
         }
         std::vector<Seeing> seeing(looks.size());
+        if (openings != nullptr) {
+            openings->assign(looks.size(), {});
+            measures->assign(looks.size(), {});
+        }
         world.in_parallel(looks.size(), [&](std::size_t n) {
             Seeing s;
-            FaceLook look(world, looks[n].face, looks[n].in, counts, true);
+            FaceLook look(world, looks[n].face, looks[n].in, looks[n].level, counts, true);
             look.look(&s.face);
             s.relations = std::move(look.relations());
             s.entries.resize(s.relations.size());
+            if (openings != nullptr) {
+                (*measures)[n] = look.measures();
+                (*openings)[n].resize(s.relations.size());
+            }
             for (std::size_t k = 0; k < s.relations.size(); ++k) {
-                if (const auto lines = settle(world, k, looks[n].demand[k], counts, &s.relations[k], &s.entries[k])) {
+                if (const auto lines = settle(world, k, look.measures()[k], looks[n].demand[k], counts, &s.relations[k],
+                                              &s.entries[k])) {
                     s.drawings.push_back(*lines);
                     s.openings.push_back(std::move(look.openings()[k]));
+                } else if (openings != nullptr && sees_node(world, s.relations[k])) {
+                    (*openings)[n][k] = std::move(look.openings()[k]);
                 }
             }
             seeing[n] = std::move(s);
@@ -388,6 +437,9 @@ namespace bolt::gaze {
             draw(world, s.openings[i], looks[n].demand[k], free, counts, &relation, &done_here);
             s.relations[k] = std::move(relation);
             s.entries[k] = done_here;
+            if (openings != nullptr && sees_node(world, s.relations[k])) {
+                (*openings)[n][k] = std::move(s.openings[i]);
+            }
         });
         std::vector<std::vector<Relation>> found(seeing.size());
         in_parallel(seeing.size(), [&](std::size_t n) {
@@ -407,16 +459,98 @@ namespace bolt::gaze {
         return found;
     }
 
+    void look_on(World& world, const std::vector<KeptLook*>& looks, const std::function<bool(int cell)>& gone,
+                 const GazeCounts& counts, LookCounts* done) {
+        std::vector<LookCounts> counted(looks.size());
+        std::vector<KeptLook> made(looks.size());
+        world.in_parallel(looks.size(), [&](std::size_t n) {
+            const KeptLook& old = *looks[n];
+            LookCounts here;
+            KeptLook look{old.level, old.measure, old.demand, {}, {}};
+            std::vector<Relation> relation(1);
+            Relation& r = relation.front();
+            r.in = old.relation.in;
+            r.sky = old.relation.sky;
+            r.lost = old.relation.lost;
+            std::vector<Found> found;
+            for (const Seen& s : old.relation.seen) {
+                if (!gone(s.out.cell)) {
+                    found.push_back({0, s.out, s.measure});
+                }
+            }
+            for (const Opening& o : old.openings) {
+                if (!gone(o.line.cell)) {
+                    look.openings.push_back(o);
+                    continue;
+                }
+                ++here.points_on;
+                CarrierHit hit;
+                if (!world.carrier().first_region(o.line.point, o.line.direction, r.in.cell, counts.stream, &hit)) {
+                    r.sky.push_back({o.line.direction, o.measure});
+                    continue;
+                }
+                const PieceGrid& places = world.pieces_by_place(hit.cell);
+                const int piece = places.at(hit.face, hit.st);
+                if (piece < 0 || places.shared(piece)) {
+                    r.lost += o.measure;
+                    continue;
+                }
+                const UnifiedCell& theirs = world.cell(hit.cell);
+                const Asset& asset = world.asset(hit.cell);
+                std::pair<int, Real> held[4];
+                const int squares = squares_holding_into(
+                    theirs.geometry.faces[static_cast<std::size_t>(hit.face)].frame(),
+                    Real(-1) * theirs.placement.to_local_direction(o.line.direction), theirs.geometry.K, held);
+                const int first = asset.entries.out_group[static_cast<std::size_t>(piece)].first;
+                bool opens = world.tree()->is_node(hit.cell);
+                for (int k = 0; k < squares; ++k) {
+                    const int out = first + held[k].first;
+                    found.push_back({0, {hit.cell, out}, o.measure * held[k].second});
+                    opens = opens || asset.through_share[static_cast<std::size_t>(out)] > 0;
+                }
+                if (opens) {
+                    Opening on = o;
+                    on.line.cell = hit.cell;
+                    on.line.face = hit.face;
+                    on.line.st = hit.st;
+                    on.line.point = hit.point;
+                    look.openings.push_back(on);
+                }
+            }
+            gather(found, &relation);
+            here.went_on = 1;
+            LookCounts entry;
+            if (const auto lines = settle(world, 0, look.measure, look.demand, counts, &r, &entry)) {
+                draw(world, look.openings, look.demand, lines->free, counts, &r, &entry);
+            }
+            here.lines = entry.lines;
+            here.lines_refused = entry.lines_refused;
+            here.segments = entry.segments;
+            here.events = entry.events;
+            here.largest_row = entry.largest_row;
+            if (!sees_node(world, r)) {
+                look.openings.clear();
+            }
+            look.relation = std::move(r);
+            made[n] = std::move(look);
+            counted[n] = here;
+        });
+        for (std::size_t n = 0; n < looks.size(); ++n) {
+            *looks[n] = std::move(made[n]);
+            done->add(counted[n]);
+        }
+    }
+
     std::vector<Relation> look_out(World& world, Face face, const std::vector<Port>& in,
                                    const std::vector<Real>& demand, const GazeCounts& counts, LookCounts* done) {
-        return std::move(look_out(world, {{face, in, demand}}, counts, done).front());
+        return std::move(look_out(world, {{face, in, demand, 0}}, counts, done).front());
     }
 
     std::vector<Relation> look_seen(World& world, Face face, const std::vector<Port>& in, const GazeCounts& counts,
-                                    LookCounts* done) {
+                                    LookCounts* done, int level) {
         check(counts);
         LookCounts here;
-        FaceLook look(world, face, in, counts, false);
+        FaceLook look(world, face, in, level, counts, false);
         look.look(&here);
         if (done != nullptr) {
             done->add(here);

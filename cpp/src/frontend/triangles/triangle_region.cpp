@@ -248,7 +248,7 @@ namespace bolt {
             Answer a;
             if (medium) {
                 // The medium cuts the line where its flight ends before its first meeting.
-                Real flight = flight_of(*medium, line, start);
+                Real flight = flight_of(*medium, line, start, content.geometry().reach());
                 if (solids->on_the_way() && flight < m.distance) {
                     flight = solids->reached(start, line.direction, flight, m.distance);
                 }
@@ -456,15 +456,15 @@ namespace bolt {
         if (!p->medium && !p->has_bodies) {
             c.abilities.set(Ability::PASSES_UNCHANGED);
         }
+        c.abilities.triangles = LentTriangles(c.placement.origin);
         for (std::size_t i = 0; i < p->content.pieces().size(); ++i) {
             const Piece& pc = p->content.pieces()[i];
-            c.abilities.triangles.push_back({pc.p, pc.two_sided, static_cast<std::uint64_t>(i)});
+            LentTriangle lent{pc.p, pc.two_sided, static_cast<std::uint64_t>(i)};
             // A partly covered surface (13.5) is lent with its coverage: one constant for a BLEND
             // surface with no texture that passes straight (a line goes on with the share 1 - a),
             // else it varies over the triangle and the map cannot decide it.
             const Material& covered_by = p->scene->materials[static_cast<std::size_t>(pc.material)];
             if (covered_by.opacity.partial()) {
-                LentTriangle& lent = c.abilities.triangles.back();
                 if (covered_by.opacity.mode == AlphaMode::BLEND && covered_by.opacity.texture < 0 &&
                     line_layout(covered_by).straight) {
                     lent.cover = coverage(covered_by.opacity, surface_alpha(covered_by.opacity, 1.0));
@@ -472,6 +472,7 @@ namespace bolt {
                     lent.cover_varies = true;
                 }
             }
+            c.abilities.triangles.push_back(lent);
             // A perfect mirror on a flat triangle is a flat mirror piece: one reflected line, no
             // spread, the weight of its constant reflectance. It is listed only where the
             // event's law IS that constant mirror: a flat triangle (no shading normal), a base
@@ -510,6 +511,13 @@ namespace bolt {
             }
             const auto& e = p->event(h);
             return surface_line(e.surface, h, i, u, p->law_of(e));
+        };
+        c.abilities.law = [p](const Handle& h) -> EventLaw {
+            if (is_scatter(h)) {
+                return {};
+            }
+            const MetSurface& s = p->event(h).surface;
+            return {s.law.m, s.kind == SurfaceKind::LAMBERT && !s.layout.coat};
         };
         // A sharp lobe of the medium is followed by lines: no connection draws it (the
         // kernel of a scattering is then 0), a surface's kernel is its own.

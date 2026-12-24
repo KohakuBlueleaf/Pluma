@@ -174,7 +174,7 @@ namespace bolt {
     }
 
     Colour Connector::connection(int e, const Answer& a, Vec3 xw, Colour weight, std::uint64_t key, std::size_t k,
-                                 Vec2 u, ReadStats* stats) const {
+                                 Vec2 u, ReadStats* stats, bool clear) const {
         if (!carrier_.cell(e).rays.kernel) {
             return {};
         }
@@ -184,11 +184,11 @@ namespace bolt {
         if (!(t.density > 0.0)) {
             return {};
         }
-        return connect_to(e, a, xw, weight, key, s, t, stats);
+        return connect_to(e, a, xw, weight, key, s, t, stats, clear);
     }
 
     Colour Connector::connect_to(int e, const Answer& a, Vec3 xw, Colour weight, std::uint64_t key, int s,
-                                 const SourceToward& t, ReadStats* stats) const {
+                                 const SourceToward& t, ReadStats* stats, bool clear) const {
         const UnifiedCell& E = carrier_.cell(e);
         const UnifiedCell& S = carrier_.cell(s);
         const Vec3 pw = S.placement.to_world(t.point);
@@ -214,6 +214,9 @@ namespace bolt {
         const KernelValue kv = E.rays.kernel(a.handle, Toward{true, E.placement.to_local(pw)});
         if (kv.value.x <= 0.0 && kv.value.y <= 0.0 && kv.value.z <= 0.0) {
             return {};
+        }
+        if (clear) {
+            return jacobian * (weight * kv.value * t.radiance);
         }
         stats->connections += 1;
         const Colour T = segment_transmittance(carrier_, e, kv.leaving, pw, s, key);

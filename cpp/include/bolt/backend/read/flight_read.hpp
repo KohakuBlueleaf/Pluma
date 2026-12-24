@@ -27,10 +27,11 @@ namespace bolt {
         // The first half for the pixels begin .. end - 1, in two steps. The lines of the first repetition land; and the
         // events of a repetition are served, those of the first from `landed`. A line of a later one is served from
         // what the first has kept, or lands anew first. The first is served before the others; all of them may be
-        // before any is read. `later`: the sky is left for later.
+        // before any is read. `later`: the sky is left for later. `lamps`: as for serve_pixels.
         void land(const front::World& world, int begin, int end, front::Landing& landed, ReadStats& stats);
         void serve(const front::World& world, int rep, int begin, int end, const front::Landing& landed,
-                   front::Record& record, ReadStats& stats, front::OpenSky* later = nullptr);
+                   front::Record& record, ReadStats& stats, front::OpenSky* later = nullptr,
+                   const front::KnownLamps* lamps = nullptr);
         // The cells the calibration takes its nodes from, those that `known` names (null: all): once, before the first
         // `finish`. (Which they are may not be known when the lines land.)
         void take_nodes(const Carrier& cells, const std::vector<char>* known);

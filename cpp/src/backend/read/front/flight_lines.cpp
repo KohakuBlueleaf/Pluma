@@ -68,6 +68,7 @@ namespace bolt::front {
         at.key = mix64(mix64(at.stream ^ mix64(at.sample + 1)) ^ KEY_STEP);
         at.events = at.steps = 1;
         at.clean = true;
+        at.group = kept.group;
         at.scattered = 0;
         if (sky != nullptr && sky->same(at.cell, at.point, at.answer.visibility.key)) {
             at.sky = *sky;
@@ -156,6 +157,7 @@ namespace bolt::front {
             keep_->event = RepeatedEvent::of(at.answer);
             keep_->cell = at.cell;
             keep_->fixed = maps_light_;
+            keep_->group = at.group;
             keep_->in_doubt = doubt;
             keep_->places_drawn = places_drawn;
         }

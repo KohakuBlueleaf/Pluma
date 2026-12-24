@@ -4,6 +4,7 @@
 // else.
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <vector>
 
@@ -88,6 +89,16 @@ namespace bolt {
         // A cell with no face has no region of its own: it is the complement of the
         // other cells' regions (the empty space); it has no pieces and no entries.
         bool has_region() const { return !faces.empty(); }
+
+        // The cell's own length: its faces' longest axis (0 for a cell with no face). What a distance or a
+        // position inside the cell is measured against, so that nothing depends on the unit of the lengths.
+        Real reach() const {
+            Real longest = 0.0;
+            for (const FaceGeometry& f : faces) {
+                longest = std::max({longest, length(f.eu), length(f.ev)});
+            }
+            return longest;
+        }
     };
 
     // Where a line leaves the region.

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <map>
 #include <optional>
 #include <set>
@@ -10,6 +11,7 @@
 
 #include "bolt/core/keyed.hpp"
 #include "bolt/core/sum.hpp"
+#include "entry_groups.hpp"
 #include "in_parallel.hpp"
 #include "pencil_sheet.hpp"
 
@@ -19,8 +21,11 @@ namespace bolt::gaze {
 
         // The lines a thread takes at once.
         constexpr std::size_t BLOCK = 4;
-        // The lines handed on at once.
-        constexpr std::size_t HELD = 1 << 16;
+        // What a sharp surface sends on of one line is to be at most one part in so many of what a line may carry where
+        // the tile lies. Below 4 a tile there need not be finer than those around it (docs/gaze.md 7).
+        constexpr Real TURNED = 6;
+        // The tiles a thread decides on at once.
+        constexpr std::size_t DECIDED = 256;
         // The pieces a sheet is divided into before each is a task of its own.
         constexpr std::size_t PIECES = 512;
 
@@ -102,6 +107,19 @@ namespace bolt::gaze {
                 radius_ = Real(0.5) * length(all.hi - all.lo);
             }
 
+            // The largest share of the light entering by the face that a sharp surface of the cell sends on
+            // (docs/gaze.md 2: R): said by the cell and by no line of the frame.
+            Real turns(int cell, int face) const {
+                const Asset& asset = world_.asset(cell);
+                Real most = 0;
+                for (const int i : asset.face_in.at(static_cast<std::size_t>(face))) {
+                    most = asset.broad.first_rays
+                               ? std::max(most, largest((*asset.broad.first_rays)[static_cast<std::size_t>(i)]))
+                               : most;
+                }
+                return most;
+            }
+
             void add_face(int cell, int face, Real lines) {
                 const UnifiedCell& c = world_.cell(cell);
                 const FaceGeometry& g = c.geometry.faces[static_cast<std::size_t>(face)];
@@ -114,6 +132,7 @@ namespace bolt::gaze {
                 }
                 w.normal = c.placement.to_world_direction(g.normal());
                 w.lines = lines;
+                w.turns = turns(cell, face);
                 faces_.push_back(std::move(w));
                 by_cell_[cell] += lines;
             }
@@ -135,12 +154,21 @@ namespace bolt::gaze {
             // The light that comes through a cell reaches the entry by whatever face it came in by.
             void add_seen_through(const Region& region, Real line_price) {
                 std::map<int, Real> through;
+                int grouped = -1;  // the cell of `groups`
+                EntryGroups groups;
                 for (const auto& [in, relation] : region.relations) {
                     const auto found = region.demand.find(in.cell);
                     if (relation.by == Through::NONE || found == region.demand.end()) {
                         continue;
                     }
-                    const Colour w = found->second.in.at(static_cast<std::size_t>(in.entry));
+                    if (in.cell != grouped) {
+                        grouped = in.cell;
+                        groups = groups_of(region, in.cell, world_.asset(in.cell).entries);
+                    }
+                    Colour w{};
+                    groups.over(in.entry, [&](int entry, Real share) {
+                        w = w + share * found->second.in.at(static_cast<std::size_t>(entry));
+                    });
                     for (const Seen& seen : relation.seen) {
                         const Real phi =
                             world_.asset(seen.out.cell).through_share[static_cast<std::size_t>(seen.out.entry)];
@@ -180,6 +208,24 @@ namespace bolt::gaze {
             Real share(const Part& part) const {
                 const Real s = place.side * place.side;
                 return part.sheet ? s : s * turn.side * turn.side;
+            }
+            // Makes it the tile that `split` made it of; false: it is the whole.
+            bool widen(const Part& part) {
+                SheetTile& of = part.sheet || place.side < turn.side ? place : turn;
+                if (!(of.side < 1)) {
+                    return false;
+                }
+                const Real side = 2 * of.side;
+                of = {{side * std::floor(of.corner.x / side), side * std::floor(of.corner.y / side)}, side};
+                return true;
+            }
+            // Whether another tile of the same division lies in it.
+            bool holds(const Tile& other) const {
+                const auto in = [](const SheetTile& t, const SheetTile& o) {
+                    return o.side <= t.side && o.corner.x >= t.corner.x && o.corner.x < t.corner.x + t.side &&
+                           o.corner.y >= t.corner.y && o.corner.y < t.corner.y + t.side;
+                };
+                return in(place, other.place) && in(turn, other.turn);
             }
         };
 
@@ -255,17 +301,20 @@ namespace bolt::gaze {
             bool step(const Piece& piece, std::vector<Piece>* out) const {
                 const Real measure = part_.sheet->measure() * piece.tile.share(part_);
                 std::vector<SeenFace> here;
-                bool coarse = inside_ > 0 && measure > inside_;
+                // What a line may stand for here, by the faces it can meet, and the largest share that one of them
+                // turns.
+                Real a_line = inside_ > 0 ? inside_ : std::numeric_limits<Real>::infinity(), turns = 0;
                 for (const SeenFace& seen : piece.near) {
                     if (part_.sheet->meets(piece.tile.place, faces_[static_cast<std::size_t>(seen.face)])) {
                         here.push_back(seen);
-                        coarse = coarse || measure > seen.a_line;
+                        a_line = std::min(a_line, seen.a_line);
+                        turns = std::max(turns, faces_[static_cast<std::size_t>(seen.face)].turns);
                     }
                 }
                 if (here.empty() && !(inside_ > 0)) {
                     return false;
                 }
-                if (!coarse) {
+                if (!(std::max(TURNED * turns, Real(1)) * measure > a_line)) {
                     out->push_back({piece.tile, {}, true});
                     return false;
                 }
@@ -298,33 +347,85 @@ namespace bolt::gaze {
                   const WantedFaces& wanted)
                 : world_(world), region_(region), met_(met), counts_(counts), wanted_(wanted) {}
 
+            // The rounds of docs/gaze.md 7: the lines of one say which tiles are divided for the next.
             void run(const std::vector<Part>& parts, const TakeLines& take, NarrowLight* out) {
                 std::vector<std::vector<Tile>> tiles = first_tiles(parts);
-                refine(parts, &tiles, out);
+                // By tile: the share its estimate has in that of the first tile it lies in.
+                std::vector<std::vector<Real>> weights(parts.size());
                 for (std::size_t p = 0; p < parts.size(); ++p) {
-                    out->lines += static_cast<long>(tiles[p].size());
-                    for (std::size_t first = 0; first < tiles[p].size(); first += HELD) {
-                        std::vector<LightLine> lines(std::min(HELD, tiles[p].size() - first));
-                        follow(parts[p], tiles[p], first, lines.size(), 0, out,
-                               [&](std::size_t k, LightLine&& line) { lines[k] = std::move(line); });
-                        take(parts[p].source, lines);
-                        if (counts_.unfound_directions > 0 && parts[p].sheet) {
-                            keep_unfound(parts[p], tiles[p], first, lines, out);
+                    weights[p].assign(tiles[p].size(), 1);
+                }
+                EvenShare even;
+                for (std::uint64_t round = 0;; ++round) {
+                    std::vector<std::vector<LightLine>> lines(parts.size());
+                    std::vector<std::vector<Found>> found(parts.size());
+                    std::size_t count = 0;
+                    for (std::size_t p = 0; p < parts.size(); ++p) {
+                        count += tiles[p].size();
+                        lines[p].resize(tiles[p].size());
+                        found[p].resize(tiles[p].size());
+                        follow(parts[p], tiles[p], weights[p], round, out, [&](std::size_t k, LightLine&& line) {
+                            found[p][k] = {value_of(region_, line), line.laid_after_turn};
+                            lines[p][k] = std::move(line);
+                        });
+                    }
+                    if (count == 0) {
+                        return;
+                    }
+                    if (round == 0) {
+                        even = EvenShare(found);
+                    }
+                    for (std::size_t p = 0; p < parts.size(); ++p) {
+                        out->lines += static_cast<long>(tiles[p].size());
+                        const std::vector<char> divided = divides(parts[p], tiles[p], found[p], even, round == 0);
+                        std::vector<Tile> next;
+                        std::vector<Real> next_weights;
+                        for (std::size_t k = 0; k < tiles[p].size(); ++k) {
+                            if (divided[k] == 0) {
+                                weigh(&lines[p][k], weights[p][k]);
+                                continue;
+                            }
+                            ++out->divided;
+                            const std::vector<Tile> quarters = split(parts[p], tiles[p][k]);
+                            const Real own = 1 / static_cast<Real>(quarters.size() + 1);
+                            weigh(&lines[p][k], own * weights[p][k]);
+                            next.insert(next.end(), quarters.begin(), quarters.end());
+                            next_weights.insert(next_weights.end(), quarters.size(), (1 - own) * weights[p][k]);
                         }
+                        if (!lines[p].empty()) {
+                            take(parts[p].source, lines[p]);
+                        }
+                        if (counts_.unfound_directions > 0 && parts[p].sheet) {
+                            keep_unfound(parts[p], tiles[p], lines[p], out);
+                        }
+                        lines[p] = {};
+                        tiles[p] = std::move(next);
+                        weights[p] = std::move(next_weights);
                     }
                 }
             }
 
         private:
             // The lines say what of this light is laid, and with how much; the corners of a tile only over what.
-            void keep_unfound(const Part& part, const std::vector<Tile>& tiles, std::size_t first,
-                              const std::vector<LightLine>& lines, NarrowLight* out) const {
-                std::vector<std::pair<std::size_t, const Landing*>> landings;
+            void keep_unfound(const Part& part, const std::vector<Tile>& tiles, const std::vector<LightLine>& lines,
+                              NarrowLight* out) const {
+                // By line that has any: its landings, and where the first of them stands among all.
+                struct OfLine {
+                    std::size_t line = 0, first = 0;
+                    std::vector<const Landing*> landings;
+                };
+                std::vector<OfLine> of_lines;
+                std::size_t count = out->unfound.size();
                 for (std::size_t k = 0; k < lines.size(); ++k) {
+                    OfLine of{k, count, {}};
                     for (const Landing& landing : lines[k].landings) {
                         if (seen(landing.at.cell)) {
-                            landings.push_back({first + k, &landing});
+                            of.landings.push_back(&landing);
                         }
+                    }
+                    count += of.landings.size();
+                    if (!of.landings.empty()) {
+                        of_lines.push_back(std::move(of));
                     }
                     for (const auto& [port, flux] : lines[k].unfound_entered) {
                         if (seen(port.cell)) {
@@ -332,37 +433,50 @@ namespace bolt::gaze {
                         }
                     }
                 }
-                const std::size_t before = out->unfound.size();
-                out->unfound.resize(before + landings.size());
-                in_parallel(landings.size(), [&](std::size_t n) {
-                    out->unfound[before + n] = spread(part, tiles[landings[n].first], *landings[n].second);
+                out->unfound.resize(count);
+                in_parallel(of_lines.size(), [&](std::size_t n) {
+                    const OfLine& of = of_lines[n];
+                    std::vector<UnfoundLanding> landed = spread(part, tiles[of.line], of.landings);
+                    std::move(landed.begin(), landed.end(),
+                              out->unfound.begin() + static_cast<std::ptrdiff_t>(of.first));
                 });
             }
             bool seen(int cell) const { return region_.seen.count(cell) > 0; }
-            UnfoundLanding spread(const Part& part, const Tile& tile, const Landing& landing) const {
-                UnfoundLanding out;
-                out.at[0] = landing.at;
-                out.power = landing.power;
-                if (!landing.repeats) {
-                    return out;
+            // The landings of a line, each between the corners of its tile where all four come to it.
+            std::vector<UnfoundLanding> spread(const Part& part, const Tile& tile,
+                                               const std::vector<const Landing*>& landings) const {
+                std::vector<UnfoundLanding> out(landings.size());
+                // Those that a line beside it can come to, and their places among all.
+                std::vector<const Landing*> repeats;
+                std::vector<std::size_t> at;
+                for (std::size_t n = 0; n < landings.size(); ++n) {
+                    out[n].at[0] = landings[n]->at;
+                    out[n].power = landings[n]->power;
+                    if (landings[n]->repeats) {
+                        repeats.push_back(landings[n]);
+                        at.push_back(n);
+                    }
                 }
-                std::array<LightAt, 4> corners;
+                std::array<std::vector<std::optional<LightAt>>, 4> corners;
                 constexpr std::array<Vec2, 4> ROUND{Vec2{0, 0}, Vec2{1, 0}, Vec2{1, 1}, Vec2{0, 1}};
                 for (std::size_t c = 0; c < corners.size(); ++c) {
                     LightStart start;
                     std::tie(start.point, start.direction) = part.sheet->at(tile.place.at(ROUND[c]));
                     start.cell = world_.cell(part.source).geometry.has_region() ? part.source : -1;
                     start.place = place_of(*part.sheet, start);
-                    const std::optional<LightAt> at =
-                        follow_way(world_.carrier(), met_, start, landing, counts_.line_steps);
-                    if (!at) {
-                        return out;
-                    }
-                    corners[c] = *at;
+                    corners[c] = follow_ways(world_.carrier(), met_, start, repeats, counts_.line_steps);
                 }
-                if (one_surface(world_.carrier(), corners)) {
-                    out.at = corners;
-                    out.lines = 4;
+                for (std::size_t n = 0; n < repeats.size(); ++n) {
+                    std::array<LightAt, 4> beam;
+                    bool all = true;
+                    for (std::size_t c = 0; c < corners.size(); ++c) {
+                        all = all && corners[c][n].has_value();
+                        beam[c] = all ? *corners[c][n] : LightAt{};
+                    }
+                    if (all && one_surface(world_.carrier(), beam)) {
+                        out[at[n]].at = beam;
+                        out[at[n]].lines = 4;
+                    }
                 }
                 return out;
             }
@@ -421,7 +535,8 @@ namespace bolt::gaze {
                             const Real lines = faces[f].lines * brings[p][f] / at_face[f];
                             // A face seen almost edge on is long and thin: its lines stand along it.
                             const Real along = lines > 1 ? sheet.longest_square(faces[f]) / (lines * lines) : Real(0);
-                            near.push_back({static_cast<int>(f), std::max(sheet.measure_of(faces[f]) / lines, along)});
+                            const Real a_line = std::max(sheet.measure_of(faces[f]) / lines, along);
+                            near.push_back({static_cast<int>(f), a_line});
                         }
                     }
                     const Real home = sheet.from_point() ? wanted_.inside(world_.carrier().inside(sheet.origin())) : 0;
@@ -458,48 +573,78 @@ namespace bolt::gaze {
                 return out;
             }
 
-            // Pilot lines find the light that turns on its way, which no face says where to look for: a
-            // tile whose line lays more than an even share after a sharp turn (with no sheet, any light) is
-            // divided. The even share is of all sources together. The pilots only divide; the light is that
-            // of new lines.
-            void refine(const std::vector<Part>& parts, std::vector<std::vector<Tile>>* tiles, NarrowLight* out) const {
-                std::vector<std::vector<Tile>> open = *tiles, still(parts.size());
-                Real even = 0;
-                for (std::uint64_t round = 1;; ++round) {
-                    // Of each pilot what its light is worth, and whether it lies after a turn.
-                    std::vector<std::vector<std::pair<Real, bool>>> pilots(parts.size());
+            // What a line found: what its light is worth, and whether some of it lies after a turn.
+            struct Found {
+                Real value = 0;
+                bool turned = false;
+            };
+
+            // What a line of the first round finds in the mean, of all sources together.
+            class EvenShare {
+            public:
+                EvenShare() = default;
+                explicit EvenShare(const std::vector<std::vector<Found>>& found) {
                     CompensatedSum all;
-                    std::size_t count = 0;
-                    for (std::size_t p = 0; p < parts.size(); ++p) {
-                        pilots[p].resize(open[p].size());
-                        follow(parts[p], open[p], 0, open[p].size(), round, out, [&](std::size_t k, LightLine&& line) {
-                            pilots[p][k] = {value_of(region_, line), line.laid_after_turn};
-                        });
-                        for (const auto& [value, turned] : pilots[p]) {
-                            all.add(value);
+                    for (const std::vector<Found>& of : found) {
+                        for (const Found& f : of) {
+                            all.add(f.value);
+                            ++count_;
                         }
-                        count += pilots[p].size();
                     }
-                    if (count == 0) {
-                        break;
+                    all_ = all.value();
+                }
+                Real of_all() const { return all_ / static_cast<Real>(count_); }
+                // Without the one of that value; infinite where it is alone.
+                Real of_others(Real value) const {
+                    return count_ > 1 ? (all_ - value) / static_cast<Real>(count_ - 1)
+                                      : std::numeric_limits<Real>::infinity();
+                }
+
+            private:
+                Real all_ = 0;
+                std::size_t count_ = 0;
+            };
+
+            // By tile, whether it is divided, from what the lines of the others found (docs/gaze.md 7). The tiles stand
+            // in the order of their division, so those of one square of it stand together.
+            std::vector<char> divides(const Part& part, const std::vector<Tile>& tiles, const std::vector<Found>& found,
+                                      const EvenShare& even, bool first_round) const {
+                std::vector<char> out(tiles.size());
+                if (part.sheet && std::none_of(found.begin(), found.end(), [](const Found& f) { return f.turned; })) {
+                    return out;
+                }
+                in_parallel((tiles.size() + DECIDED - 1) / DECIDED, [&](std::size_t block) {
+                    for (std::size_t k = block * DECIDED; k < std::min(tiles.size(), (block + 1) * DECIDED); ++k) {
+                        const Real share = first_round ? even.of_others(found[k].value) : even.of_all();
+                        const Found expected = beside(part, tiles, found, k);
+                        out[k] = share > 0 && expected.value > share && (expected.turned || !part.sheet) ? 1 : 0;
                     }
-                    out->pilots += static_cast<long>(count);
-                    even = round == 1 ? all.value() / static_cast<Real>(count) : even;
-                    for (std::size_t p = 0; p < parts.size(); ++p) {
-                        std::vector<Tile> next;
-                        for (std::size_t k = 0; k < open[p].size(); ++k) {
-                            const auto& [value, turned] = pilots[p][k];
-                            if (even > 0 && value > even && (turned || !parts[p].sheet)) {
-                                const std::vector<Tile> quarters = split(parts[p], open[p][k]);
-                                next.insert(next.end(), quarters.begin(), quarters.end());
-                            } else {
-                                still[p].push_back(open[p][k]);
-                            }
-                        }
-                        open[p] = std::move(next);
+                });
+                return out;
+            }
+
+            // What a tile is expected to hold by the lines of the others in the smallest square of the division that
+            // holds any.
+            static Found beside(const Part& part, const std::vector<Tile>& tiles, const std::vector<Found>& found,
+                                std::size_t k) {
+                Found out;
+                Real share = 0;
+                std::size_t begin = k, end = k + 1;
+                const auto take = [&](std::size_t of) {
+                    out.value += found[of].value;
+                    out.turned = out.turned || found[of].turned;
+                    share += tiles[of].share(part);
+                };
+                for (Tile square = tiles[k]; !(share > 0) && square.widen(part);) {
+                    while (begin > 0 && square.holds(tiles[begin - 1])) {
+                        take(--begin);
+                    }
+                    while (end < tiles.size() && square.holds(tiles[end])) {
+                        take(end++);
                     }
                 }
-                *tiles = std::move(still);
+                out.value = share > 0 ? out.value * (tiles[k].share(part) / share) : Real(0);
+                return out;
             }
 
             LightStart start_of(const Part& part, const Tile& tile, std::uint64_t round, std::size_t k) const {
@@ -519,7 +664,7 @@ namespace bolt::gaze {
                     start.direction = line.direction;
                     start.weight = line.flux;
                     start.extent = part.sheet->can_be_met();
-                    if (round == 0 && counts_.unfound_directions > 0) {
+                    if (counts_.unfound_directions > 0) {
                         start.place = place_of(*part.sheet, start);
                     }
                     return start;
@@ -532,15 +677,16 @@ namespace bolt::gaze {
                 return start;
             }
 
-            // The lines of `count` tiles from `first` on: each(k, line) by the thread that followed it, k from 0.
+            // The lines of the tiles, whose light is to count by `weights`: each(k, line) by the thread that followed
+            // it, with its whole light.
             template <typename Each>
-            void follow(const Part& part, const std::vector<Tile>& tiles, std::size_t first, std::size_t count,
+            void follow(const Part& part, const std::vector<Tile>& tiles, const std::vector<Real>& weights,
                         std::uint64_t round, NarrowLight* out, const Each& each) const {
-                std::vector<Colour> emitted(count);
-                std::vector<long> segments(count);
-                in_parallel((count + BLOCK - 1) / BLOCK, [&](std::size_t block) {
-                    for (std::size_t k = block * BLOCK; k < std::min(count, (block + 1) * BLOCK); ++k) {
-                        const LightStart start = start_of(part, tiles[first + k], round, first + k);
+                std::vector<Colour> emitted(tiles.size());
+                std::vector<long> segments(tiles.size());
+                in_parallel((tiles.size() + BLOCK - 1) / BLOCK, [&](std::size_t block) {
+                    for (std::size_t k = block * BLOCK; k < std::min(tiles.size(), (block + 1) * BLOCK); ++k) {
+                        const LightStart start = start_of(part, tiles[k], round, k);
                         LightLine line =
                             follow_light(world_.carrier(), met_, start, counts_.line_steps, counts_.branch_target);
                         emitted[k] = start.weight;
@@ -548,9 +694,10 @@ namespace bolt::gaze {
                         each(k, std::move(line));
                     }
                 });
-                for (std::size_t k = 0; k < count; ++k) {
+                for (std::size_t k = 0; k < tiles.size(); ++k) {
                     out->segments += segments[k];
-                    out->emitted = round == 0 ? out->emitted + emitted[k] : out->emitted;
+                    // (What is aimed is the light of the first round's tiles; the later ones estimate it again.)
+                    out->emitted = round == 0 ? out->emitted + weights[k] * emitted[k] : out->emitted;
                 }
             }
 

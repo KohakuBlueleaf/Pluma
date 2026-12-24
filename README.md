@@ -196,13 +196,23 @@ the objects are kept, for they move with them.
 The read is part of it. Where a line of the camera lands, a record stands that receives light while the solve runs, and
 the picture is made from the records. The camera's walk through the scene is made once.
 
+Little is asked in vain. Neighbouring pixels on one surface settle together which lamps and which parts of the sky they
+see whole, which are hidden from them, and which stand behind an edge. What is seen whole is computed by a formula and has
+no noise, what is hidden is not asked, and only the rest is sampled.
+
+Of many small things the gaze starts from the coarse (`apart=rule`): a group of cells, or of squares of a face, answers as
+one until a pixel can tell its inside apart or its light weighs on the picture. An open square with 4,096 small things
+takes 21 s instead of 60 from near and 0.5 s instead of 1.7 from far. In rooms nothing is won by it, and it is off by
+default.
+
 | | | |
 | --- | --- | --- |
-| ![Four spheres](docs/pictures/gaze/blog_spheres.jpg)<br>four spheres: 11 of 12 cells, 2.6 s | ![An arcade in the sun](docs/pictures/gaze/arcade.jpg)<br>arcade: 38 of 39 cells, 6.5 s | ![A reading room](docs/pictures/gaze/reading_room.jpg)<br>reading room: 145 of 178 cells, 5.6 s |
+| ![Four spheres](docs/pictures/gaze/blog_spheres.jpg)<br>four spheres: 11 of 12 cells, 2.6 s | ![An arcade in the sun](docs/pictures/gaze/arcade.jpg)<br>arcade: 38 of 39 cells, 6.5 s | ![A reading room](docs/pictures/gaze/reading_room.jpg)<br>reading room: 143 of 178 cells, 5.6 s |
 | ![A workshop with tiled walls](docs/pictures/gaze/workshop.jpg)<br>workshop: 36 of 37 cells, 7.6 s | ![A hall with galleries](docs/pictures/gaze/hall.jpg)<br>hall: 321 of 343 cells, 3.3 s | ![The hall in its street](docs/pictures/gaze/district.jpg)<br>the hall in its street: 1150 of 2400 cells, 6.2 s |
 
-One frame each at 960 × 540 with one repetition, Flight, no denoiser, 48 threads. The matrices of the objects are made
-before and are not in the time. [Below](#the-gaze-beside-the-full-solve) the same scenes stand beside the full solve.
+One frame each at 960 × 540 with one repetition, Flight, no denoiser. The times are those of version `7a25149f` with 48
+threads; the matrices of the objects are made before and are not in them. [Below](#the-gaze-beside-the-full-solve) the
+same scenes stand beside the full solve.
 
 ```bash
 cmake --build cpp/out/build --target render_gaze -j 8
@@ -255,7 +265,7 @@ shows first. [`docs/results.md`](docs/results.md) has the numbers, and the
 ### The gaze beside the full solve
 
 Seconds of one frame at 960 × 540, 48 threads, one repetition, without the making of the objects' matrices. The full solve
-is version `62ddfcdd`, the public one before the gaze.
+is version `62ddfcdd`, the public one before the gaze; the gaze is its first public version, `7a25149f`.
 
 | scene | cells solved | solve: full | solve: gaze | frame: full solve, then Flight | frame: gaze and Flight in one | faster |
 | --- | --- | --- | --- | --- | --- | --- |

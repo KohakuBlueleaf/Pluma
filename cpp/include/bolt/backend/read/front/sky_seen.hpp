@@ -47,6 +47,8 @@ namespace bolt::front {
         // none where everything does. False, and nothing given, where no part was seen, and in a cell so open that not
         // one of the `draws` would go by it.
         bool chances(int e, Vec3 x, Vec3 normal, int draws, Chances* out) const;
+        // The share of the draws that go by what was seen, where `open` of the sky's light is said to come.
+        static Real by_seen(Real open);
         // A draw by those chances.
         SourceToward toward(const Source& source, Vec3 x, Vec2 u, const Chances& chances) const;
 
@@ -80,7 +82,6 @@ namespace bolt::front {
         };
         const Cell& cell(int e) const;
         const std::vector<std::pair<int, Real>>& open_at(int e, const Cell& seen, Vec3 from) const;
-        static Real by_seen(Real open);
 
         const Carrier& carrier_;
         const std::vector<CellEntries>& entries_;

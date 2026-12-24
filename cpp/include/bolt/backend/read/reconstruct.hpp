@@ -22,6 +22,8 @@
 #include <utility>
 #include <vector>
 
+#include "bolt/backend/assembly/assembled.hpp"
+#include "bolt/backend/solve/solution.hpp"
 #include "bolt/core/colour.hpp"
 #include "bolt/unified/entries.hpp"
 #include "bolt/unified/geometry.hpp"
@@ -45,10 +47,9 @@ namespace bolt {
         // piece is dark when all its entries are). Without it the reconstruction never crosses a
         // part's border (the assembly's neighbours are of one part).
         void set_dark(const std::vector<char>& dark_in, const std::vector<char>& dark_out);
-        // The same from the unknowns of the solve: `dark` by unknown (FieldSolution::dark; empty: nothing is joined),
-        // and the unknown of each in-entry and out-entry of the cell.
-        void join_lit(const std::vector<int>& in_global, const std::vector<int>& out_global,
-                      const std::vector<char>& dark);
+        // The same from the solution's unknowns of the cell (FieldSolution::dark or by_cell; neither: nothing is
+        // joined).
+        void join_lit(const FieldSolution& solution, const EntryNumbering& numbering, std::size_t cell);
 
         // The square point in [0, 1]^2 of the direction w (any side of the face) in the face's
         // own squares.

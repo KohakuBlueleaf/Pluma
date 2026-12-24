@@ -397,7 +397,10 @@ namespace bolt {
                     // The side the pencil is on: the front normal n looks to it.
                     Vec3 n = w.n;
                     const Real side = parallel ? -dot(lp.pencil.axis, n) : dot(lp.pencil.origin - w.p[0], n);
-                    if (!(std::abs(side) > 1e-9 * (1.0 + length(w.p[0])))) {
+                    // The side is a distance from coordinates of the size of the origin and the plane's point (a
+                    // cosine for a parallel pencil).
+                    const Real reach = parallel ? Real(1.0) : length(lp.pencil.origin) + length(w.p[0]);
+                    if (!(std::abs(side) > numerics().pencil_distance_round * reach)) {
                         continue;
                     }
                     if (side < 0.0) {
@@ -485,29 +488,25 @@ namespace bolt {
                         std::make_unique<PencilMap>(make_map(carrier, ip, PencilMode::RASTER, counts, true, &clip));
                     // The faces the lines crossed before the plane are not the lines' (they are in
                     // the image space): their crossings are dropped.
-                    for (std::size_t vw = 0; vw < made->pencil.views.size() && vw < made->crossing_first.size(); ++vw) {
+                    for (std::size_t vw = 0; vw < made->pencil.views.size() && vw < made->crossings.size(); ++vw) {
                         const PencilView& v = made->pencil.views[vw];
-                        std::vector<int> first(made->crossing_first[vw].size(), 0);
-                        std::vector<PencilCrossing> list;
-                        const std::size_t points =
-                            static_cast<std::size_t>(v.width) * static_cast<std::size_t>(v.height);
+                        PencilCrossings& crossings = made->crossings[vw];
+                        const std::size_t width = static_cast<std::size_t>(v.width), points = crossings.end.size();
+                        PencilCrossings kept{crossings.band_points, {}, std::vector<int>(points)};
+                        kept.band.resize(crossings.band.size());
                         for (std::size_t point = 0; point < points; ++point) {
-                            first[point] = static_cast<int>(list.size());
-                            const int i = static_cast<int>(point % static_cast<std::size_t>(v.width)),
-                                      j = static_cast<int>(point / static_cast<std::size_t>(v.width));
+                            const int i = static_cast<int>(point % width), j = static_cast<int>(point / width);
                             const Real denominator = dot(v.direction(i, j), n);
                             const Real t = denominator > 1e-12 ? dot(w.p[0] - v.start(i, j), n) / denominator : 0.0;
-                            for (int k = made->crossing_first[vw][point]; k < made->crossing_first[vw][point + 1];
-                                 ++k) {
-                                const PencilCrossing& c = made->crossing_list[vw][static_cast<std::size_t>(k)];
+                            std::vector<PencilCrossing>& to = kept.band[point / kept.band_points];
+                            for (const PencilCrossing& c : crossings.of(point)) {
                                 if (c.distance > t) {
-                                    list.push_back(c);
+                                    to.push_back(c);
                                 }
                             }
+                            kept.end[point] = static_cast<int>(to.size());
                         }
-                        first[points] = static_cast<int>(list.size());
-                        made->crossing_first[vw] = std::move(first);
-                        made->crossing_list[vw] = std::move(list);
+                        crossings = std::move(kept);
                     }
                     // An image line whose first meeting is in the mirror's own cell enters no face of that cell after
                     // the plane: its start would be the cell's entry face, in the image space, before the plane. Such
@@ -1118,13 +1117,12 @@ namespace bolt {
                         limit = follower.follow_hit(l.cell, power, origin, direction, hit_cell, line_key, entry,
                                                     &cell_beam);
                     }
-                    if (limit >= 0.0 && view < l.map->crossing_first.size()) {
+                    if (limit >= 0.0 && view < l.map->crossings.size()) {
                         // The faces the line crossed before it met what it met.
-                        const std::vector<int>& first = l.map->crossing_first[view];
-                        const std::vector<PencilCrossing>& list = l.map->crossing_list[view];
-                        const std::size_t point = static_cast<std::size_t>(local);
-                        follower.cross_first(list.data() + first[point], list.data() + first[point + 1], hit_cell,
-                                             limit, direction, power);
+                        const std::span<const PencilCrossing> crossed =
+                            l.map->crossings[view].of(static_cast<std::size_t>(local));
+                        follower.cross_first(crossed.data(), crossed.data() + crossed.size(), hit_cell, limit,
+                                             direction, power);
                     }
                     continue;
                 }
@@ -1351,8 +1349,7 @@ namespace bolt {
         // What the lamp end needed of a map and the read does not (the faces its lines crossed before
         // their first meeting) is released: a map keeps what the read looks up.
         for (LampSide::LightMap& m : out.light_maps) {
-            std::vector<std::vector<int>>().swap(m.map.crossing_first);
-            std::vector<std::vector<PencilCrossing>>().swap(m.map.crossing_list);
+            std::vector<PencilCrossings>().swap(m.map.crossings);
         }
         // The sequences: in the order of their cells, landings by sequence and
         // in-entry (the map's order).

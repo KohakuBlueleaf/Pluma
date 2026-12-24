@@ -874,7 +874,7 @@ namespace bolt::gaze {
     }  // namespace
 
     Region find_region(const Transport& transport, const Measurement& measurement, const GazeCounts& counts) {
-        return find_region(transport, measurement, counts, {});
+        return find_region(transport, measurement, counts, StandsStill{});
     }
 
     Region find_region(const Transport& transport, const Measurement& measurement, const GazeCounts& counts,

@@ -53,6 +53,7 @@ namespace bolt::front {
         RepeatedEvent event;
         int cell = -1;  // -1: nothing is kept, and every repetition lands anew
         Lamps::Fixed fixed;
+        const LampGroup* group = nullptr;
         bool in_doubt = false, places_drawn = false;
     };
 

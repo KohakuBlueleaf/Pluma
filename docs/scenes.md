@@ -103,11 +103,19 @@ cells, 1,274 lamps); `district_x2`, `_x4`, `_x8`, the same with more blocks behi
 the cells; and for the hall and the district the variants `_object` (a cart on the floor moved), `_lamp` (a lantern
 moved) and `_camera` (the camera moved). A larger world holds the smaller one cell for cell in its order, and a variant differs by the place of one cell or of the camera.
 
+## The swarm
+
+`python3 cpp/scenes/swarm.py [--out FOLDER] [NAME ...]`: an open square at night, and over it 4,096 small things (5 to 8 quads, a cell each)
+in 64 clusters of 64, with a strong lamp behind them and one beside. `swarm_far`, `swarm_middle` and `swarm_near` differ by the camera: the
+swarm within 4 x 4 pixels of a picture of 960 x 540, a cluster about a pixel, a thing several pixels. Its regions file names the sets of
+groups `clusters` and `swarm`.
+
 ## glTF
 
 `cpp/include/bolt/scene/gltf.hpp`: a scene is read from a glTF 2.0 file (`.gltf` with its buffers, or `.glb`)
 and its **regions file** (the same path with the extension `.regions`), because glTF has no word for regions;
-the regions file may also give a camera and material overrides. What the file gives is read as follows.
+the regions file may also give a camera, material overrides, and sets of
+groups: `group SET PREFIX` makes one group, in the set `SET`, of all regions whose names begin with `PREFIX/`. What the file gives is read as follows.
 
 Read: surfaces and the node tree's transforms, the camera, the materials' base colour, metallic, roughness,
 emission, alpha mode and cutoff, base colour texture (`texCoord` 0, no transform), normal texture and its

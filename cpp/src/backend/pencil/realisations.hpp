@@ -14,9 +14,14 @@ namespace bolt {
         std::vector<RegionEntry>& entries;
     };
 
-    // Merge meetings at faces into the camera's hits, retaining the reader's entries separately.
-    void raster_regions(const Carrier& carrier, const PencilView& view, CameraRegions& regions,
-                        std::vector<PencilHit>& hits, PencilCounts& counts);
+    // Merge meetings at faces into the camera's hits, retaining the reader's entries separately. `met`: the cells whose
+    // region the view meets.
+    void raster_regions(const Carrier& carrier, const PencilView& view, const std::vector<int>& met,
+                        CameraRegions& regions, std::vector<PencilHit>& hits, PencilCounts& counts);
+
+    // The faces that the view's lines cross of the cells in `met` that carry light (face_crossings.cpp).
+    PencilCrossings cross_faces(const Carrier& carrier, const PencilView& view, const std::vector<int>& met,
+                                PencilCounts* counts);
 
     // The map by the rasterisation of the lent triangles, the cells that do not lend
     // answered by lines and merged (raster.cpp).

@@ -8,6 +8,8 @@
 #include <stdexcept>
 
 #include "bolt/core/numerics.hpp"
+#include "drive_blocks.hpp"
+#include "entry_groups.hpp"
 #include "in_parallel.hpp"
 #include "wave_links.hpp"
 #include "wave_respond.hpp"
@@ -74,7 +76,11 @@ namespace bolt::gaze {
         struct Working {
             const Asset* asset = nullptr;
             const CellSource* source = nullptr;
+            // Those of its merged pieces: the links bring a group's flux to its first entry.
+            EntryGroups groups;
             std::array<const CellSource*, SOLVED> source_apart{};
+            // Where the waves go by blocks: the two above.
+            std::array<CellSource, 1 + SOLVED> by_blocks;
             std::array<std::array<Increment, 2>, LENGTHS> windows;
             // This wave's and the last one's, where the history is kept.
             std::array<Apart, 2> apart;
@@ -183,6 +189,33 @@ namespace bolt::gaze {
                     }
                 }
                 links_ = links_of(assets, region);
+                if (region.cuts.empty()) {
+                    for (std::size_t k = 0; k < cells_.size(); ++k) {
+                        working_[k].groups = groups_of(region, cells_[k], working_[k].asset->entries);
+                    }
+                    return;
+                }
+                standing_ = standing_of(assets, region);
+                to_blocks(standing_, &links_);
+                in_parallel(cells_.size(), [&](std::size_t k) {
+                    Working& w = working_[k];
+                    if (standing_[k].at->by_unknown) {
+                        w.groups = groups_of(region, cells_[k], w.asset->entries);
+                        return;
+                    }
+                    w.asset = &standing_[k].at->small;
+                    std::size_t next = 0;
+                    const auto take = [&](const CellSource** source) {
+                        if (*source != nullptr) {
+                            w.by_blocks[next] = to_blocks(standing_[k], **source);
+                            *source = &w.by_blocks[next++];
+                        }
+                    };
+                    take(&w.source);
+                    for (const CellSource*& source : w.source_apart) {
+                        take(&source);
+                    }
+                });
             }
 
             // One wave: every cell whose light, or whose senders' light, changed in the last one.
@@ -262,13 +295,21 @@ namespace bolt::gaze {
             }
 
             void take(Light* out) {
+                std::vector<long> lit(cells_.size());
+                in_parallel(cells_.size(), [&](std::size_t k) {
+                    Working& w = working_[k];
+                    lit[k] = w.touched ? lit_unknowns(w.light) : 0;
+                });
                 for (std::size_t k = 0; k < cells_.size(); ++k) {
                     if (!working_[k].touched) {
                         continue;
                     }
                     CellLight& light = working_[k].light;
-                    out->unknowns_touched += lit_unknowns(light);
+                    out->unknowns_touched += lit[k];
                     out->cells.emplace(cells_[k], std::move(light));
+                    if (!standing_.empty() && !standing_[k].at->by_unknown) {
+                        out->blocks.emplace(cells_[k], standing_[k].at);
+                    }
                 }
             }
 
@@ -337,7 +378,7 @@ namespace bolt::gaze {
                         done += read_laid(from, *working_[s].source, in);
                     }
                 }
-                return done;
+                return done + working_[k].groups.deal(in);
             }
 
             // Whether direct or turned light passes on to the cell in this wave.
@@ -377,6 +418,9 @@ namespace bolt::gaze {
                     if (wave == 1 && working_[s].source) {
                         read_laid(from, *working_[s].source, &scattered);
                     }
+                }
+                for (std::vector<Colour>& part : *in) {
+                    working_[k].groups.deal(&part);
                 }
             }
 
@@ -532,6 +576,8 @@ namespace bolt::gaze {
             bool closing_ = false;
             std::vector<Working> working_;
             std::vector<std::vector<SenderLinks>> links_;
+            // By cell what stands of it; empty: every unknown.
+            std::vector<Standing> standing_;
         };
 
         // Why the waves did not end: the least ratio of any two windows.
@@ -597,6 +643,15 @@ namespace bolt::gaze {
         }
         waves.take(&light);
         return light;
+    }
+
+    CellLight light_on(const Asset& asset, const Light& light, int cell) {
+        const auto found = light.cells.find(cell);
+        if (found == light.cells.end()) {
+            return {};
+        }
+        const auto blocks = light.blocks.find(cell);
+        return blocks == light.blocks.end() ? found->second : to_unknowns(asset, *blocks->second, found->second);
     }
 
     std::string still_changing(const Light& light) {

@@ -29,6 +29,7 @@
 #include "bolt/backend/read/connect.hpp"
 #include "bolt/backend/read/gather.hpp"
 #include "bolt/backend/read/inputs.hpp"
+#include "bolt/backend/read/pixel_cut.hpp"
 #include "bolt/backend/read/lights.hpp"
 #include "bolt/backend/read/reconstruct.hpp"
 #include "bolt/backend/read/stats.hpp"
@@ -123,6 +124,11 @@ namespace bolt {
         // The sky and the sources without extent are taken as ever. The keys `lampdraws` and `lampnear`.
         int lamp_draws = 0;
         Real lamp_near = 0.25;
+        // The pixels a side of the tiles whose events share what is proven of the lamps (front::KnownLamps); 0: none is
+        // shared. The key `lamptile`.
+        int lamp_tile = 8;
+        // The rows of the grid of the sky's parts that they are asked for too; 0: the sky is not. The key `skyside`.
+        int sky_side = 16;
         // The most places that a camera event takes of the light no line finds (ReadInputs::unfound): a patch that has
         // more gives this many, drawn by strength; 0: all. The key `unfoundmost`.
         int place_draws = 16;
@@ -202,6 +208,8 @@ namespace bolt {
         std::optional<std::uint64_t> visibility_hint = std::nullopt;
         // What the stage proved for the event the line first meets (7.3); absent where nothing was.
         SkyEvent sky{};
+        // The line's pixel, where it is cut among cells that answer for an area (docs/read_halves.md 4c), or null.
+        std::shared_ptr<const PixelCut> cut;
     };
 
     // Bound to the same carrier, assembly and retained solution as the reader.
@@ -440,7 +448,7 @@ namespace bolt {
         // field in step, so that a pass gathers over the pass before in both).
         void build_pass(GatherField& f, int pass);
         // Radiance of the field at an entry: flux over the cell's measure.
-        Colour radiance(const std::vector<Colour>& field, int cell, bool in, int local) const;
+        Colour radiance(const FieldSolution& field, int cell, bool in, int local) const;
         bool counted(const Packet& p, int cell) const;
 
         const Carrier& carrier_;

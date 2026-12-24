@@ -425,6 +425,8 @@ namespace bolt::setup {
         options.place_draws = static_cast<int>(rk.key("unfoundmost"));
         options.lamp_draws = static_cast<int>(rk.key("lampdraws"));
         options.lamp_near = static_cast<Real>(rk.real("lampnear"));
+        options.lamp_tile = static_cast<int>(rk.key("lamptile"));
+        options.sky_side = static_cast<int>(rk.key("skyside"));
         options.push = static_cast<int>(rk.key("push"));
         const std::string gather = rk.word("gather");
         options.gather = gather == "split"     ? GatherMode::SPLIT

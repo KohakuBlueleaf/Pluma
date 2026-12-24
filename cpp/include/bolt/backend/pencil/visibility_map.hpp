@@ -14,9 +14,9 @@
 #include <algorithm>
 #include <cstdint>
 #include <memory>
+#include <span>
 #include <functional>
 #include <limits>
-#include <unordered_map>
 #include <vector>
 
 #include "bolt/backend/carry/carrier.hpp"
@@ -72,10 +72,10 @@ namespace bolt {
         // BY RASTER: lines tested against non-lending cells (including misses),
         // and the answers actually asked of those cells.
         long merged_lines = 0, merged_answers = 0;
-        // BY RASTER, the surfaces: the directed edges of the lent triangles looked up
-        // for a neighbour (once a map: the adjacency of the lent cells), those that two
-        // triangles share exactly with opposite directions, and the connected
-        // same-facing components found (summed over the views: once a view).
+        // BY RASTER, the surfaces: the directed edges of the lent triangles looked up for a
+        // neighbour (once a cell, by the map that asks for it first), those that two triangles
+        // share exactly with opposite directions, and the connected same-facing components
+        // found in the cells that a view meets (summed over the views).
         long edges_looked_up = 0, edges_shared = 0, components = 0;
         // The faces' raster (the crossings of the first segment, `crossings` of make_map): the
         // triangles of the faces of the carrying cells submitted, the lattice points tested
@@ -98,12 +98,6 @@ namespace bolt {
         int cell = -1;
         std::uint64_t key = 0;
         bool operator==(const PencilTriangleId& o) const { return cell == o.cell && key == o.key; }
-    };
-    struct PencilTriangleIdHash {
-        std::size_t operator()(const PencilTriangleId& t) const {
-            return static_cast<std::size_t>((static_cast<std::uint64_t>(t.cell) + 1) * 0x9e3779b97f4a7c15ULL ^
-                                            (t.key * 0xbf58476d1ce4e5b9ULL + (t.key >> 29)));
-        }
     };
 
     // What the raster knows of everything that lent triangles put in one lattice CELL
@@ -137,7 +131,7 @@ namespace bolt {
         // edge and at a silhouette edge, an edge whose two triangles face the origin
         // differently), seen from the pencil.
         struct Group {
-            // The component's number in PencilMap::component (the first triangle's).
+            // The component's number (PencilComponents: the first triangle's).
             int component = -1;
             // An edge of the component that is a boundary or a silhouette crosses the
             // cell (a bound that never misses): the surface does not cover it.
@@ -201,6 +195,34 @@ namespace bolt {
         Real distance = 0.0;
     };
 
+    // The crossings of the lines of a view, by lattice point (i, j) at j * width + i, in the order of distance. They
+    // are held in bands of whole rows, each made by one thread.
+    struct PencilCrossings {
+        std::size_t band_points = 1;
+        std::vector<std::vector<PencilCrossing>> band;
+        // By point: where its crossings end among those of its band; they begin where those of the point before it end.
+        std::vector<int> end;
+        std::span<const PencilCrossing> of(std::size_t point) const {
+            const std::vector<PencilCrossing>& in = band[point / band_points];
+            const int first = point % band_points == 0 ? 0 : end[point - 1];
+            return {in.data() + first, in.data() + end[point]};
+        }
+    };
+
+    // The components of the lent triangles as an origin sees them: of the cells that a view of it meets, and of those
+    // that hang together with them.
+    struct PencilComponents {
+        std::shared_ptr<const std::vector<LentTriangles>> lent;  // by cell
+        // By cell the place of its first triangle in `number`, or -1; there, by triangle, the number of its component:
+        // that of its least triangle in the order of the carrier's cells and their triangles; -1 for one edge-on.
+        std::vector<int> first, number;
+        int of(int cell, std::uint64_t key) const {
+            const auto c = static_cast<std::size_t>(cell);
+            const int t = c < first.size() && first[c] >= 0 ? (*lent)[c].place_of(key) : -1;
+            return t < 0 ? -1 : number[static_cast<std::size_t>(first[c] + t)];
+        }
+    };
+
     struct PencilMap {
         Pencil pencil;
         PencilMode mode = PencilMode::LINES;
@@ -210,28 +232,19 @@ namespace bolt {
         // raster only (empty for a map by lines, which knows only the lines of the
         // lattice points).
         std::vector<PencilCells> cells;
-        // By view, by lent triangle (in the order of the carrier's cells and their
-        // lent triangles), the number of its component: the same-facing surface it is
-        // part of (see PencilCell::Group); -1 for a triangle edge-on to the origin.
-        std::vector<std::vector<int>> component;
-        // The number of a lent triangle in that order.
-        // Shared by the maps made with one PencilWork (it is the carrier's, not the pencil's).
-        std::shared_ptr<const std::unordered_map<PencilTriangleId, int, PencilTriangleIdHash>> triangle_index;
-        int triangle_of(int cell, std::uint64_t key) const {
-            if (!triangle_index) {
-                return -1;
-            }
-            const auto it = triangle_index->find({cell, key});
-            return it == triangle_index->end() ? -1 : it->second;
+        // By view, the surfaces of the lent triangles (see PencilCell::Group); views from one origin have the same.
+        // Made by the raster only.
+        std::vector<std::shared_ptr<const PencilComponents>> components;
+        // The component of a lent triangle, by its cell and the cell's key; -1: none is known of it.
+        int component_of(std::size_t view, int cell, std::uint64_t key) const {
+            return view < components.size() ? components[view]->of(cell, key) : -1;
         }
-        // By view, when the map was made with `crossings`: the faces of the cells that carry
-        // light (a ray part that is not the field's table) that the lattice lines cross, by
-        // lattice point as a list (`crossing_first[view][p]` to `[p + 1]` of
-        // `crossing_list[view]`, in the order of distance); by lines the faces the walk entered
-        // and left up to the first meeting (the entry into the cell met included), by raster
-        // every face a line crosses (the lines' own meeting decides which count).
-        std::vector<std::vector<int>> crossing_first;
-        std::vector<std::vector<PencilCrossing>> crossing_list;
+        // By view, when the map was made for the lamp end: the faces of the cells that carry
+        // light (a ray part that is not the field's table) that the lattice lines cross; by lines
+        // the faces the walk entered and left up to the first meeting (the entry into the cell met
+        // included), by raster every face a line crosses (the lines' own meeting decides which
+        // count).
+        std::vector<PencilCrossings> crossings;
         // By view (PERSPECTIVE): the cell that holds the origin strictly, or -1.
         std::vector<int> origin_cell;
         // The cells that hold content and do not lend (a segment through one of them is
@@ -261,9 +274,9 @@ namespace bolt {
         Vec3 point{}, normal{};
     };
     //
-    // `work`: what a map by raster makes of the carrier alone and not of the pencil (the lent
-    // triangles in the world, their adjacency, the index of the triangles, the cells answered by
-    // lines) is made once for a PencilWork and given to every map made with it that asks the same
+    // `work`: what a map by raster makes of the carrier alone and not of the pencil (which cells
+    // lend and which are answered by lines, the numbers of the triangles, the edges two cells
+    // share) is made once for a PencilWork and given to every map made with it that asks the same
     // way (the lamp end's or not, no clip); null: made for the map alone. A work belongs to one
     // carrier that does not change while it is used.
     class PencilWork {

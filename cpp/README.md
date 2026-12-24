@@ -437,6 +437,8 @@ key with no effect in the chosen read (`read=lines` or `read=lookup`) are refuse
 | `unfoundmost` | `16` | the most such places a camera event takes of its patch, drawn by strength where there are more; 0: all |
 | `lampdraws` | `0` | 0: an event takes every lamp of the world; N: it spends N connections on lamps at most: every lamp once where the world has no more, else the near ones, and the rest as draws by place among the others |
 | `lampnear` | `0.25` | with lampdraws: the share of the hemisphere a lamp must span to be taken for itself |
+| `lamptile` | `8` | the pixels a side of the tiles whose events share which lamps are seen whole and which not at all; 0: none is shared |
+| `skyside` | `16` | the rows of the grid of the sky's parts, twice as many columns, of which those tiles are told what they see of it; 0: they are not |
 | `skyd` | `0` | the sky's lattice of parallel pencils: 2 D^2 directions (8: 128 pencils, to compare with; 0: no pencils, the sky is sampled at the receiver, `skyn` draws an event) |
 | `skyn` | `16` | the draws of the sky at an event, beside the sun's own (`gd`), used with `skyd=0` (the default) and `push` 1 or more, else refused: a power of two from 4 to 256, independent of `g` (the draws are a rank-one lattice, `docs/implementation.md` 4, "broad part") |
 | `lp` | `1` | the builder's and the formula kind's regular lines a side |
