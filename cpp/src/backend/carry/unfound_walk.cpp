@@ -12,14 +12,13 @@
 #include "bolt/backend/carry/walk.hpp"
 #include "bolt/core/keyed.hpp"
 #include "bolt/core/numerics.hpp"
-#include "bolt/unified/locate.hpp"
+#include "light_threads.hpp"
 
 namespace bolt::carry_detail {
 
     namespace {
 
-        constexpr std::uint64_t KEY_NEXT = 0x9b1f6c3d2e85a749ULL, PURPOSE_SLOT = 100, PURPOSE_LOBE = 3100,
-                                PURPOSE_LINE = 3400;
+        constexpr std::uint64_t PURPOSE_LOBE = 3100, PURPOSE_LINE = 3400;
 
         // The cells of a sheet one thread takes at a time.
         constexpr std::size_t RUN = 64;
@@ -28,50 +27,17 @@ namespace bolt::carry_detail {
             return std::max({c.x, c.y, c.z});
         }
 
-        // The rows on the way are the medium's, which are not followed; an event's are written where it is laid.
-        class Unwritten : public Receiver {
-        public:
-            void add(const Unknown& /*u*/, Colour /*w*/) override {}
-        };
-
-        // A line on its way to its next event.
-        struct Thread {
-            enum class At { EMPTY, ENTER, INSIDE, LEAVE } at = At::EMPTY;
-            Vec3 point{}, direction{};
-            // Where it left its source.
-            Vec3 start{};
-            int cell = -1, face = -1;
-            Vec2 st;
-            Handle handle;
-            // The share of the source's light it still carries, and where that light comes from.
-            Colour weight{1.0, 1.0, 1.0};
-            ArrivalPlace place;
-            std::uint64_t key = 0;
-            int events = 0, steps = 0;
-            // It went on straight from an event, or through a cell that lets no connection pass the same way.
-            bool passed = false;
-            // The cell of its first event, such a passage included.
-            int first = -1;
-            // What it met: nothing more, an event, or a passage that turned it; the line it was asked with.
-            enum class Met { NOTHING, EVENT, TURNED } met = Met::NOTHING;
-            Line line;
-            Answer answer;
-            Vec3 at_point{};
-        };
-
-        class Walk {
+        class Walk : public LightThreads {
         public:
             Walk(const Carrier& carrier, const AssembledScene& scene, const UnfoundCounts& counts,
                  const std::vector<std::unique_ptr<EntryLocator>>& locators)
-                : carrier_(carrier), scene_(scene), counts_(counts), locators_(locators) {}
+                : LightThreads(carrier, scene, counts.max_events, counts.max_steps, locators), counts_(counts) {}
 
             // The light of one cell of a sheet: the cell's own line, drawn in it, decides what becomes of all of it,
             // which is right in the mean whatever lies in the cell; where the four corners of the cell go the same way,
             // the light is spread between them.
             void lay(const UnfoundSheet& sheet, const UnfoundSheet::Cell& cell, std::uint64_t key);
 
-            UnfoundDeposits out;
-            UnfoundWork work;
             // Whether a line met a branch first, in the cell the present sheet is for.
             bool met_first = false;
 
@@ -87,165 +53,26 @@ namespace bolt::carry_detail {
                 Colour power{};
             };
 
-            const UnifiedCell& cell(int i) const { return carrier_.cell(i); }
-            // `enters`: the light that crosses the in-entries on the way, which are booked with it; null: not booked.
-            void next_event(Thread& t, const Colour* enters);
             // Follows the beam to its next event, and goes on from there by every branch.
             void follow(Beam beam);
             void go_on(const Beam& beam);
             // Whether a branch goes on: one that carries a small share of its cell's light by a draw, its light kept in
             // the mean.
             bool stays(Beam* b) const;
-            Thread leaving(Vec2 at, std::uint64_t key) const;
-            // The ray slots of an event that are not lines of its narrow lobes.
-            static int branches(const Answer& a) { return a.lines - std::clamp(a.handle.lattice, 0, a.lines); }
             // Whether the corners met what the line met, on one surface.
             bool together(const Beam& b) const;
             bool may_branch(const Thread& t) const {
                 return t.met == Thread::Met::TURNED || (t.met == Thread::Met::EVENT && t.answer.lines > 0);
             }
-            bool is_lobe(const Thread& t, int slot, Vec3 direction) const {
-                const RayPart& rays = cell(t.cell).rays;
-                return rays.line_kernel &&
-                       rays.line_kernel(t.answer.handle, slot, Toward{false, direction}).has_value();
-            }
-            // What the cell lets a connection from p to q, both on its border, take through.
-            static Colour passage(const UnifiedCell& c, Vec3 p, Vec3 q);
             // The straight way from the event back to the source is closed to a connection.
             bool closed(const Thread& t) const;
-            static void turn(Thread& t, Vec3 event, Vec3 start, Vec3 direction);
-            // The width at the line's event of the beam between the corners as they went out of the last event they had
-            // in common with it: its cell lays the line's light over that much of the surface it met.
-            void widen(Thread* line, const std::array<Thread, 4>& corners) const;
             // Its light laid where it is, if it is wanted there.
             void land(const Beam& b);
-            static LightAt met(const Thread& t) {
-                return {t.cell, t.line, t.answer, t.at_point, t.direction, t.weight, t.place};
-            }
-            static std::array<LightAt, 4> met(const std::array<Thread, 4>& t) {
-                return {met(t[0]), met(t[1]), met(t[2]), met(t[3])};
-            }
-
-            const Carrier& carrier_;
-            const AssembledScene& scene_;
             const UnfoundCounts& counts_;
-            const std::vector<std::unique_ptr<EntryLocator>>& locators_;
             const UnfoundSheet* sheet_ = nullptr;
             // The power of the present cell.
             Real whole_ = 0.0;
         };
-
-        void Walk::next_event(Thread& t, const Colour* enters) {
-            t.met = Thread::Met::NOTHING;
-            while (t.steps < counts_.max_steps && t.events < counts_.max_events &&
-                   largest(t.weight) > numerics().walk_cut_weight) {
-                if (t.at == Thread::At::EMPTY) {
-                    CarrierHit h;
-                    if (!carrier_.first_region(t.point, t.direction, t.cell, t.key, &h)) {
-                        return;
-                    }
-                    t.at = Thread::At::ENTER;
-                    t.cell = h.cell;
-                    t.face = h.face;
-                    t.st = h.st;
-                    t.point = h.point;
-                }
-                const UnifiedCell& c = cell(t.cell);
-                if (!c.rays.present() || c.declaration.gives == Gives::FIELD_ONLY) {
-                    return;
-                }
-                ++t.steps;
-                ++work.answers;
-                Line line;
-                line.carries = Line::Carries::LIGHT;
-                line.weight = t.weight;
-                line.key = mix64(t.key ^ KEY_NEXT ^ mix64(static_cast<std::uint64_t>(t.cell) + 1));
-                line.direction = c.placement.to_local_direction(t.direction);
-                if (t.at == Thread::At::ENTER) {
-                    line.start = Line::Start::ENTER;
-                    line.face = t.face;
-                    line.st = t.st;
-                    if (enters != nullptr && locators_[static_cast<std::size_t>(t.cell)]) {
-                        const int in = locators_[static_cast<std::size_t>(t.cell)]->find(t.face, t.st, line.direction);
-                        if (in >= 0) {
-                            out.entered.emplace_back(
-                                scene_.numbering.in(static_cast<std::size_t>(t.cell), static_cast<std::size_t>(in)),
-                                *enters * t.weight);
-                        }
-                    }
-                } else {
-                    line.start = t.at == Thread::At::LEAVE ? Line::Start::LEAVE : Line::Start::INSIDE;
-                    line.handle = t.handle;
-                    line.origin = c.placement.to_local(t.point);
-                }
-                Unwritten rows;
-                const Answer a = c.rays.answer(line, rows);
-                if (a.kind == Answer::Kind::EVENT) {
-                    t.met = Thread::Met::EVENT;
-                    t.first = t.first < 0 ? t.cell : t.first;
-                    t.line = line;
-                    t.answer = a;
-                    t.at_point = c.placement.to_world(a.point);
-                    return;
-                }
-                if (a.kind != Answer::Kind::PASS) {
-                    return;
-                }
-                const bool straight = continues_straight(line, a.direction);
-                const Vec3 exit = c.placement.to_world(a.point);
-                if (!straight || !c.abilities.has(Ability::PASSES_UNCHANGED)) {
-                    const bool shut = !straight || !(largest(passage(c, t.point, exit)) > 0.0);
-                    t.passed = t.passed || (straight && shut);
-                    t.first = t.first < 0 && shut ? t.cell : t.first;
-                }
-                if (!straight) {
-                    turn(t, t.point, exit, c.placement.to_world_direction(a.direction));
-                }
-                t.weight = a.weight;
-                t.point = exit;
-                const int left = t.cell;
-                const Across x = carrier_.across(t.cell, a.face, t.point, t.key);
-                if (x.cell >= 0) {
-                    t.at = Thread::At::ENTER;
-                    t.cell = x.cell;
-                    t.face = x.face;
-                    t.st = x.st;
-                } else {
-                    t.at = Thread::At::EMPTY;
-                }
-                if (!straight) {
-                    t.met = Thread::Met::TURNED;
-                    t.answer = a;
-                    // The cell that turned it: the corners of a beam must have it in common.
-                    t.line.face = left;
-                    ++t.events;
-                    return;
-                }
-            }
-        }
-
-        // The place is as far behind the start as the light had come, along its new direction.
-        void Walk::turn(Thread& t, Vec3 event, Vec3 start, Vec3 direction) {
-            t.place.from = t.place.far ? -1.0 * direction
-                                       : start - (length(event - t.place.from) + length(start - event)) * direction;
-            t.direction = direction;
-        }
-
-        Colour Walk::passage(const UnifiedCell& c, Vec3 p, Vec3 q) {
-            LineSegment way;
-            way.origin = c.placement.to_local(p);
-            way.length = length(q - p);
-            if (!c.rays.transmit || !(way.length > 0.0)) {
-                return c.rays.transmit ? Colour{1.0, 1.0, 1.0} : Colour{};
-            }
-            way.direction = c.placement.to_local_direction((1.0 / way.length) * (q - p));
-            RayExit exit;
-            if (ray_exit(c.geometry, way.origin, way.direction, exit)) {
-                way.face = exit.face;
-                way.st = exit.st;
-            }
-            return c.rays.transmit(way);
-        }
 
         bool Walk::closed(const Thread& t) const {
             if (!t.passed) {
@@ -300,25 +127,6 @@ namespace bolt::carry_detail {
             return true;
         }
 
-        void Walk::widen(Thread* line, const std::array<Thread, 4>& corners) const {
-            const Placement& placement = cell(line->cell).placement;
-            const Vec3 n = placement.to_world_direction(line->answer.visibility.geometric_normal);
-            const Real facing = dot(line->direction, n);
-            std::array<Vec3, 4> x;
-            for (std::size_t k = 0; k < 4; ++k) {
-                const Real along = dot(corners[k].direction, n), depth = dot(line->at_point - corners[k].point, n);
-                if (!(along * facing > 0.0) || !(depth * facing > 0.0)) {
-                    return;  // a corner that never comes to that plane: the line keeps to its point
-                }
-                x[k] = corners[k].point + (depth / along) * corners[k].direction;
-            }
-            const auto across = [&](Vec3 v) {
-                return placement.to_local_direction(v - dot(v, line->direction) * line->direction);
-            };
-            line->line.beam_u = across(0.5 * ((x[1] - x[0]) + (x[2] - x[3])));
-            line->line.beam_v = across(0.5 * ((x[3] - x[0]) + (x[2] - x[1])));
-        }
-
         void Walk::follow(Beam b) {
             ++work.beams;
             next_event(b.line, b.unfound ? &b.power : nullptr);
@@ -360,30 +168,6 @@ namespace bolt::carry_detail {
             const UnifiedCell& c = cell(at.cell);
             const int lines = c.rays.line ? at.answer.lines : 0;
             const int lattice = std::clamp(at.answer.handle.lattice, 0, lines);
-            // The line after ray slot `slot` of its event; a lobe is a place of its own.
-            const auto after = [&](const Thread& t, int slot, std::uint64_t key, bool lobe, Real factor, Thread* next) {
-                const Vec2 u{keyed_uniform(key, 0, static_cast<std::uint64_t>(slot), PURPOSE_SLOT),
-                             keyed_uniform(key, 0, static_cast<std::uint64_t>(slot), PURPOSE_SLOT + 1)};
-                const LineDraw d = c.rays.line(t.answer.handle, slot, u);
-                *next = t;
-                next->at = Thread::At::LEAVE;
-                next->handle = t.answer.handle;
-                next->weight = factor * (t.weight * d.weight);
-                next->point = c.placement.to_world(d.origin);
-                next->events = t.events + 1;
-                next->key = mix64(key ^ (static_cast<std::uint64_t>(slot) + 1));
-                if (lobe) {
-                    next->direction = c.placement.to_world_direction(d.direction);
-                    next->place = {next->point, false};
-                    return true;
-                }
-                if (continues_straight(t.line, d.direction)) {
-                    next->passed = true;
-                    return false;
-                }
-                turn(*next, t.at_point, next->point, c.placement.to_world_direction(d.direction));
-                return true;
-            };
             for (int slot = 0; slot < lines - lattice; ++slot) {
                 const LineDraw way = c.rays.line(at.answer.handle, slot, {0.5, 0.5});
                 const bool lobe = is_lobe(at, slot, way.direction);
@@ -415,20 +199,6 @@ namespace bolt::carry_detail {
             }
         }
 
-        Thread Walk::leaving(Vec2 at, std::uint64_t key) const {
-            const UnfoundSheet::Corner c = sheet_->corner(at.x, at.y);
-            Thread t;
-            t.point = t.start = c.point;
-            t.direction = c.direction;
-            t.place = sheet_->far ? ArrivalPlace{-1.0 * c.direction, true} : ArrivalPlace{c.point, false};
-            t.key = key;
-            if (sheet_->origin_cell >= 0) {
-                t.at = Thread::At::INSIDE;
-                t.cell = sheet_->origin_cell;
-            }
-            return t;
-        }
-
         void Walk::lay(const UnfoundSheet& sheet, const UnfoundSheet::Cell& r, std::uint64_t key) {
             sheet_ = &sheet;
             Beam b;
@@ -438,9 +208,9 @@ namespace bolt::carry_detail {
                 return;
             }
             const Real u = keyed_uniform(key, 0, 0, PURPOSE_LINE), v = keyed_uniform(key, 0, 1, PURPOSE_LINE);
-            b.line = leaving({r.a0 + u * (r.a1 - r.a0), r.b0 + v * (r.b1 - r.b0)}, key);
-            b.corners = {leaving({r.a0, r.b0}, key), leaving({r.a1, r.b0}, key), leaving({r.a1, r.b1}, key),
-                         leaving({r.a0, r.b1}, key)};
+            b.line = leaving(sheet, {r.a0 + u * (r.a1 - r.a0), r.b0 + v * (r.b1 - r.b0)}, key);
+            b.corners = {leaving(sheet, {r.a0, r.b0}, key), leaving(sheet, {r.a1, r.b0}, key),
+                         leaving(sheet, {r.a1, r.b1}, key), leaving(sheet, {r.a0, r.b1}, key)};
             b.spread = true;
             follow(b);
         }
@@ -458,14 +228,7 @@ namespace bolt::carry_detail {
         if (sheets.empty()) {
             return out;
         }
-        std::vector<std::unique_ptr<EntryLocator>> locators;
-        for (int c = 0; c < carrier.count(); ++c) {
-            const UnifiedCell& cell = carrier.cell(c);
-            locators.push_back(
-                cell.geometry.has_region()
-                    ? std::make_unique<EntryLocator>(cell.geometry, scene.cell_entries[static_cast<std::size_t>(c)])
-                    : nullptr);
-        }
+        const std::vector<std::unique_ptr<EntryLocator>> locators = entry_locators(carrier, scene);
         // The cells go by runs of a fixed number, whose deposits are joined in their order whatever the threads.
         struct Run {
             std::size_t sheet = 0, first = 0;

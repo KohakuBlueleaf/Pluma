@@ -157,8 +157,9 @@ namespace {
     }
 
     // The floor [0, 4]^2, a region over it that lets all light pass, and a lamp over both that is not near. An entry of
-    // the floor asked in the field takes the lamp's light from what leaves that region where it is in the solve, and from
-    // connections past it where it is not (docs/gaze.md 7): never from both.
+    // the floor asked in the field takes the lamp's light from connections past that region, in the solve or not
+    // (docs/gaze.md 7), and never from what leaves the region as well: of the lamp's light on its own faces the region
+    // passes nothing on (CellSource::onward).
     struct Screened {
         enum Cell { FLOOR, CLEAR, LAMP };
         static constexpr Real SIDE = 4, CLEAR_TOP = 0.5, LAMP_LO = 1.5, LAMP_HI = 2.5, LAMP_AT = 3;
@@ -223,13 +224,10 @@ namespace {
         long by_field = 0;
 
         Real on(int cell, const Sources& s) {
-            return on(cell, s, [](int) { return true; });
-        }
-        Real on(int cell, const Sources& s, const std::function<bool(int entry)>& of) {
             Real sum = 0;
             const auto found = s.laid.find(cell);
             for (std::size_t i = 0; found != s.laid.end() && i < found->second.in.size(); ++i) {
-                sum += of(static_cast<int>(i)) ? found->second.in[i].x : Real(0);
+                sum += found->second.in[i].x;
             }
             return sum;
         }
@@ -252,7 +250,7 @@ namespace {
         void changes(const std::string& what, bool all_before, bool clear_before, bool clear_after) {
             const auto half = [](int piece) { return piece % 2 == 0; };
             const auto all = [](int) { return true; };
-            Real sum = 0, squares = 0, in_field = 0;
+            Real sum = 0, squares = 0, passed = 0, on_clear = 0;
             const auto add = [&](Real v) {
                 sum += v;
                 squares += v * v;
@@ -263,18 +261,19 @@ namespace {
                 gaze::Region after = region(all, clear_after, g);
                 Sources s = entry_sources(*world, before, g);
                 lay_changed(*world, before, &after, g, &s);
-                in_field += on(FLOOR, s, [&](int i) {
-                    const auto found = after.relations.find({FLOOR, i});
-                    return found != after.relations.end() && found->second.by == Through::FIELD;
-                });
-                // Against the closed form, or against another stream's light of the region as it ends.
-                const GazeCounts other = gaze_counts(static_cast<std::uint64_t>(k) + 1 + RUNS);
-                add(on(FLOOR, s) - (clear_after ? on(FLOOR, entry_sources(*world, region(all, true, other), other)) : exact()));
+                if (clear_after) {
+                    on_clear += on(CLEAR, s);
+                    for (const Colour& c : s.laid.at(CLEAR).onward) {
+                        passed += std::abs(c.x);
+                    }
+                }
+                add(on(FLOOR, s) - exact());
             }
             const Real m = sum / RUNS, e = std::sqrt(std::max<Real>(0, squares / RUNS - m * m) / (RUNS - 1));
             hold(what, m, 0, STANDARD_ERRORS * e + numerics().check_two_level * exact());
             if (clear_after) {
-                hold("  on the entries that take what comes through in the field", in_field / RUNS, 0, 0);
+                hold("  the lamp's light lies on the region's faces", on_clear > 0 ? 1 : 0, 1, 0);
+                hold("  and of it the region passes on", passed / RUNS, 0, 0);
             }
         }
     };
@@ -322,9 +321,9 @@ int main() {
     Screened screened;
     screened.changes("a lamp past a region not in the solve: connections, less the closed form", true, false, false);
     screened.changes("  and on pieces laid anew", false, false, false);
-    screened.changes("past a region in the solve, less what its end has from the start", true, true, true);
+    screened.changes("past a region in the solve: connections, less the closed form", true, true, true);
     screened.changes("  and on pieces laid anew", false, true, true);
-    screened.changes("past a region that joined since: what connections had brought goes", true, false, true);
+    screened.changes("past a region that joined since: what connections had brought stays", true, false, true);
     screened.changes("  and on pieces laid anew besides", false, false, true);
     hold("entries of the floor that took what comes through in the field", screened.by_field > 0 ? 1 : 0, 1, 0);
     std::printf("%d failed\n", failures);

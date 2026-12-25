@@ -7,6 +7,7 @@
 #include <stdexcept>
 #include <string>
 
+#include "bolt/core/for_all.hpp"
 #include "bolt/core/numerics.hpp"
 
 namespace bolt {
@@ -206,8 +207,8 @@ namespace bolt {
             std::exception_ptr failure;
             bool out_of_memory = false;
             const long n = static_cast<long>(pairs.keys.size());
-#pragma omp parallel for schedule(dynamic, 16)
-            for (long p = 0; p < n; ++p) {
+            for_all(static_cast<std::size_t>(n), 16, [&](std::size_t number) {
+                const long p = static_cast<long>(number);
                 try {
                     make(static_cast<std::size_t>(p));
                 } catch (const std::bad_alloc&) {
@@ -221,7 +222,7 @@ namespace bolt {
                         }
                     }
                 }
-            }
+            });
             if (out_of_memory) {
                 cannot_hold(pairs, e, mode);
             }

@@ -2,9 +2,11 @@
 // solve is in it, and the solve takes nothing from it (docs/read_halves.md 3a).
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <vector>
 
 #include "bolt/backend/assembly/assembled.hpp"
@@ -30,6 +32,25 @@ namespace bolt {
         // of the carrier (-1: in none).
         bool far = false;
         int origin_cell = -1;
+        // How a line leaves that point where it lies on a surface (EmitterGroup::leaving); else it starts inside.
+        std::optional<Line> leaves;
+        // The part of a lamp that the point stands for, as two edges of a parallelogram (0: a source without extent).
+        std::array<Vec3, 2> part{};
+        // Which of the points of its piece it starts at; of a source without extent, which of its sheets it is.
+        int point = 0;
+        // The lines take one line of a narrow lobe where they first come to an event, and end at the next; else they
+        // take its sharp turns. `share`, in [0, 1), says which of the event's lines of lobes it is, and stands for all
+        // of them with others drawn evenly; `numbers`: the two of the line, or the shift of the lattice where the cell
+        // gives the lobe as one (Handle::shift). (turned_light alone.)
+        struct LobeLine {
+            Real share = 0.0;
+            Vec2 numbers{};
+            // The sheets of the pair share the lobe: how wide the part is that a line of it stands for, over all.
+            Real part = 1.0;
+        };
+        std::optional<LobeLine> lobe;
+        // How often a cell of it may be divided into its quarters (turned_light alone does).
+        int levels = 0;
         // Only light whose first event is in this cell of the carrier is followed. Every path has one such cell, so
         // the sheets of one source may overlap: nothing is laid twice.
         int turned_by = -1;

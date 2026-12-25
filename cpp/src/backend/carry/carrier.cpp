@@ -29,8 +29,8 @@ namespace bolt {
                    blo.z <= ahi.z;
         }
 
-        // Whether the line from o along d meets the box within [0, limit].
-        bool ray_meets_box(Vec3 o, Vec3 d, Vec3 lo, Vec3 hi, Real limit) {
+        // Whether the line from o along d meets the box within [0, limit], and where first.
+        bool ray_meets_box(Vec3 o, Vec3 d, Vec3 lo, Vec3 hi, Real limit, Real* first = nullptr) {
             Real t0 = 0.0, t1 = limit;
             for (int a = 0; a < 3; ++a) {
                 if (d[a] == 0.0) {
@@ -49,6 +49,9 @@ namespace bolt {
                     return false;
                 }
             }
+            if (first != nullptr) {
+                *first = t0;
+            }
             return true;
         }
 
@@ -62,6 +65,7 @@ namespace bolt {
 
     Carrier::Carrier(std::vector<const UnifiedCell*> cells) : cells_(std::move(cells)) {
         world_.resize(cells_.size());
+#pragma omp parallel for schedule(dynamic, 64)
         for (std::size_t c = 0; c < cells_.size(); ++c) {
             const UnifiedCell& cell = *cells_[c];
             WorldCell& w = world_[c];
@@ -91,12 +95,17 @@ namespace bolt {
             }
         }
         if (!order_.empty()) {
-            build(0, static_cast<int>(order_.size()));
+            // Of n cells there are at most 2 n - 1 nodes: each part has its own places among them, some unused.
+            nodes_.resize(2 * order_.size() - 1);
+#pragma omp parallel
+#pragma omp single
+            build(0, 0, static_cast<int>(order_.size()));
         }
         // The faces that lie across each other: one plane, opposite normals, boxes that
         // meet.
-        std::vector<int> near;
+#pragma omp parallel for schedule(dynamic, 64)
         for (std::size_t a = 0; a < cells_.size(); ++a) {
+            std::vector<int> near;
             for (std::size_t fa = 0; fa < world_[a].faces.size(); ++fa) {
                 WorldFace& wa = world_[a].faces[fa];
                 near.clear();
@@ -122,7 +131,61 @@ namespace bolt {
         }
     }
 
-    int Carrier::build(int begin, int end) {
+    // Where the two boxes of the parts have the least surface, each by how many cells it holds: what a line is expected
+    // to look into. The cells stand by their centres, along the axis that serves best.
+    int Carrier::split(int begin, int end) {
+        const auto count = static_cast<std::size_t>(end - begin);
+        const auto surface = [](Vec3 lo, Vec3 hi) {
+            const Vec3 e = hi - lo;
+            return e.x * e.y + e.y * e.z + e.z * e.x;
+        };
+        std::vector<int> best, by(order_.begin() + begin, order_.begin() + end);
+        std::vector<Real> after(count);
+        Real least = INF;
+        std::size_t at = count / 2;
+        for (int axis = 0; axis < 3; ++axis) {
+            const auto centre = [&](int c) {
+                const WorldCell& w = world_[static_cast<std::size_t>(c)];
+                return w.lo[axis] + w.hi[axis];
+            };
+            std::sort(by.begin(), by.end(), [&](int a, int b) {
+                const Real ca = centre(a), cb = centre(b);
+                return ca != cb ? ca < cb : a < b;
+            });
+            Vec3 lo{INF, INF, INF}, hi{-INF, -INF, -INF};
+            for (std::size_t k = count; k-- > 1;) {
+                const WorldCell& w = world_[static_cast<std::size_t>(by[k])];
+                lo = lower(lo, w.lo);
+                hi = upper(hi, w.hi);
+                after[k] = surface(lo, hi);
+            }
+            lo = {INF, INF, INF};
+            hi = {-INF, -INF, -INF};
+            bool here = false;
+            for (std::size_t k = 1; k < count; ++k) {
+                const WorldCell& w = world_[static_cast<std::size_t>(by[k - 1])];
+                lo = lower(lo, w.lo);
+                hi = upper(hi, w.hi);
+                const Real cost = static_cast<Real>(k) * surface(lo, hi) + static_cast<Real>(count - k) * after[k];
+                // (Of equal ones that nearest to the middle, so that the tree stays low.)
+                const auto off = [&](std::size_t m) { return m > count / 2 ? m - count / 2 : count / 2 - m; };
+                if (cost < least || (cost == least && off(k) < off(at))) {
+                    least = cost;
+                    at = k;
+                    here = true;
+                }
+            }
+            if (here) {
+                best = by;
+            }
+        }
+        if (!best.empty()) {
+            std::copy(best.begin(), best.end(), order_.begin() + begin);
+        }
+        return begin + static_cast<int>(at);
+    }
+
+    void Carrier::build(int id, int begin, int end) {
         Node n;
         n.lo = {INF, INF, INF};
         n.hi = {-INF, -INF, -INF};
@@ -137,37 +200,22 @@ namespace bolt {
         const Real pad = numerics().region_tree_pad * largest_extent(n.lo, n.hi);
         n.lo = n.lo - Vec3{pad, pad, pad};
         n.hi = n.hi + Vec3{pad, pad, pad};
-        const int id = static_cast<int>(nodes_.size());
-        nodes_.push_back(n);
-        constexpr int LEAF = 2;
+        constexpr int LEAF = 2, TASK = 256;
         if (end - begin <= LEAF) {
-            nodes_[static_cast<std::size_t>(id)].first = begin;
-            nodes_[static_cast<std::size_t>(id)].count = end - begin;
-            return id;
+            n.first = begin;
+            n.count = end - begin;
+            nodes_[static_cast<std::size_t>(id)] = n;
+            return;
         }
-        // Split at the median of the centres along the longest axis.
-        int axis = 0;
-        const Vec3 ext = n.hi - n.lo;
-        if (ext.y > ext[axis]) {
-            axis = 1;
-        }
-        if (ext.z > ext[axis]) {
-            axis = 2;
-        }
-        const auto centre = [&](int c) {
-            const WorldCell& w = world_[static_cast<std::size_t>(c)];
-            return w.lo[axis] + w.hi[axis];
-        };
-        const int mid = (begin + end) / 2;
-        std::nth_element(order_.begin() + begin, order_.begin() + mid, order_.begin() + end, [&](int a, int b) {
-            const Real ca = centre(a), cb = centre(b);
-            return ca != cb ? ca < cb : a < b;
-        });
-        const int l = build(begin, mid);
-        const int r = build(mid, end);
-        nodes_[static_cast<std::size_t>(id)].left = l;
-        nodes_[static_cast<std::size_t>(id)].right = r;
-        return id;
+        const int mid = split(begin, end);
+        n.left = id + 1;
+        n.right = id + 2 * (mid - begin);
+        nodes_[static_cast<std::size_t>(id)] = n;
+#pragma omp task if (end - begin > TASK)
+        build(n.left, begin, mid);
+#pragma omp task if (end - begin > TASK)
+        build(n.right, mid, end);
+#pragma omp taskwait
     }
 
     void Carrier::overlapping(Vec3 lo, Vec3 hi, std::vector<int>* out) const {
@@ -253,7 +301,7 @@ namespace bolt {
             sample.hit = {};
             sample.hit.distance = INF;
         }
-        // Reversed construction order visits leaves right first, like first_region.
+        // (The order of the leaves does not matter to what is met first.)
         // The leaf mask is taken once before processing either member of a pair.
         for (auto leaf = nodes_.rbegin(); leaf != nodes_.rend(); ++leaf) {
             if (!leaf->count) {
@@ -348,20 +396,37 @@ namespace bolt {
         Real best = INF;
         int best_cell = -1, best_face = -1;
         std::uint64_t best_rank = 0;
-        thread_local std::vector<int> stack;
-        stack.assign(1, 0);
-        while (!stack.empty()) {
-            const Node& n = nodes_[static_cast<std::size_t>(stack.back())];
-            stack.pop_back();
+        // The boxes that the line meets, the nearer of two on top: what lies behind the first region is not looked
+        // into.
+        thread_local std::vector<std::pair<Real, int>> stack;
+        stack.clear();
+        const auto look = [&](int id, Real* at) {
+            const Node& n = nodes_[static_cast<std::size_t>(id)];
             if (q) {
                 ++q->region.nodes;
             }
-            if (!ray_meets_box(o, d, n.lo, n.hi, best)) {
+            return ray_meets_box(o, d, n.lo, n.hi, best, at);
+        };
+        if (Real at = 0; look(0, &at)) {
+            stack.push_back({at, 0});
+        }
+        while (!stack.empty()) {
+            const auto [entered, id] = stack.back();
+            stack.pop_back();
+            if (entered > best) {
                 continue;
             }
+            const Node& n = nodes_[static_cast<std::size_t>(id)];
             if (n.left >= 0) {
-                stack.push_back(n.left);
-                stack.push_back(n.right);
+                Real l = 0, r = 0;
+                const bool left = look(n.left, &l), right = look(n.right, &r);
+                if (left && right) {
+                    const bool left_first = l < r;
+                    stack.push_back(left_first ? std::pair(r, n.right) : std::pair(l, n.left));
+                    stack.push_back(left_first ? std::pair(l, n.left) : std::pair(r, n.right));
+                } else if (left || right) {
+                    stack.push_back(left ? std::pair(l, n.left) : std::pair(r, n.right));
+                }
                 continue;
             }
             for (int i = n.first; i < n.first + n.count; ++i) {

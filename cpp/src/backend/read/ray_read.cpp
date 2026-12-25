@@ -38,12 +38,26 @@ namespace bolt {
 
     void serve_pixels(const front::World& world, const CameraLines& camera, int begin, int end,
                       const LookupPicture& out, const front::Landing& landed, front::Record& record, RayCounts& counts,
-                      front::OpenSky* first_sky, front::OpenSky* other_sky, const front::KnownLamps* lamps) {
+                      front::OpenSky* first_sky, front::OpenSky* other_sky, const front::KnownLamps* lamps,
+                      front::OpenPlaces* places) {
+        const auto serve = [&](const front::Landing& from, std::size_t line, ReadStats& stats, front::OpenSky* sky,
+                               int p, bool first) {
+            if (places == nullptr) {
+                world.serve(from, line, record, stats, sky);
+                return;
+            }
+            const std::size_t before = places->events.size();
+            world.serve_quill(from, line, record, stats, sky, places);
+            for (std::size_t k = before; k < places->events.size(); ++k) {
+                places->events[k].pixel = p;
+                places->events[k].first = first;
+            }
+        };
         front::Landing again;
         std::size_t line = 0;
         for (int p = begin; p < end; ++p) {
             for (int k = 0; k < out.lattice * out.lattice; ++k) {
-                world.serve(landed, line++, record, counts.first, first_sky);
+                serve(landed, line++, counts.first, first_sky, p, true);
                 // A line that drew no number has one answer for all repetitions.
                 for (int r = 1; r < out.reps && record.lines.back().random; ++r) {
                     const int q = line_of(camera, out, p, k);
@@ -53,7 +67,7 @@ namespace bolt {
                     if (lamps != nullptr) {
                         lamps->recognise(p, again);
                     }
-                    world.serve(again, 0, record, counts.repeated, other_sky);
+                    serve(again, 0, counts.repeated, other_sky, p, false);
                     ++counts.repeats;
                 }
             }
@@ -66,9 +80,10 @@ namespace bolt {
         if (options.lamp_tile <= 0) {
             return nullptr;
         }
-        auto lamps =
-            std::make_unique<front::KnownLamps>(carrier, index == nullptr ? nullptr : index->index, options.lamp_tile,
-                                                options.lamp_draws, options.sky_side, options.sky_draws);
+        auto lamps = std::make_unique<front::KnownLamps>(
+            carrier, index == nullptr ? nullptr : index->index, options.lamp_tile, options.lamp_draws, options.sky_side,
+            options.sky_draws, options.mirror_images,
+            front::GroupTrials{options.part_draws, front::takes_each_lamp(carrier, options, index), options.sky_look});
         lamps->learn(landings, out.width, out.lattice * out.lattice, block, index == nullptr ? nullptr : &index->seen);
         return lamps;
     }

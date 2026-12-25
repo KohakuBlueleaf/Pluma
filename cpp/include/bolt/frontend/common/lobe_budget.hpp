@@ -21,14 +21,16 @@ namespace bolt {
     // For the event `handle` and its i-th line (a ray line, or i = n the field-law line) and the
     // numbers `us` of a lattice of draws: true when the law gives that line a budget, with `*budget`
     // the lobe's flux budget (a channel each: a function of the material and the arrival only, made
-    // once for the whole lattice) and `(*raw)[k]` the weight the law gives draw k before the draw is
+    // once for the whole lattice), `(*draws)[k]` draw k as the ray part's `line` gives it, so that nobody
+    // makes it again, and `(*raw)[k]` the weight the law gives draw k before the draw is
     // dropped for lying on the other side of the geometric surface than the lobe's own normal (a
     // dropped draw is flux the law absorbs: it stays in the sum of the draws' weights and carries
     // nothing). False: the line is a branch or the law has no budget for it; its own weights stand.
     // `reference`, when not null and `fine` above 0 (the program's key `bfine`): the law's integral of the lobe by
     // a fine quadrature of `fine` points along each axis (a diagnostic of the accounts, made for a few
     // arrivals of each material and lobe; slow), or a negative value where the callback does not make one.
-    using LobeBudgetFn = std::function<bool(const Handle& handle, int line, const std::vector<Vec2>& us, Colour* budget,
-                                            std::vector<Colour>* raw, Colour* reference, int fine)>;
+    using LobeBudgetFn =
+        std::function<bool(const Handle& handle, int line, const std::vector<Vec2>& us, Colour* budget,
+                           std::vector<LineDraw>* draws, std::vector<Colour>* raw, Colour* reference, int fine)>;
 
 }  // namespace bolt

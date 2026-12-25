@@ -36,8 +36,9 @@ namespace bolt::interface_build {
     // A piece of a shared part is also cut by the other side's grid cells and lines.
     void pieces(Interface& itf, const std::vector<std::vector<FaceCut>>& cuts);
     // 8. Each piece of a shared part is paired with the piece of the
-    // other side that is the same piece (itf.twin), and the two have one area. Throws
-    // std::logic_error for a piece with no twin or with two.
+    // other side that is the same piece (itf.twin), and the two have one area. Pieces of one side that are one
+    // piece on the other are made one, and a piece too thin for the other side's coordinates is on neither. Throws
+    // std::logic_error for any other piece with no twin.
     void twins(Interface& itf);
 
 }  // namespace bolt::interface_build

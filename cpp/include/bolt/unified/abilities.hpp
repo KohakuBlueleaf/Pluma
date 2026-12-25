@@ -38,6 +38,9 @@ namespace bolt {
         // without asking it (the pencil's map across cells that lend); without the flag the
         // cell is a MEETING AT ITS FACE and answers the line itself.
         PASSES_UNCHANGED,
+        // Every line goes on straight through the cell with a part of its weight, which `RayPart::transmit` takes of a
+        // segment too, whatever else becomes of it: many things that answer as one (docs/cells.md, "The group").
+        PASSES_IN_PART,
         // Some pieces of the content are PERFECT FLAT MIRRORS (a plane, one reflected line with
         // no spread and the weight of its reflectance): `Abilities::mirrors` lists them. A stage
         // that carries a regular pencil of lines may then lay what the mirror reflects by the
@@ -69,11 +72,12 @@ namespace bolt {
 
     // A perfect flat mirror piece (the cell's frame): the triangle, the weight (a channel
     // each) the reflected line carries, and the cell's key of it (the key of a Visibility
-    // record).
+    // record). It reflects on the side its corners run counter-clockwise on, and on the other where it is two-sided.
     struct FlatMirror {
         std::array<Vec3, 3> p;
         Colour reflectance{};
         std::uint64_t key = 0;
+        bool two_sided = false;
     };
 
     // An emitter described: a flat polygon of uniform radiance (the cell's frame).
@@ -206,6 +210,7 @@ namespace bolt {
 
         bool has(Ability a) const { return (flags >> static_cast<unsigned>(a)) & 1u; }
         void set(Ability a) { flags |= 1u << static_cast<unsigned>(a); }
+        void clear(Ability a) { flags &= ~(1u << static_cast<unsigned>(a)); }
     };
 
 }  // namespace bolt

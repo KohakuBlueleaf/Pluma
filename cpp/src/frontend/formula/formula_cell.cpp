@@ -17,6 +17,7 @@
 #include <string>
 
 #include "formula_certificate.hpp"
+#include "formula_closed.hpp"
 #include "formula_correction.hpp"
 #include "formula_law.hpp"
 #include "formula_leaving.hpp"
@@ -26,6 +27,7 @@
 #include "formula_tau.hpp"
 #include "formula_geometry.hpp"
 #include "bolt/core/keyed.hpp"
+#include "bolt/core/numerics.hpp"
 #include "bolt/core/squares.hpp"
 #include "bolt/core/sum.hpp"
 #include "bolt/material/medium.hpp"
@@ -407,8 +409,10 @@ namespace bolt {
                 auto set =
                     std::make_shared<detail::PatchSet>(*scene, pieces, world_origin, lines.geometry, *entries, medium,
                                                        counts.deposit == FormulaCounts::Deposit::WEIGHTS);
-                const detail::Tau tau = detail::compute_tau(lines, *scene, world_origin, *set, pieces, *entries, counts,
-                                                            lobe ? &lobe : nullptr, start ? &start : nullptr);
+                const detail::ClosedTau closed =
+                    detail::closed_tau(lines, *scene, world_origin, *set, pieces, *entries, counts,
+                                       lobe ? &lobe : nullptr, start ? &start : nullptr);
+                const detail::Tau& tau = closed.tau;
                 made = std::make_shared<detail::Operator>(detail::form_operator(tau, *set, *entries));
                 {
                     // Nothing that is not finite leaves `express`: the kind tests its own tables.
@@ -423,6 +427,12 @@ namespace bolt {
                     }
                 }
                 if (counts.report) {
+                    std::fprintf(stderr,
+                                 "lines of cell '%s': %ld at first; %d times more for %ld elements in all of %ld, %ld "
+                                 "made and %ld in the end; loss over the measure %.3e, then %.3e\n",
+                                 name.c_str(), closed.first_lines, closed.rounds, closed.asked, closed.elements,
+                                 closed.lines_made, tau.lines, double(closed.first_loss),
+                                 double(detail::balance_loss(tau)));
                     std::fprintf(
                         stderr,
                         "formula tables of cell '%s' (%d in-entries, %d states): sweeps %d, stop %d, residual %.3e -> "
@@ -497,7 +507,7 @@ namespace bolt {
                 // their segments, the crossings of the content, the law's lines and the values of
                 // B formed; the arrival tables are what the cell keeps beside its blocks.
                 MadeCost& cost = made->part.made;
-                cost.lines = tau.lines + tau.probes + set->shape_probes();
+                cost.lines = closed.lines_made + tau.probes + set->shape_probes();
                 cost.segments = tau.segments;
                 cost.operations = {{"formula: geometry probes included in lines", tau.probes},
                                    {"formula: medium shape probes included in lines", set->shape_probes()},
@@ -520,7 +530,7 @@ namespace bolt {
                 l.cells += 1;
                 l.patches += set->count();
                 l.fragments += static_cast<long>(set->fragments().size());
-                l.lines += tau.lines;
+                l.lines += closed.lines_made;
                 l.crossings += tau.crossings;
                 l.segments += tau.segments;
                 l.unplaced += tau.unplaced;
@@ -739,7 +749,8 @@ namespace bolt {
 
     UnifiedCell formula_cell(UnifiedCell lines, std::shared_ptr<const Scene> scene, const std::vector<Piece>& pieces,
                              const FormulaCounts& counts, const Medium* medium, const std::string& name,
-                             LobeBudgetFn lobe, EventPlaceFn place, EventStartFn start, LobeKernelFn lobe_kernel) {
+                             LobeBudgetFn lobe, EventPlaceFn place, EventStartFn start, LobeKernelFn lobe_kernel,
+                             LobeKernelsFn lobe_kernels) {
         if (counts.l_p < 1 || counts.l_d < 1 || counts.l_u < 1) {
             throw std::invalid_argument("formula cell: l_p, l_d and l_u are counts of 1 or more");
         }
@@ -1543,24 +1554,55 @@ namespace bolt {
             }
             if (wide.size() > 1 && lobe) {
                 Colour budget{};
+                std::vector<LineDraw> draws;
                 std::vector<Colour> raw;
                 const std::vector<Vec2> numbers{Vec2{0.5, 0.5}};
-                if (lobe(h, n, numbers, &budget, &raw, nullptr, 0) &&
+                if (lobe(h, n, numbers, &budget, &draws, &raw, nullptr, 0) &&
                     !(budget.x > 0.0 || budget.y > 0.0 || budget.z > 0.0)) {
                     wide.erase(std::remove(wide.begin(), wide.end(), n), wide.end());
                 }
             }
             return wide;
         };
-        const auto wide_response = [base, lobe_kernel, wide_set](const Handle& h, const Toward& to) {
+        // THE SET OF AN EVENT, made once for an event and read by every later question about it: a memo of one entry
+        // per thread, as the base cell keeps the event's state (triangle_region.cpp). The set is fixed by what is in
+        // the key and by nothing else: the cell (a serial that no other cell of the process has), the handle's words,
+        // its count of lines and its narrow bits, and the numerics that the law's draws read.
+        static std::atomic<std::uint64_t> next_serial{1};
+        const std::uint64_t serial = next_serial++;
+        const auto wide_of = [base, wide_set, serial](const Handle& h) -> const std::vector<int>& {
+            struct Memo {
+                std::uint64_t serial = 0;  // 0: empty
+                std::array<std::uint64_t, 4> word{};
+                int lines = 0;
+                std::uint32_t narrow = 0;
+                std::array<Real, 4> numbers{};
+                std::vector<int> wide;
+            };
+            static thread_local Memo memo;
+            const Numerics& n = numerics();
+            const std::array<Real, 4> numbers{n.shading_raise_fraction, n.shading_raise_height, n.shading_bend_cosine,
+                                              n.rough_alpha_min};
+            if (memo.serial != serial || memo.word != h.word || memo.lines != h.lines || memo.narrow != h.narrow ||
+                memo.numbers != numbers) {
+                memo.serial = 0;
+                memo.wide = wide_set(h, h.lines, detail::split_law(base, h, h.lines).density);
+                memo.word = h.word;
+                memo.lines = h.lines;
+                memo.narrow = h.narrow;
+                memo.numbers = numbers;
+                memo.serial = serial;
+            }
+            return memo.wide;
+        };
+        const auto wide_response = [base, lobe_kernel, wide_of](const Handle& h, const Toward& to) {
             WideResponse out;
             out.k = base.kernel(h, to);
             const int n = h.lines;
             if (h.collision || n <= 0) {
                 return out;
             }
-            const detail::LawSplit split = detail::split_law(base, h, n);
-            const std::vector<int> wide = wide_set(h, n, split.density);
+            const std::vector<int>& wide = wide_of(h);
             out.lobes = static_cast<int>(wide.size());
             if (wide.size() == 1 && wide.front() == n) {
                 return out;
@@ -1587,8 +1629,8 @@ namespace bolt {
             out.k.density = density / static_cast<Real>(wide.size());
             return out;
         };
-        cell.rays.line = [base, albedo, phase_g, l_u, lobe, wide_response, wide_set, narrow_bit](const Handle& h, int i,
-                                                                                                 Vec2 u) {
+        cell.rays.line = [base, serial, albedo, phase_g, l_u, lobe, wide_response, wide_set,
+                          narrow_bit](const Handle& h, int i, Vec2 u) {
             if (h.collision) {
                 const Vec3 along = collision_along(h);
                 LineDraw d;
@@ -1628,7 +1670,7 @@ namespace bolt {
                 const int t = narrow_ids[static_cast<std::size_t>(k / per)];
                 // The stored weight of the lattice's draw: its lobe's budget over the lattice (the same
                 // total as the table saw, whatever the shift), or the old estimate's share.
-                LineDraw d = detail::lattice_line(base, lobe ? &lobe : nullptr, h, t, l_u, h.shift, k % per);
+                LineDraw d = detail::lattice_line(base, serial, lobe ? &lobe : nullptr, h, t, l_u, h.shift, k % per);
                 d.weight = h.carried * d.weight;
                 return d;
             }
@@ -1764,6 +1806,30 @@ namespace bolt {
                 k.value = h.carried * k.value;
                 return k;
             };
+            // (A wide lobe is no function of the cosine alone.)
+            cell.rays.by_cosine = [of_base = base.by_cosine, wide_of](const Handle& h, CosineResponse* out) {
+                if (h.collision || !of_base || (h.lines > 0 && !(wide_of(h).size() == 1 && wide_of(h)[0] == h.lines)) ||
+                    !of_base(h, out)) {
+                    return false;
+                }
+                for (std::size_t k = 0; k < out->count; ++k) {
+                    out->factors[k] = h.carried * out->factors[k];
+                }
+                return true;
+            };
+            cell.rays.kernels = [kernel = cell.rays.kernel, lobe_kernels,
+                                 wide_of](const Handle& h, std::span<const Vec3> directions, std::span<Colour> values) {
+                if (h.collision || !lobe_kernels) {
+                    for (std::size_t k = 0; k < directions.size(); ++k) {
+                        values[k] = kernel(h, Toward{false, directions[k]}).value;
+                    }
+                    return;
+                }
+                lobe_kernels(h, h.lines <= 0 ? nullptr : &wide_of(h), directions, values);
+                for (Colour& value : values) {
+                    value = h.carried * value;
+                }
+            };
         }
         // The density of the event's field-law line toward a direction (the read's gather asks it at an
         // integrating event): the kernel's value, as a weighted density, which is what the field-law line draws,
@@ -1893,15 +1959,16 @@ namespace bolt {
         // What this kind adds to the cell under it: its counts, and the medium, which that cell was made without.
         {
             const auto& [l_p, l_d, l_u, emitter_points, order, direction_tent, deposit, report, balance_sweeps,
-                         fine_reference, certify] = counts;
+                         loss_share, loss_rounds, fine_reference, certify] = counts;
             for (std::uint64_t* id : {&cell.declaration.content, &cell.declaration.form}) {
                 const auto add = [id](std::uint64_t w) { *id = mix64(*id ^ w); };
                 add(0x666f726d756c61ULL);
-                for (const int i :
-                     {l_p, l_d, l_u, emitter_points, order, direction_tent ? 1 : 0, static_cast<int>(deposit),
-                      report ? 1 : 0, balance_sweeps, fine_reference, certify ? 1 : 0, medium != nullptr ? 1 : 0}) {
+                for (const int i : {l_p, l_d, l_u, emitter_points, order, direction_tent ? 1 : 0,
+                                    static_cast<int>(deposit), report ? 1 : 0, balance_sweeps, loss_rounds,
+                                    fine_reference, certify ? 1 : 0, medium != nullptr ? 1 : 0}) {
                     add(static_cast<std::uint64_t>(i));
                 }
+                add(bits_of(loss_share));
                 if (medium != nullptr) {
                     const auto& [region, extinction, albedo, g, emitted] = *medium;
                     static_cast<void>(region);  // which region it fills, not what it is
@@ -1941,20 +2008,45 @@ namespace bolt {
                 // The sides that emit: every front, and the back of a two-sided triangle where it is this cell's (the
                 // condition of the emitters' lines, region_emitters.cpp), wound the other way round.
                 std::vector<Piece> sides;
-                for (const Piece& pc : state->pieces) {
+                std::vector<std::function<Line(Vec3)>> leaving;
+                for (std::size_t number = 0; number < state->pieces.size(); ++number) {
+                    const Piece& pc = state->pieces[number];
                     const Colour emitted = scene->materials[static_cast<std::size_t>(pc.material)].emitted;
                     if (!(emitted.x > 0.0 || emitted.y > 0.0 || emitted.z > 0.0)) {
                         continue;
                     }
+                    std::function<Line(Vec3)> from;
+                    if (pc.face >= 0) {
+                        from = [face = pc.face, in = cell.geometry.faces[static_cast<std::size_t>(pc.face)]](Vec3 x) {
+                            Line line;
+                            line.start = Line::Start::INSIDE;
+                            line.origin = x;
+                            line.face = face;
+                            line.st = in.coords(x);
+                            return line;
+                        };
+                    } else if (state->start) {
+                        // (The handle of a line that starts on a surface names no side of it.)
+                        from = [handle = state->start(static_cast<int>(number))](Vec3 x) {
+                            Line line;
+                            line.start = Line::Start::LEAVE;
+                            line.origin = x;
+                            line.handle = handle;
+                            return line;
+                        };
+                    }
                     sides.push_back(pc);
+                    leaving.push_back(from);
                     if (pc.triangle >= 0 && scene->triangles[static_cast<std::size_t>(pc.triangle)].two_sided &&
                         (pc.face < 0 || (pc.two_sided && !pc.back_across))) {
                         sides.push_back(pc);
+                        leaving.push_back(from);
                         std::swap(sides.back().p[1], sides.back().p[2]);
                         sides.back().frame.m = -1.0 * pc.frame.m;
                     }
                 }
-                for (const Piece& pc : sides) {
+                for (std::size_t side = 0; side < sides.size(); ++side) {
+                    const Piece& pc = sides[side];
                     const Material& m = scene->materials[static_cast<std::size_t>(pc.material)];
                     // THE POINTS OF A PIECE: the centres of the p^2 congruent triangles of its edge
                     // subdivision, each a Lambert point (the whole hemisphere about the normal to
@@ -2010,6 +2102,7 @@ namespace bolt {
                     group.centre = (1.0 / 3.0) * (pc.p[0] + pc.p[1] + pc.p[2]);
                     group.axis = normal;
                     group.points = points;
+                    group.leaving = leaving[side];
                     for (SourcePencil& pencil : points(counts.emitter_points)) {
                         cell.source.pencils.push_back(std::move(pencil));
                     }
@@ -2019,6 +2112,7 @@ namespace bolt {
             }
         }
         cell.declaration.costs.lines_a_entry = counts.l_p * counts.l_p * counts.l_d * counts.l_d;
+        cell.declaration.costs.pieces = static_cast<int>(state->pieces.size());
         cell.declaration.premise =
             "the field part is a quadrature of (TAU) with the material's matrix made by the law at "
             "the lines' crossings, over the patches' private unknowns, its measure declared "

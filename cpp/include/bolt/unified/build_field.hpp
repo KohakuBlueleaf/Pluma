@@ -45,6 +45,9 @@ namespace bolt {
         // The most further lines of an in-entry whose own l_p, l_d lines found none of the light that the cell's sharp
         // surfaces turn (docs/gaze.md 2). Program key `further`.
         int further_lines = 256;
+        // Whether what a cell says of the places of its private unknowns (PrivateSet::places) is kept: by it they are
+        // taken in blocks; without it each stands by itself. Program key `privateblocks`.
+        bool private_places = true;
     };
 
     // One exit of a line of the build from the cell, handed on to the stages that carry the

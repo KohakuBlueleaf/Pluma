@@ -3,6 +3,7 @@
 
 #include <array>
 
+#include "bolt/backend/carry/turned_pairs.hpp"
 #include "bolt/backend/carry/unfound_beam.hpp"
 #include "bolt/backend/gaze/demand.hpp"
 
@@ -17,6 +18,9 @@ namespace bolt::gaze {
     // flux of the sources' lines that crossed it, in every other cell; never from both.
     struct CellSource {
         std::vector<Colour> in, out, met;
+        // Of `in` what the cell lets through to those that take that in the field: all but the straight light of lamps,
+        // which connections bring past the cell. Empty: all of it.
+        std::vector<Colour> onward;
         std::vector<std::vector<Colour>> sets, incident;
     };
 
@@ -62,6 +66,30 @@ namespace bolt::gaze {
     };
 
     Sources find_sources(World& world, const Region& region, const GazeCounts& counts);
+
+    // The light of lamps by the ways of read/front/way.hpp that comes from their own side (carry/turned_light.hpp), as
+    // their lines brought it: where one came to its first event with a width, and the in-entries it crossed on its way
+    // there after its last turn.
+    struct FromLamps {
+        struct Landing {
+            int lamp = -1;
+            LightAt at;
+            Colour flux{};
+        };
+        struct Crossing {
+            int lamp = -1;
+            Port in;
+            Colour flux{};
+        };
+        std::vector<Landing> landings;
+        std::vector<Crossing> crossings;
+    };
+    // The lamps' light after turns, of sources that left it out (GazeCounts::turned_later): of the `pairs` that light,
+    // but for a lamp whose own lines have brought all of its light already; and of every other pair what the lines of
+    // the asked entries met. `mirror_images`: a flat mirror that its cell names is told from the other sharp turns, and
+    // no pair speaks of it.
+    void add_turned(World& world, const Region& region, const GazeCounts& counts, const TurnedPairs& pairs,
+                    bool mirror_images, const FromLamps& light, Sources* sources);
 
     // Its two parts: what comes to the in-entries (looks, connections, the sky), piece by piece, and after it what
     // the lines of sources without extent bring, which are aimed at all of the region.

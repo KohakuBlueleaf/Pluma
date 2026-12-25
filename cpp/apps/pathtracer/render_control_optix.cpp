@@ -131,7 +131,8 @@ static int program_main(int argc, char** argv) {
         "(a sample: %.4g)\n",
         batch_base.c_str(), samples, first_sample, s.seconds, s.launches, pixels * n / s.seconds, mean_all,
         mean_all > 0.0 ? error_all / mean_all : 0.0, mean_all > 0.0 ? error_all / mean_all * std::sqrt(n) : 0.0);
-    std::printf("batch cut: %.3e of the camera weight absorbed by the stop of the sharp chains (%.6g over %llu paths); "
+    std::printf("batch cut: %.3e of the camera weight absorbed by the stops of the sharp chains and of the "
+                "lines between uncovered points (%.6g over %llu paths); "
                 "dropped branches' weight "
                 "%.3e; segments a sample %.2f\n",
                 s.paths > 0 ? s.cut / static_cast<Real>(s.paths) : 0.0, s.cut, s.paths,

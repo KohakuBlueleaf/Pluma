@@ -20,8 +20,8 @@ Each of these is a refusal the code makes where it is met.
   Three things are without it: the gaze refuses the scene (a collision of the line-built kind writes no row), the kind
   of cell that is a medium alone (`frontend/medium`, made by the program `fog_kind`) has no source, and the reference
   path tracer's light particles do not start in an emitting medium. In the line-built kind the read's paths go on
-  through the medium by lines, so its cap of 8 events (`me`) takes light where glass stands in a fog: 4 to 10 % through
-  a glass ball, by colour (within .7 % with `me=0`).
+  through the medium by lines, so a cap on its events (`me`) takes light where glass stands in a fog: with 8 of them 4 to
+  10 % through a glass ball, by colour, and .7 % at the most without one, the default.
   In the formula kind a box of the medium that an open surface cuts (a plate, a thin sheet: no closed solid) has one
   state on both sides of it, so light collided above a plate is scattered under it too. In a cell 2.45 high with .05 of
   fog under its plate and a sun above, the picture is 1.5 % too dark at 8 to 32 bins; with .001 under it, .05 % at 8
@@ -32,6 +32,12 @@ Each of these is a refusal the code makes where it is met.
   kind of cell or one module behind the contract, with its own identity.
 - **Cutting found scenes.** A scene comes with its regions; cutting a found scene into cells is not part of the
   algorithm.
+  What the cut must not do: let a cell, or a face that two cells share, lie on both sides of a thin wall that has sun or
+  sky on one side and shade on the other. A face knows the light by the squares it is divided into, and a square that the
+  wall crosses gives what falls on its outer part to its inner part too. It shows as an even, sky-coloured brightness in
+  dark rooms, strongest at the wall's foot; more squares lessen it and do not remove it. In the scene Sponza without its
+  outer walls the floor of the dark arcade was 2.0 to 3.7 times too bright by colour channel, and with squares half as
+  wide still 1.2 to 1.9 times. The walls of a building that stands in the open therefore lie on the borders of cells.
 - **A parallel source's lines.** The aim: the flux that every receiving face bin gets from a parallel source
   approaches the integral of the bin's projected measure, independent of any common rotation of the source's lattice.
   The first version only turns the lattice's two axes by a fixed irrational slope (`transport_binding.md`), which
@@ -135,6 +141,28 @@ The read takes one solution and makes a picture of it; what the solution does no
   pixels repeat the same broad integral, so they cost many times Flight's segments for the same smooth light.
 - **What it does not repair.** The scenes that are too bright or too dark in the mean (above) are so with every reader.
   The grain where glass touches a surface, and the unsteady value where few lines meet a small mirrored lamp, remain.
+
+## The gaze
+
+- **Whole areas flicker when the camera moves.** Every frame is solved from nothing, so its error is drawn anew. In an arcade of
+  the scene Sponza lit by six lanterns, a camera that goes 2.2 mm a frame changes the error of areas wider than some 12 pixels by .27 to
+  .42 levels of 255 (root mean square) with Quill, up to 4 levels in one place, and by .20 to .25 with Flight. Two causes are known.
+  Quill chooses its places anew from the grid of the pixels; and in the solve the number of connections from a face to the
+  lamps, the lamp and the piece that each of them takes follow the demand, so that one connection more gives nearly all of them another lamp. With the
+  places kept and the connections held fixed .05 to .07 levels are left with Quill. Flight has a rest whose cause is not known.
+- **Quill and what is small and bright.** What is smaller than one of its directions stands for and is not named is printed on
+  the surface as a faint spot or streak. In `reading_room` a row of bright dashes stands along the edge of the ceiling. Where a patch is lit by the
+  sun in part, a place close to it reads the mean of the whole patch, so the shaded thing beside it comes out too bright (a vault
+  behind a sunlit curtain 2.3 times).
+- **A little too dark where light comes by reflection alone.** `arcade` by Quill has .973 of the light of the reference, `reading_room` .993,
+  `hall` .995, `workshop` .999 and `blog_spheres` 1.000 (one frame each). Two causes are known and not mended: the solve's direction squares spread
+  the light a little at every cell that it crosses, and the mean reflectance of a textured patch is taken at the few points
+  where the builder's lines meet it (the floor of `reading_room` reflects 2.3 % too little so).
+- **`apart=rule`.** In the court of Sponza it ends with an error, "the waves of demand did not end"; with `privateblocks=0` it ends as it
+  should. In small closed scenes it can wash out a shadow (`blog_bleed`: the error of blocks of pixels is .059 in place of .028), which `price=0.1`
+  mends. In `hall` it costs 8 to 11 % more processors' time and brings nothing. It is off by default.
+- **The first frame of a scene** makes the matrices of the objects that it meets, and takes 1.4 to 1.9 times a later one in the
+  five rooms.
 
 ## The implementation
 

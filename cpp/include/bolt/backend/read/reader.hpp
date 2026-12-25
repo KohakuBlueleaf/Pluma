@@ -69,8 +69,9 @@ namespace bolt {
         class Lamps;
         struct Event;
     }  // namespace front
-    // How a solved field is observed, independent of the direction quadrature.
-    enum class ReadStrategy { RAY, FIELD, FLIGHT, HYBRID };
+    // How a solved field is observed, independent of the direction quadrature. QUILL is made in the frame of the gaze
+    // alone (backend/fused): Reader refuses it.
+    enum class ReadStrategy { RAY, FIELD, FLIGHT, HYBRID, QUILL };
 
     // The form of the gather's sum over the direction nodes (implementation 7.1.1), each a value of the key
     // `gform`, tested separately: POINT a node stands for the value along its centre (the form of the first
@@ -117,6 +118,14 @@ namespace bolt {
         // The draws of the broad part of a source at an event (`Source::toward_broad`, used where the sky has no
         // pencils): a power of two from 4 to 256, independent of g. The key `skyn` of the programs.
         int sky_draws = 16;
+        // The connections a camera event sends to a sun with a disc or to a lamp where its group, by lines of its own,
+        // finds the edge of a shadow in the light of that source (KnownLamps, `lamp_tile`); 1: no group tries. The key
+        // `partdraws`.
+        int part_draws = 16;
+        // Of so many draws of the sky in doubt that the events of a group will send, the group sends one line of its
+        // own to look where the sky is open (KnownLamps, `sky_side`); 0: none, and the draws go by the squares alone.
+        // The key `skylook`.
+        int sky_look = 8;
         // How an event takes the lamps with extent. 0: every lamp of the world, by its map or a connection. N: the most
         // it spends on them. Where the world has no more than N, every lamp as with 0; else those that span at least
         // `lamp_near` of the hemisphere so, and the rest of N (one at least) as draws from ReadInputs::lamps for all
@@ -129,6 +138,11 @@ namespace bolt {
         int lamp_tile = 8;
         // The rows of the grid of the sky's parts that they are asked for too; 0: the sky is not. The key `skyside`.
         int sky_side = 16;
+        // Whether those tiles are told of the lamps in flat mirrors, which an event then asks as it asks lamps; else a
+        // continued line has to come to them. And whether a lamp seen through a narrow lobe is asked by a connection
+        // too, where all cells allow it; else the lobe's line alone finds it.
+        bool mirror_images = true, lobe_lamps = true;
+        bool lamps_in_mirrors() const { return mirror_images && lamp_tile > 0; }
         // The most places that a camera event takes of the light no line finds (ReadInputs::unfound): a patch that has
         // more gives this many, drawn by strength; 0: all. The key `unfoundmost`.
         int place_draws = 16;
@@ -136,8 +150,9 @@ namespace bolt {
         int max_events = 0, max_steps = 0;
         // The most events a path of the READ has, counted from the camera's event (the key `me`): the last event is
         // read as any other and what it would have spawned is lost. Only the read's: max_events is the scene's and
-        // is shared with the solve, which this does not touch. 0: no cap of its own, the scene's bound.
-        int max_read_events = 8;
+        // is shared with the solve, which this does not touch. 0: no cap of its own, the scene's bound. (A path goes
+        // through a glass vessel by eight events.)
+        int max_read_events = 0;
         // The expansion of the read by look-up (7.1): how many integrating events the pixel's
         // weight is pushed through, by lines, before the solved values are read. 0: the row of the
         // camera's own event (the raster alone); 1: the g x g lines of the camera's event read the
@@ -183,6 +198,10 @@ namespace bolt {
         // The reconstruction at a part's edge: the held value (the comparison) or the limited linear
         // extrapolation (reconstruct.hpp).
         Reconstruction::EdgeMode edge = Reconstruction::EdgeMode::EXTRAPOLATED;
+        // Quill: whether the places bring the turned light too, and no event sends lines for it.
+        bool turned_by_places = false;
+        // Quill: the places bring the broad light of the sky as well, and an event that a place covers asks for none.
+        bool sky_by_places = false;
         // Sharp-branch sampling only; zero enumerates all branches.
         Real branch_target = 1e-3;
         // Optional predictor for the untouched primary diffuse integral only.

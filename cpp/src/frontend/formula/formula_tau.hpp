@@ -115,6 +115,8 @@ namespace bolt {
             // ends no state holds (booked to the sink), the arrivals the law was asked about,
             // and the law's leaving lines whose direction no square of the patch holds.
             // `law_draws`: the lines the law was asked to draw (its calls of `line`).
+            // (`lines_made`: of the lines those that this call made.)
+            long lines_made = 0;
             long lines = 0, probes = 0, crossings = 0, segments = 0, unplaced = 0, arrivals = 0, law_lost = 0,
                  law_draws = 0;
             // The response's mass by part: branches (lines), the wide density (the field's) and the
@@ -189,11 +191,37 @@ namespace bolt {
             Real matter_weight = 0.0, open_weight = 0.0, below_weight = 0.0;
         };
 
+        // The lines of a cell's elements, each with the two ends of its gaps, so that some elements can have more of
+        // them while the lines of the others stand and are only weighed again (docs/implementation.md 5.5 H).
+        class KeptLines {
+        public:
+            KeptLines();
+            ~KeptLines();
+            struct Asked {
+                long elements = 0, of = 0;
+            };
+            // The elements that lost more than this share of their measure in `tau` get twice the places a side, or
+            // twice the directions, when compute_tau is called with these lines again.
+            Asked ask(const Tau& tau, Real share, bool places);
+            // All lines stand at the next call.
+            void stand();
+
+            struct Lines;
+
+        private:
+            friend Tau compute_tau(const UnifiedCell&, const Scene&, Vec3, const PatchSet&, const std::vector<Piece>&,
+                                   const CellEntries&, const FormulaCounts&, const LobeBudgetFn*, const EventStartFn*,
+                                   KeptLines*);
+            std::unique_ptr<Lines> lines_;
+        };
+
         // `lines` is the line-built cell (its ray part is the law), `scene` and `world_origin`
-        // the scene and the world point of the cell's frame (the albedo at a point).
+        // the scene and the world point of the cell's frame (the albedo at a point). `kept`: the first call leaves its
+        // lines there, a later one makes only those anew that were asked for.
         Tau compute_tau(const UnifiedCell& lines, const Scene& scene, Vec3 world_origin, const PatchSet& patches,
                         const std::vector<Piece>& pieces, const CellEntries& entries, const FormulaCounts& counts,
-                        const LobeBudgetFn* lobe = nullptr, const EventStartFn* start = nullptr);
+                        const LobeBudgetFn* lobe = nullptr, const EventStartFn* start = nullptr,
+                        KeptLines* kept = nullptr);
 
     }  // namespace detail
 

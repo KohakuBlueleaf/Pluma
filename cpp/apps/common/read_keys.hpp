@@ -67,7 +67,8 @@ namespace bolt::setup {
         const std::string default_reader = legacy ? "rank" : "flight";
         const std::string selection = given.contains("reader") ? given.at("reader") : default_reader;
         const bool field = selection == "field";
-        const bool ray_rule = selection == "ray" || selection == "hybrid" || selection == "flight";
+        const bool ray_rule =
+            selection == "ray" || selection == "hybrid" || selection == "flight" || selection == "quill";
         const long default_push = lookup && !field ? reader.push : 0;
         const long push = given.contains("push") ? std::atol(given.at("push").c_str()) : default_push;
         std::string default_gather = "raster";
@@ -80,14 +81,15 @@ namespace bolt::setup {
         const bool split = lookup && push > 0 && gather == "split";
         const bool rank = lookup && push > 0 && (gather == "rank" || gather == "shared");
         const bool angular = lookup && push > 0 && gather == "angular";
+        const bool shortcuts = !given.contains("shortcuts") || given.at("shortcuts") != "0";
         return {
             {"out", 'w', BOLT_OUT_DIR, "where the files go"},
             {"tag", 'w', "", "added to the file names"},
             {"read", 'w', "lookup", "lookup | lines: the read"},
             {"solve", 'w', "standard", "standard | compressed: field iteration"},
             {"reader", 'w', default_reader,
-             "flight | hybrid | ray | field: observations of one solution (read=lookup); rank | direct: legacy "
-             "readers"},
+             "flight | hybrid | ray | field: observations of one solution (read=lookup); quill: render_gaze by=fused "
+             "alone; rank | direct: legacy readers"},
             {"chart", 'i', "1",
              "surface reconstruction of the readers field and hybrid: 1 enabled, 0 raw; flight takes 1 only"},
             {"spatial", 'i', text_of(reader.spatial), "reader=field only: 1 spatial reconstruction, 0 raw event row"},
@@ -149,7 +151,8 @@ namespace bolt::setup {
             {"lat", 'i', "1", "lines a pixel side: N x N regular lines a pixel (read=lookup)"},
             {"reps", 'i', field || split || rank || angular ? "1" : "4",
              "repetitions of the parts made by lines with a random number (read=lookup)"},
-            {"cammap", 'w', "raster", "raster | lines: the realisation of the camera's map (read=lookup)"},
+            {"cammap", 'w', shortcuts ? "raster" : "lines",
+             "raster | lines: the realisation of the camera's map (read=lookup)"},
             {"arrangement", 'i', "0", "1: SCENE is a hand-written arrangement (room_product, room_field_only, ...)"},
             {"compare", 'i', "0", "1: also the camera's map by lines and the identity against it (read=lookup)"},
             {"e", 'r', text_of_real(reader.e),
@@ -194,16 +197,33 @@ namespace bolt::setup {
              "where the world has no more, else the near ones, and the rest as draws by place among the others"},
             {"lampnear", 'r', text_of_real(reader.lamp_near),
              "with lampdraws: the share of the hemisphere a lamp must span to be taken for itself"},
-            {"lamptile", 'i', text_of(reader.lamp_tile),
+            {"shortcuts", 'i', "1",
+             "0: every key that leaves out a shortcut which a cell offers beyond its place, its geometry and its "
+             "operator is 0 where it is not given: lamptile, skyside, mirrorimages, lobelamps (and of by=fused "
+             "lobeless, privateblocks, passinpart); and cammap is lines"},
+            {"lamptile", 'i', shortcuts ? text_of(reader.lamp_tile) : "0",
              "the pixels a side of the tiles whose events share which lamps are seen whole and which not at all; 0: "
              "none is shared"},
-            {"skyside", 'i', text_of(reader.sky_side),
+            {"skyside", 'i', shortcuts ? text_of(reader.sky_side) : "0",
              "the rows of the grid of the sky's parts, twice as many columns, of which those tiles are told what they "
              "see "
              "of it; 0: they are not"},
+            {"mirrorimages", 'i', shortcuts ? "1" : "0",
+             "1: those tiles are told which lamps they see in flat mirrors, and an event asks for these as for lamps; "
+             "0: their light is found as by any other sharp turn"},
+            {"lobelamps", 'i', shortcuts ? "1" : "0",
+             "1: a lamp seen through a narrow lobe is asked by a connection too, where all cells allow it; 0: the "
+             "lobe's line alone finds it"},
             {"skyn", 'i', text_of(reader.sky_draws),
              "the draws of the sky at an event (skyd=0), beside a sun's own: a power of two from 4 to 256, independent "
              "of g"},
+            {"partdraws", 'i', text_of(reader.part_draws),
+             "the draws of a sun's disc or of a lamp at an event on the edge of its shadow, for which the tiles "
+             "(lamptile) "
+             "try by a few lines; 1: as elsewhere, and none tries"},
+            {"skylook", 'i', text_of(reader.sky_look),
+             "the draws of the sky for which a tile (lamptile, skyside) sends one line of its own to find the openings "
+             "that light comes through, where most draws then go; 0: none"},
             {"skyd", 'i', text_of(kind.sky_d),
              "the sky's lattice of parallel pencils: 2 D^2 directions (0: its lines)"},
             {"lp", 'i', text_of(build.l_p), "the builder's and the formula kind's regular lines a side"},
@@ -216,6 +236,10 @@ namespace bolt::setup {
              "1: each formula cell prints the measurement of its tables (row sums, furnace, pair gap, refused part)"},
             {"bsweeps", 'i', text_of(kind.lattice.balance_sweeps),
              "the most sweeps of the formula kind's balance of its tables"},
+            {"bloss", 'r', text_of_real(kind.lattice.loss_share),
+             "an element of a formula cell of which the balance refuses more than this share gets more lines"},
+            {"bmore", 'i', text_of(kind.lattice.loss_rounds),
+             "so often at the most: twice the places a side, then twice the directions, and so on (0: never)"},
             {"certify", 'i', "1",
              "1: a formula cell certifies its plain diffuse surface points (Ability::DIFFUSE_SURFACE_POINT); 0: no "
              "certificate, the cell as it was"},
@@ -403,11 +427,11 @@ namespace bolt::setup {
     // later writer adds to the table is a read key unless it is listed here).
     inline bool is_frame_key(const std::string& k) {
         static const char* const names[] = {
-            "out",    "tag",     "ref",    "cam",     "kind",    "skyd",        "lp",     "ld",      "lu",
-            "ep",     "sources", "handon", "deposit", "breport", "bsweeps",     "bfine",  "certify", "order",
-            "tent",   "n",       "K",      "hm",      "lamp",    "lampd",       "rounds", "events",  "steps",
-            "stream", "eshare",  "edepth", "ejoin",   "emax",    "arrangement", "share",  "batch",   "diag",
-            "cost",   "compare", "solve",  "tc",      "nk"};
+            "out",     "tag",     "ref",    "cam",     "kind",    "skyd",    "lp",    "ld",          "lu",
+            "ep",      "sources", "handon", "deposit", "breport", "bsweeps", "bloss", "bmore",       "bfine",
+            "certify", "order",   "tent",   "n",       "K",       "hm",      "lamp",  "lampd",       "rounds",
+            "events",  "steps",   "stream", "eshare",  "edepth",  "ejoin",   "emax",  "arrangement", "share",
+            "batch",   "diag",    "cost",   "compare", "solve",   "tc",      "nk"};
         return std::find(std::begin(names), std::end(names), k) != std::end(names);
     }
 
@@ -448,9 +472,9 @@ namespace bolt::setup {
         const std::string read = rk.word("read"), arrival = rk.word("arrival"), cammap = rk.word("cammap"),
                           share = rk.word("share"), gather = rk.word("gather");
         const std::string reader = rk.word("reader");
-        const bool ray_rule = reader == "ray" || reader == "hybrid" || reader == "flight";
+        const bool ray_rule = reader == "ray" || reader == "hybrid" || reader == "flight" || reader == "quill";
         if (!ray_rule && reader != "field" && reader != "rank" && reader != "direct") {
-            std::fprintf(err, "reader is hybrid, flight, ray, field, rank or direct\n");
+            std::fprintf(err, "reader is hybrid, flight, ray, field, quill, rank or direct\n");
             return false;
         }
         if (ray_rule && (read != "lookup" || gather != "split" || rk.key("push") != 1 || rk.key("leaves") != 0)) {
@@ -461,10 +485,10 @@ namespace bolt::setup {
             std::fprintf(err, "reader=field needs read=lookup push=0 and no gather\n");
             return false;
         }
-        if (rk.key("chart") != 1 && reader == "flight") {
+        if (rk.key("chart") != 1 && (reader == "flight" || reader == "quill")) {
             std::fprintf(err,
-                         "chart=%ld is refused with reader=flight: it reads the scattered light alone, on the charts\n",
-                         rk.key("chart"));
+                         "chart=%ld is refused with reader=%s: it reads the scattered light alone, on the charts\n",
+                         rk.key("chart"), reader.c_str());
             return false;
         }
         if (rk.given("spatial") && reader != "field") {
@@ -581,6 +605,7 @@ namespace bolt::setup {
                                        {"ep", 0, 1000},
                                        {"breport", 0, 1},
                                        {"bsweeps", 0, 1000000},
+                                       {"bmore", 0, 8},
                                        {"bfine", 0, 100000},
                                        {"certify", 0, 1},
                                        {"order", 0, 100},
@@ -607,6 +632,9 @@ namespace bolt::setup {
                                        {"lampdraws", 0, 4096},
                                        {"lamptile", 0, 4096},
                                        {"skyside", 0, 256},
+                                       {"shortcuts", 0, 1},
+                                       {"mirrorimages", 0, 1},
+                                       {"lobelamps", 0, 1},
                                        {"gs", 1, 1000},
                                        {"unfounddirs", 1, 65536},
                                        {"dq", 1, 1000},
@@ -626,6 +654,14 @@ namespace bolt::setup {
         }
         if (rk.key("skyn") < 4 || rk.key("skyn") > 256 || (rk.key("skyn") & (rk.key("skyn") - 1)) != 0) {
             std::fprintf(err, "the key skyn is a power of two from 4 to 256: %ld is not\n", rk.key("skyn"));
+            return false;
+        }
+        if (rk.key("skylook") < 0) {
+            std::fprintf(err, "the key skylook is a count: %ld is not\n", rk.key("skylook"));
+            return false;
+        }
+        if (rk.key("partdraws") < 1) {
+            std::fprintf(err, "the key partdraws is a count of 1 or more: %ld is not\n", rk.key("partdraws"));
             return false;
         }
         if (rk.word("sources") == "rays" && rk.key("arrangement") != 0) {

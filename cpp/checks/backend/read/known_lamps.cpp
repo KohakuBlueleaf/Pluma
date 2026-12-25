@@ -3,9 +3,10 @@
 // middle of the lamp: at x the lamp is seen beyond -x. (a) A group left of the half shadow is told that the lamp is
 // hidden, one right of it that it is whole, one within it neither, and there is no other. (b) The light is that of a
 // quadrature over the part seen: to rounding and with no line where the lamp is whole or hidden, in the mean of the draws
-// elsewhere. (c) The same with a floor whose law is no Lambert's, against connections to every point. (d) All of it a
+// elsewhere, also of the more draws where the groups try for the edge of the half shadow. (c) The same with a floor whose law is no Lambert's, against connections to every point. (d) All of it a
 // thousand times as large makes the same claims. (e) Of more lamps than a list holds a few draws have the mean of a
-// connection to every one. (f) In a closed room whose walls all send radiance L each point of them takes albedo x L,
+// connection to every one, and so have those of an event that knows nothing, chosen among candidates. (f) In a closed
+// room whose walls all send radiance L each point of them takes albedo x L,
 // with no line.
 #include <algorithm>
 #include <array>
@@ -16,8 +17,8 @@
 
 #include "bolt/backend/carry/carrier.hpp"
 #include "bolt/backend/carry/source_index.hpp"
-#include "bolt/backend/read/front/known_lamps.hpp"
-#include "bolt/backend/read/front/lamps.hpp"
+#include "bolt/backend/read/front/lamps/known_lamps.hpp"
+#include "bolt/backend/read/front/lamps/lamps.hpp"
 #include "bolt/backend/read/reader.hpp"
 #include "bolt/core/keyed.hpp"
 #include "bolt/core/numerics.hpp"
@@ -129,7 +130,7 @@ namespace {
 
     // `roughness`: 0, a floor of Lambert's law. `gloss`: a metal, whose lobe is part of the event's response as where it is
     // wide to the cell's squares, seen along the mirror image of the lamp's middle.
-    Claims floor_and_board(Real roughness, Real size, bool gloss = false) {
+    Claims floor_and_board(Real roughness, Real size, bool gloss = false, bool tried = false) {
         const bool rough = roughness > 0;
         auto scene = std::make_shared<Scene>();
         scene->name = "floor, board and lamp";
@@ -168,11 +169,11 @@ namespace {
             }
         }
         const SourceIndex index(*world.carrier);
-        front::KnownLamps known(*world.carrier, &index, TILE, DRAWS, 0, 0);
+        ReadOptions options;
+        front::KnownLamps known(*world.carrier, &index, TILE, DRAWS, 0, 0, true, front::GroupTrials{tried ? options.part_draws : 0, tried, 0});
         known.learn(world.landings, SIDE, 1, SIDE * SIDE, nullptr);
         front::LampIndex lamps;
         lamps.index = &index;
-        ReadOptions options;
         options.arrival = ArrivalMode::CONNECT;
         options.g_direct = 1;
         options.lamp_draws = DRAWS;
@@ -181,6 +182,7 @@ namespace {
         Claims claims;
         ReadStats closed, drawn;
         Real apart_closed = 0, apart_drawn = 0, least = 0;
+        long in_part = 0;
         const std::vector<front::Landed>& events = world.landings[0].events;
         for (std::size_t k = 0; k < events.size(); ++k) {
             const front::Landed& at = events[k];
@@ -203,6 +205,7 @@ namespace {
             }
             const Vec3 x = (1 / s) * at.point;
             const bool known_all = whole || hidden;
+            in_part += known_all ? 0 : 1;
             if (!rough) {
                 const Light l = light_of(taken, at, &g, known_all ? &closed : &drawn, known_all ? 1 : STREAMS);
                 least = std::min(least, l.least);
@@ -231,6 +234,15 @@ namespace {
         hold("no light is negative", least >= 0, text);
         std::snprintf(text, sizeof text, "%ld lines", closed.connections);
         hold("whole or hidden: no line", closed.connections == 0, text);
+        if (!rough) {
+            const Real lines = static_cast<Real>(drawn.connections) / (static_cast<Real>(in_part) * STREAMS);
+            std::snprintf(text, sizeof text, "%.2f an event", double(lines));
+            if (tried) {
+                hold("in part, the edge found by a trial: sixteen lines", lines > 15 && lines <= options.part_draws, text);
+            } else {
+                hold("in part: four lines, though the lamp is the only one", lines == 4, text);
+            }
+        }
         if (!rough) {
             std::snprintf(text, sizeof text, "at most %.3g of the square of a node's side", double(apart_closed));
             hold("and the light of the quadrature", apart_closed <= 1, text);
@@ -282,7 +294,7 @@ namespace {
         const front::Lamps drawn(*world.carrier, maps, few, &lamps), every(*world.carrier, maps, all, &lamps);
         ReadStats stats, other;
         long closed = 0, whole = 0, part = 0, events = 0;
-        Real apart = 0, sum = 0, sum_every = 0, squares = 0;
+        Real apart = 0, sum = 0, sum_every = 0, squares = 0, apart_alone = 0, sum_alone = 0, squares_alone = 0;
         for (std::size_t k = 0; k < world.landings[0].events.size(); k += 23) {
             const front::Landed& at = world.landings[0].events[k];
             for (const front::LampGroup::Rest& r : at.group->rest) {
@@ -292,6 +304,11 @@ namespace {
             const Light l = light_of(drawn, at, at.group, &stats, STREAMS), e = light_of(every, at, nullptr, &other, STREAMS);
             const Real error = std::sqrt(l.error * l.error + e.error * e.error);
             apart = std::max(apart, std::fabs(l.mean - e.mean) / (error + numerics().check_legal_round));
+            const Light alone = light_of(drawn, at, nullptr, &other, STREAMS);
+            const Real error_alone = std::sqrt(alone.error * alone.error + e.error * e.error);
+            apart_alone = std::max(apart_alone, std::fabs(alone.mean - e.mean) / (error_alone + numerics().check_legal_round));
+            sum_alone += alone.mean;
+            squares_alone += error_alone * error_alone;
             sum += l.mean;
             sum_every += e.mean;
             squares += error * error;
@@ -305,6 +322,10 @@ namespace {
                       double(stats.lamps_drawn) / double(events * STREAMS));
         hold("few draws against a connection to every lamp",
              apart <= STANDARD_ERRORS && std::fabs(sum - sum_every) <= STANDARD_ERRORS * std::sqrt(squares), text);
+        std::snprintf(text, sizeof text, "at most %.2f standard errors, all events together %.2f", double(apart_alone),
+                      double(std::fabs(sum_alone - sum_every) / std::sqrt(squares_alone)));
+        hold("the same without a group, among candidates",
+             apart_alone <= STANDARD_ERRORS && std::fabs(sum_alone - sum_every) <= STANDARD_ERRORS * std::sqrt(squares_alone), text);
     }
 
     void furnace() {
@@ -355,6 +376,9 @@ namespace {
 int main() {
     std::printf("a floor of Lambert's law\n");
     const Claims one = floor_and_board(0, 1);
+    std::printf("the same, by a trial for the edge\n");
+    const Claims tried = floor_and_board(0, 1, false, true);
+    hold("the same claims", one.whole == tried.whole && one.hidden == tried.hidden && one.part == tried.part, "");
     std::printf("a rough floor\n");
     floor_and_board(1, 1);
     std::printf("a glossy floor\n");

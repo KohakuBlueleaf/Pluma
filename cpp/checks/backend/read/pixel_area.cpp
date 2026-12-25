@@ -1,11 +1,9 @@
-// A pixel cut among closed groups (docs/read_halves.md 4c): its regions fill it; which cells the lines of the pixel go
-// through, and in which order, by area against a lattice of lines; and what one group answers for an area against the mean
-// of its answers to the lattice's lines there.
+// The lines of a pixel among closed groups (docs/read_halves.md 4c): the cells that each goes through, and where it enters them,
+// against the same line followed from region to region; that no pixel that meets a group is left out; and the mean of what the
+// lines leave against a fine lattice of lines.
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
-#include <map>
-#include <set>
 #include <string>
 #include <vector>
 
@@ -19,7 +17,7 @@
 namespace {
     using namespace bolt;
 
-    constexpr int SIDE = 256;  // the lattice's lines a side of a pixel
+    constexpr int SIDE = 32;  // the lattice's lines a side of a pixel
     int failures = 0;
 
     void hold(const std::string& what, Real got, Real expected, Real allowed) {
@@ -49,11 +47,8 @@ namespace {
 
     class Rows : public Receiver {
     public:
-        void add(const Unknown& u, Colour w) override { sum[u.index] += w.x; }
-        std::map<int, Real> sum;
+        void add(const Unknown&, Colour) override {}
     };
-
-    using Way = std::vector<int>;
 
 }  // namespace
 
@@ -78,136 +73,69 @@ int main() {
         camera.width = 48;
         camera.height = 27;
         const PixelCutter cutter(carrier, camera);
-        Real filled = 0, ways_apart = 0, straight_apart = 0, row_apart = 0;
-        int cut = 0, alone = 0, borders = 0;
+        int cut = 0, missed = 0, apart = 0;
         std::size_t most = 0;
+        Real sum = 0, fine = 0, square = 0;
+        const Vec3 forward = normalize(camera.forward), right = normalize(cross(forward, camera.up)), above = cross(right, forward);
+        const Real step = 2 * std::tan(camera.fov_x_degrees * PI / 360) / camera.width;
+        // What a line goes through before it meets a body, and what the groups leave of it.
+        const auto followed = [&](Vec3 d, std::vector<PixelCut::Entered>* through) {
+            Vec3 from = camera.position;
+            int skip = -1;
+            CarrierHit hit;
+            Real weight = 1;
+            while (carrier.first_region(from, d, skip, 1, &hit) && hit.cell < 4) {
+                through->push_back({hit.cell, hit.face, hit.st});
+                Rows rows;
+                Line line;
+                line.carries = Line::Carries::RADIANCE;
+                line.face = hit.face;
+                line.st = hit.st;
+                line.direction = d;
+                line.weight = {weight, weight, weight};
+                const Answer a = cells[static_cast<std::size_t>(hit.cell)].rays.answer(line, rows);
+                weight = a.weight.x;
+                from = cells[static_cast<std::size_t>(hit.cell)].placement.to_world(a.point);
+                skip = hit.cell;
+            }
+            return weight;
+        };
         for (int p = 0; p < camera.width * camera.height; ++p) {
-            const auto pixel = cutter.cut(p % camera.width, p / camera.width, {});
+            const int i = p % camera.width, j = p / camera.width;
+            const auto toward = [&](Vec2 at) {
+                return normalize(forward + step * (i + Real(0.5) + at.x - Real(camera.width) / 2) * right -
+                                 step * (j + Real(0.5) + at.y - Real(camera.height) / 2) * above);
+            };
+            const auto pixel = cutter.cut(i, j, {});
+            Real mean = 0, all = 0;
+            for (int k = 0; k < SIDE * SIDE; ++k) {
+                std::vector<PixelCut::Entered> through;
+                all += followed(toward({(k % SIDE + Real(0.5)) / SIDE - Real(0.5), (k / SIDE + Real(0.5)) / SIDE - Real(0.5)}), &through) / (SIDE * SIDE);
+                missed += !through.empty() && !cutter.near(i, j) ? 1 : 0;
+            }
             if (!pixel) {
                 continue;
             }
             ++cut;
-            most = std::max(most, pixel->regions.size());
-            std::map<Way, Real> by_area, by_lines;
-            Real whole = 0;
-            for (const PixelCut::Region& r : pixel->regions) {
-                Way way;
-                for (const PixelCut::Entered& e : r.through) {
-                    way.push_back(e.cell);
+            for (const PixelCut::Way& way : pixel->ways) {
+                std::vector<PixelCut::Entered> through;
+                mean += followed(toward(way.at), &through) / static_cast<Real>(pixel->ways.size());
+                bool same = through.size() == way.through.size();
+                for (std::size_t k = 0; same && k < through.size(); ++k) {
+                    const PixelCut::Entered &a = through[k], &b = way.through[k];
+                    same = a.cell == b.cell && a.face == b.face && std::abs(a.st.x - b.st.x) + std::abs(a.st.y - b.st.y) <= numerics().check_two_level;
                 }
-                by_area[way] += r.area;
-                whole += r.area;
+                apart += same ? 0 : 1;
+                most = std::max(most, way.through.size());
             }
-            filled = std::max(filled, std::abs(whole - 1));
-            // The lattice, through the groups up to a depth where the pixel's own line stops.
-            Real passed = 0;
-            Rows rows;
-            bool hidden = false;
-            for (int k = 0; k < SIDE * SIDE; ++k) {
-                const Vec2 at{(k % SIDE + Real(0.5)) / SIDE - Real(0.5), (k / SIDE + Real(0.5)) / SIDE - Real(0.5)};
-                const Vec3 d = normalize(pixel->toward(at));
-                Way way;
-                Vec3 from = pixel->eye;
-                int skip = -1;
-                CarrierHit hit;
-                Real weight = 1;
-                while (carrier.first_region(from, d, skip, 1, &hit)) {
-                    if (hit.cell >= 4) {
-                        hidden = hidden || hit.cell == 5;
-                        break;
-                    }
-                    way.push_back(hit.cell);
-                    Line line;
-                    line.carries = Line::Carries::RADIANCE;
-                    line.face = hit.face;
-                    line.st = hit.st;
-                    line.direction = d;
-                    line.weight = {weight, weight, weight};
-                    const Answer a = cells[static_cast<std::size_t>(hit.cell)].rays.answer(line, rows);
-                    weight = a.weight.x;
-                    from = cells[static_cast<std::size_t>(hit.cell)].placement.to_world(a.point);
-                    skip = hit.cell;
-                }
-                by_lines[way] += Real(1) / (SIDE * SIDE);
-                passed += weight / (SIDE * SIDE);
-            }
-            if (hidden) {
-                continue;  // (what stands before a group is the pixel's own line's to say)
-            }
-            for (const auto& [way, area] : by_lines) {
-                ways_apart = std::max(ways_apart, std::abs(area - by_area[way]));
-            }
-            for (const auto& [way, area] : by_area) {
-                ways_apart = std::max(ways_apart, std::abs(area - by_lines[way]));
-            }
-            std::set<Way> met;
-            for (const PixelCut::Region& r : pixel->regions) {
-                met.insert(r.through.empty() ? Way{} : Way{r.through.front().cell, static_cast<int>(r.through.size())});
-            }
-            met.erase(Way{});
-            if (met.size() != 1 || met.begin()->back() != 1) {
-                continue;
-            }
-            // (A part of an area has the direction square of its middle line: a pixel that holds the border of two is left
-            // out, and counted.)
-            bool one_square = true;
-            for (const PixelCut::Region& r : pixel->regions) {
-                std::set<int> squares;
-                for (std::size_t k = 0; !r.through.empty() && k < r.polygon.size(); ++k) {
-                    const FaceGeometry& face = cells[static_cast<std::size_t>(r.through.front().cell)]
-                                                   .geometry.faces[static_cast<std::size_t>(r.through.front().face)];
-                    squares.insert(face_square_of(face.frame(), normalize(pixel->toward(r.polygon[k])), 8));
-                }
-                one_square = one_square && squares.size() <= 1;
-            }
-            borders += one_square ? 0 : 1;
-            if (!one_square) {
-                continue;
-            }
-            // One group alone: its answers.
-            ++alone;
-            Real left = 0;
-            Rows mine;
-            for (const PixelCut::Region& r : pixel->regions) {
-                AreaLines lines;
-                lines.weight = {r.area, r.area, r.area};
-                if (!r.through.empty()) {
-                    const UnifiedCell& c = cells[static_cast<std::size_t>(r.through.front().cell)];
-                    const FaceGeometry& face = c.geometry.faces[static_cast<std::size_t>(r.through.front().face)];
-                    lines.face = r.through.front().face;
-                    lines.eye = c.placement.to_local(pixel->eye);
-                    lines.forward = pixel->forward;
-                    std::vector<Vec2> polygon;
-                    for (const Vec2 at : r.polygon) {
-                        const Vec3 d = pixel->toward(at);
-                        polygon.push_back(face.coords(lines.eye + (dot(face.origin - lines.eye, face.normal()) / dot(d, face.normal())) * d));
-                    }
-                    lines.polygon = polygon;
-                    left += c.rays.area(lines, mine).x;
-                } else {
-                    left += r.area;
-                }
-            }
-            straight_apart = std::max(straight_apart, std::abs(left - passed));
-            Real a = 0, b = 0;
-            for (const auto& [k, w] : mine.sum) {
-                a += w;
-            }
-            for (const auto& [k, w] : rows.sum) {
-                b += w / (SIDE * SIDE);
-            }
-            row_apart = std::max(row_apart, std::abs(a - b) / b);
+            sum += mean;
+            fine += all;
+            square += (mean - all) * (mean - all);
         }
-        std::printf("from the distance %.0f: %d pixels cut, %d of them by one group alone within one direction square (%d hold a border), at most %zu "
-                    "regions\n", double(away), cut, alone, borders, most);
-        hold("  the areas of a pixel's regions, less the pixel", filled, 0, numerics().check_two_level);
-        // The lattice misplaces an edge by less than a row of its lines, and a pixel holds a few edges.
-        const Real lattice = Real(8) / SIDE;
-        hold("  the area by the cells gone through and their order, the largest gap", ways_apart, 0, lattice);
-        if (alone > 0) {
-            hold("  what goes straight through one group, the largest gap", straight_apart, 0, lattice);
-            hold("  the row of what it scatters, the largest gap over the row", row_apart, 0, 2 * lattice);
-        }
+        std::printf("the eye at %g: %d pixels cut, at most %zu groups on a line\n", double(away), cut, most);
+        hold("  lines that go through other groups, or enter elsewhere", apart, 0, 0);
+        hold("  lines that meet a group in a pixel that is told to be free of them", missed, 0, 0);
+        hold("  what the lines leave, over all such pixels, against the fine lattice", sum / fine, 1, 4 * std::sqrt(square) / fine);
     }
     std::printf("%d failed\n", failures);
     return failures == 0 ? 0 : 1;

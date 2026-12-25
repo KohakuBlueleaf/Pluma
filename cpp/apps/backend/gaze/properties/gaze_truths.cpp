@@ -481,6 +481,8 @@ static int program_main(int argc, char** argv) {
                 for (UnifiedCell& cell : traced) {
                     if (c.by_lines) {
                         cell.rays.kernel = nullptr;
+                        cell.rays.kernels = nullptr;
+                        cell.rays.by_cosine = nullptr;
                     }
                     pointers.push_back(&cell);
                 }

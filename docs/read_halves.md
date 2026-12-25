@@ -233,6 +233,236 @@ hangs on where the lines of a lattice of 48 fall.
 - The readers that still go by `Reader::run` with lines at the camera event (Hybrid, `rank`, the split with leaves) are
   not repaired.
 
+## 3b. Who brings a lamp's light by turns
+
+A lamp with extent can be met by a line, and it can be asked from the event or from its own side. A path from the lamp to
+the first broad surface is told apart by what turns it on the way, never by what a line happens to hit
+(`front::Way`, `front/way.hpp`):
+
+| way | turns | who brings it |
+|---|---|---|
+| `STRAIGHT` | none; a sharp surface or a pane that sends a line on unturned is none | `D`, the event's connection |
+| `ONE_FLAT_MIRROR` | one perfect flat mirror that its cell names | the event, from the lamp's image ([`implementation.md`](implementation.md) 7.1), where its group is told of images; else its lines |
+| `SHARP` | sharp ones in any other way: a curved mirror, clear glass, two and more | the lamp, where the frame sends its lines (3c); else the event's continued lines |
+| `ONE_LOBE` | one through a lobe with a width and nothing else | the lamp, as for `SHARP`; else the event's lines and what they ask of the lamps through the lobe |
+| `BROAD` | through a lobe with a width in any other way | the event's continued lines |
+
+A line carries its way from the event it left, and a new broad event begins it anew. What turned it is asked of `carry/sharp_turns`. It leaves out the emission of the lamps
+that are asked by their images where its way is `ONE_FLAT_MIRROR`; both sides ask `MirroredLamps` which mirrors and which
+lamps those are. The sky, a sun, and a lamp that is no even polygon have no image here. `T` stays the same integral.
+
+The image is a shortcut: a cell offers it by saying which flat mirrors it has (`Ability::FLAT_MIRRORS`), and nothing rests on it. Without it
+(`mirrorimages=0`, or no groups) there is no `ONE_FLAT_MIRROR`: such a mirror is told by its answer alone, one line and no width, and is
+`SHARP` as any other turn.
+
+## 3c. The light of a lamp by sharp turns, from the lamp
+
+A lamp with an extent can be met by a line, but by way of a ball of chrome or glass it is met rarely: its image there
+spans a thousandth of the hemisphere and less, an event sends `g x g` lines, and one that meets it stands for hundreds of
+events that did not. The picture shows single white points where the light is even. The integral is the same from its other
+end, and from there it is smooth: a line from the lamp always lands. So this part of `T` is brought from the lamps. What
+`T` is does not change.
+
+**Who brings what is settled by the path, never by a hit.** A path from a lamp by one turn or more, *all of them sharp* (a
+mirror, clear glass, a passage that turns the line), to the first event with a width is the lamp's to bring, but for the way by
+*exactly one perfect flat mirror* where the events have the lamp's image in it (3b); and where points
+can be taken of all that the lamp's surfaces emit (`Source::gives_points`). An event has a width where its response has a
+density: a kernel, or a slot with a `line_kernel`. All else stays with the event: what comes by its images, by a
+lobe with a width and any other turn beside it, from the sky, from a lamp that gives no points, and what a medium emits. Both sides say it by the
+same words, `front::Way` (`read/front/way.hpp`), and ask one place what turned a line (`carry/sharp_turns`). The lamp's is the way
+`SHARP`:
+
+- the walk from the lamp ends at the first event with a width and lays there what has come by the way `SHARP`. A flat mirror it
+  goes on from, for what a second turn makes of the light;
+- a line of the read that has left an event which is given this light, and whose way since is `SHARP`, leaves out the surface of a
+  lamp that gives points (`from_lamp`). The events that are given it are the camera's. One may be left by its field law or by a lobe of its own: the light from the lamp meets its whole response, broad and narrow.
+  After a lobe at any later event the line keeps what it meets.
+
+**By one lobe with a width** the light comes from the lamp in the same way, `ONE_LOBE`, unless the frame leaves it out (`turnedlobes=0`). A rough ball shows a wall a small highlight that one
+line in thousands meets, and to ask the lamp from there helps only the line that got there. A sheet takes *one line of the lobe*, with the same two
+numbers for all its corners, as if it were a sharp turn, and ends at the next event with a width. So its tiles lie beside each other as those of a mirror do,
+and no tile draws for itself. The width of the lobe comes from the sheets: each point of the lamp takes another line of it, and their numbers
+lie evenly (`take_lobes`). Its weight is what the cell says of that line, so the mean is right. How many points there are goes by how far another line
+of the lobe lands, as by how far the lamp's part does (below).
+
+The lines of the events leave this light out twice over: the lamp they hit after the lobe, and what is asked of the lamp at the lobe
+(`Lamps::slot_light`). Every event behind the lobe of a camera's event is given the lamps' light itself. Where a line came to it straight from the
+first one's lobe, what its own lobe sends there is of the way `ONE_LOBE` to the first, and is left out as well (`Packet::lobe_after_lobe`).
+
+**A source without extent** (a point, a spot, a sun with no width) can be met by no line, so an event connects its lobes to it
+(`Lamps::through_slots`). A line of the event before that reaches a narrow lobe by chance finds a glint there: a white point, or, where a place
+takes the line for many events, a soft bright patch on a wall. So its light by one lobe comes from its side as well (`turnedbare=1`), and `through_slots` leaves it out by the
+question that `slot_light` asks, at the same two places: `TurnedPairs::has_bare(source, cell of the lobe)`, where the line came straight from an event that is given the light.
+
+- It has one point, so all evenness comes from the lobe: it has `turnedmost` x `turnedmost` sheets (`add_bare_sheets`), which share its light and take a line of the lobe each. Their tiles part the directions of the
+  point or the spot, or the plane across a sun; the power of a tile is the law of the source summed over 4 x 4 parts of it.
+- How wide a sheet's light is spread is the lobe's width alone. Where the second line that measures it lands on another cell it is the angle between the two times the way.
+- The rule of specks needs what a lamp with an extent has of its own, the radiance that a line finds. Here the lobe makes it: the irradiance across the light times the lobe's density, times the
+  cosine of the arrival over that of the way on, times what the lobe takes (`TurnedLight::Landing::seen`).
+- *Which part of a lobe is a line, the event says.* A cell holds a lobe as lines or in its row by how wide it is as seen from where one asks, so the same way may be a line
+  from the wall and none from the source, as for metal of roughness .25. The sheet's light goes on by all of the response, and from where it lands a line is sent back to the lobe: of the light the part is laid that this line would
+  connect (`Walk::connected_part`). The rest is in the row. With the source's own word in its place a quarter of the light was missing by a copper pot in `workshop`, the most of it on a board with holes.
+- A line alone is laid over four times the width of its tile, also past the edge of its surface, where nothing has it. In `workshop` this light is .07 +- .03 % of the picture less than what the lines of Flight's events
+  connect, all of it by the board and the wall round it. To lay a line alone narrower at an edge brought back .02 % and made the strokes on the board twice as strong; tiles 25 times as small brought back .03 %.
+- **The solve gets nothing of it**: the source's own lines bring it there, through lobes too ([`gaze.md`](gaze.md) 7).
+
+*Not brought, and who has it:* its light by a sharp turn first, which is the unfound light (3a); by two lobes or by a lobe and a sharp turn, which the lines of the events connect as before; by a lobe too wide to be a line, which is in the row of its
+cell; that of a sun with a width and of a spot wider than a hemisphere (`Source::unmapped`), which lines can meet; and that of a pair whose glints the rule of specks lets pass.
+
+A path that the lamp's side does not follow to its end (the most events, the weight's cut) is missing; both ends have such bounds.
+
+**One point of a lamp is a source without extent**, with the cosine law, for its part of an emitting piece. It has a sheet
+of tiles over the rectangle round each cell that may turn light, as the sources of 3a have, and a sheet's light is that whose
+first event is in its cell. Neighbouring tiles share their corners, so on one smooth surface the tiles of one point land beside
+each other with no gap and no overlap. The points are the middles of `n x n` equal parts of the piece. Not a point of its own
+for each tile: neighbours would then land apart, in blotches. Not a drawn point either: with the tiles of all points in
+step, eight drawn points missed the light in the middle of the wall below by 8 and 4 % (20 and 60 tiles), eight middles by 3 and
+2 %. And the tiles of the points are set off against each other, so that the steps from tile to tile do not fall together:
+then the middles miss it by .2 %.
+
+A line leaves the lamp's surface as one of its own emission does, from the event or the face that the cell names for the point
+(`EmitterGroup::leaving`). From the bare point it would meet that surface again wherever rounding puts the point behind it: in a scene that
+stands askew half of this light was lost so.
+
+**A tile** is sent by its four corners and by a line of its own, drawn in it (`carry/turned_light`). Its corners alone say what is done
+with it, its line whether there is light: then a tile's light is right in the mean, whatever is smaller than the tile. (Were its
+own line asked whether to divide it, a small mirror that a line in ten meets would lose nine tenths of its light.) At each event:
+
+1. the corners met the same (the same cell, as many sharp slots, a width or none) and where that is on one surface, over
+   which the light is spread evenly: the area at one corner is no more than 1.1 times that at another. The light is laid between
+   them, and goes on by every sharp slot. A slot that carries little goes on by a draw, one for the whole sheet: a faint branch has
+   fewer points of the lamp, and each of them covers all it reaches;
+2. else the tile is divided into its quarters, as often as its sheet allows (below) and while it carries more than an undivided
+   tile of the last level would. The quarters are followed the way their tile came, and only for what is not laid yet. A tile
+   wider than a quarter of the cell none of whose corners meets the cell is divided too, for the cell may stand between them;
+3. what is left at the last level is the line's. Four lines are sent round it, as far off as the tile's corners are from its
+   middle; one that goes another way there is sent half as far off, and so on to an eighth, and so are all four where the light
+   folds over between them. Between them the light is laid. Where that fails nothing says how wide it lands: it is laid over
+   four times the width the tile would have after as long a straight way. So wide it is a faint error and no spot, and never a point.
+
+**A tile is spread by what its point stands for.** A point of the lamp stands for a part of it, and a line of a lobe for a part of
+the lobe. Where the light gathers, a tile lands narrower than these parts would move it, and each sheet would be seen by itself: streaks and
+spots in place of one soft patch. There the light of a tile, even on a parallelogram, is folded with its movement along either side: it is even in
+the middle and falls to nothing over the border (`TurnedBeam::fall`). The sum is the tile's own, and tiles that lie beside each other still add up to even
+light. Three more lines measure the movement. Two start at the ends of the lamp's part and are aimed at the same place of the first surface; one takes another line of the lobe,
+and of what it is moved by, a sheet's part is one over the root of the number of points. A tile gathers where it is narrower, across its way, than it was at
+its first event. Elsewhere the tiles beside each other are the better cover and stay as they landed: neighbours that do not land alike are no
+parallelograms of one grid, and all of them spread missed 36 % of the light by two flat mirrors in the middle of a floor.
+
+The light of a line alone has no tile beside it that would share its border, so its edge would always show. It is spread too, by its movement and by its own width at the least.
+
+*It is spread no farther than the surface goes on.* A line beside the tile's own, of the same direction, is sent into the cell through each of the four
+corners; where one of them does not land there, the spread is halved, down to an eighth, and then the tile stays as it was. Without this the rim of the wall
+of `check_turned_light` lost 5 to 15 % of its light to the air beside it. That a third thing stands before a corner is not asked. (Nor may such a line start in the air a little before the surface:
+the place can lie in the region of another cell, and a walk begins in none.)
+
+**Whose light, and how many tiles** (`fused/turned_lines`). A lamp and a cell that turns its light first are a **pair**. The lamp's side
+brings all the light of some pairs and none of the others', which stays with the events' lines. A line of the read knows the pair of what it
+meets: the lamp, and the cell of its last event before it. So nothing comes twice and nothing is left to nobody, whichever pairs
+are taken (`carry/turned_pairs`). What a camera's line meets so behind an event's own lobe is met before the pairs are known; the landing
+notes it as undecided, and it is left out or not when the record is served.
+
+- *Which pairs are taken* is told by the specks they would leave. One line of an event that finds a lamp of radiance `L` by turns that let `T`
+  through brings `L T / N` times the event's albedo, `N` the lines of a pixel's events; the place has `E / pi` times the same albedo, `E` the irradiance of its cell by
+  the sources. Is the first over the second no more than `turnedspeck` (a half), it is grain, and the events may keep it. Else it is a speck, and the light
+  `F` that a pilot of the pair brings there says how many: a line finds the lamp with the chance `E_p / (pi L T)`, `E_p` what the pair adds to the irradiance,
+  so of a cell of the area `A` with `n` pixels it is `N n F / (pi A L T)` lines, each way through glass by itself. A pair that leaves specks in
+  more than `turnedfound` (1 in 200,000) of the picture's pixels is taken. By this the hall's mirror and two lamps leave 272 and 161 specks and
+  a bottle in `workshop` 6 to 9. Neither what a pair brings to the whole picture nor the demand on its cell says it: what the entries' lines find by way of
+  a mirror passes no demand through the mirror's cell, and the hall's mirror, with 1,710 white points, was worth .004 of a line there.
+- *What a pair is worth* says how many tiles it has. It is counted in lines of section 7 of [`gaze.md`](gaze.md): the demand on the in-entries of the cell
+  over the line price, times the share that this pair's light, come on by turns, has in all lamps' light that reaches the cell. The demand is there before
+  any light (`gaze::lines_to_turn`). The share is told by the same pilot, one point a piece and 4 x 4 tiles, whose light is not kept: a lamp behind
+  a wall takes no share from one that is seen. The light by sharp turns and that by one lobe are pairs of their own.
+- *Which pairs have a pilot* is asked of the lamps' index: for each cell from the brightest branch on, by the bound of what
+  it can send there, until all that is left could not be worth a millionth of a line. And a pair whose light, all of it laid where the picture has the
+  most pixels for the surface and by four ways, would leave too few specks has none.
+- *Points* a side of a piece: so many that the part of each moves the light by no more than `turnedmoves` (a half) of the
+  width that a quarter of the cell lands with, as the pilot saw it; at least `turnedpoints` for a lamp of two pieces, fewer for one of many,
+  whose pieces are points enough; at most `turnedmost`. A pair worth little has no fewer: with one point a piece the light by the hall's mirror
+  had hard outlines on the pavement and the counters, in the mean of many pictures too.
+- *Tiles*: the lines the pair is worth, shared by its pieces and their points, one a sheet at the least. Where the light is not even they are
+  divided until the smallest stands for `turnedsmallest` (a half) of a line, and in any case until the cell has one for each nine of the specks. The tiles of a
+  lobe stand for four times as much. With a fifth in the place of the half `blog_spheres` sends twice the lines, and the line of light under its glass ball
+  is .061 off its mean in place of .074. A line alone that carries less than .07 of its tile's light where it lands is laid by the way it came, with no lines round it:
+  in the bottles of `workshop` that was half of all answers, and the picture stays as it was.
+
+All of these are ratios; no length is asked.
+
+**What an event is given** (`carry/turned_beams`). The beams are kept as they landed, in an index of space, and not by patch: a
+patch of the floor below is wider than the bright line under the glass ball. An event asks for those over its place. Each gives its flux over its area
+across the light, from the direction there between its corners', and the event answers with its whole response; a matt
+one, which answers by the cosine alone, is asked once for their sum. That needs no solution, so it is done when the record is served. The solve takes the same light where the tiles' own lines landed ([`gaze.md`](gaze.md) 7).
+Neighbours ask for the same beams, so a group of events on one plane ([`implementation.md`](implementation.md) 7.1) fetches those over its rectangle once
+and its events try them alone (`front/group_beams`). Where the rectangle reaches into as many leaves of the index as it has events, or would
+name as many beams as a leaf does, each event asks for itself: the light under a glass ball is thousands of beams on a few pixels.
+
+**A source without extent held against the law** (the same check): the plate of rough metal under a point, a spot and a sun, a board beside them. With 512 sheets the board's mean is within 1 % of the
+law, and for roughness .2 to .27 of that part of it which lines from the board connect; with 128 sheets one draw of the lobe's lines is 1 to 3 % off, with 32 up to 14 %.
+
+**Held against a quadrature** (`checks/backend/lamp/turned_light`): a mirroring ball of radius 1 at the origin, a lamp and a wall of side 1
+that face down at (-1, 0, 3) and (1, 0, 3), radiance 1. In the wall's middle the irradiance is .003744279, in its mean .003678878.
+
+| points a triangle, tiles along the ball | lines | middle | light on the wall |
+|---|---|---|---|
+| 2 x 2, 20 | 55,665 | -.2 % | -.1 % |
+| 2 x 2, 60 | 265,981 | -.2 % | +.4 % |
+| 4 x 4, 60 | 1,061,921 | +.1 % | +.0 % |
+
+By two flat mirrors over a floor the light in its middle is that of the lamp unfolded in both, to .05 %; by one under a matt board to
+.01 %, and to .4 % at the worst where that scene is turned and moved in 24 ways. Where the events have the lamp's image nothing is laid.
+
+By a ball and by a plate of rough metal (roughness .1 and .2) in the place of the mirrors, against the metal's law summed over the ball or the plate and
+the lamp, with 192 and 128 sheets: the mean over the wall's middle is .5 and .3 % off, the board's .5 and .9 %, and a place of them 3 % and 1 %. With 12 sheets by
+the ball it was 8 and 12 %.
+
+*Why 1.1.* The edges of a tile are straight, so of light with a bent outline a coarse tile leaves out the rim and lays that light within. By a
+ball of clear glass on a floor, with 2 in the place of 1.1, all the light of the spot was there (1.0002 of a quadrature from the floor), but its
+outermost band had .935 of what is due, and beside the ball that band is all one sees. With 1.1 it has .990, and .999 with three times as many
+tiles along the ball. To spread the light within a tile by its corners' areas, and not evenly, changed the band by .002 alone.
+
+**In the scenes** (960 x 540, `normal`), 8 streams, against the same frame with this light left to the lines of the events
+(`turnedpoints=0`). A white point is a pixel over one and a half times the median of the 7 x 7 round it; the gold ball is left out.
+
+| `blog_spheres` | by the events' lines | from the lamp |
+|---|---|---|
+| white points in a frame, all | 2399 | 1068 |
+| on the red wall, the back wall, the green wall, the floor in front | 141, 360, 147, 379 | 11, 136, 115, 69 |
+| the picture's mean over the path tracer's | -.59 % +- .36 | -.63 % +- .35 |
+| the same frame's mean, one against the other | | -.04 % +- .02 |
+| the patch of light on the floor at the right, its mean against the other's | | -2.8 % +- .8 |
+| the bright line under the glass ball, the same | | -3.3 % +- 2.0 |
+
+Every white point that is left on the walls and on the floor comes by the lobe of the gold ball: with that light taken out as well there
+is none. The bright line under the glass ball and the small image of the lamp that the chrome ball throws onto the gold one stand
+whole in every frame, where a frame had single points before.
+
+In `workshop` ten pairs, the lamps with the bottles, are taken of 42 tried. This light made 39 white points in a frame and makes none now;
+it is .016 % of the picture. The events' lines bring .011 % of it, for they end after 8 events (`me`) and a bottle takes four each way
+through; with 32 events they agree. `arcade`, `reading_room`, `hall` and `district` have no such pair, and their pictures are the same
+to the bit: the first two have a sun, a sky and a lamp that gives no points, the last two nothing that turns light sharply before what is seen.
+
+| | lines | their seconds | the second frame |
+|---|---|---|---|
+| `blog_spheres` | 279,000 | .5 | 3.6 to 5.8, by the machine's load |
+| `workshop` | 88,000 | .5 | 6.9 to 7.3 |
+| `hall` | 0 | .003 | |
+
+Beside the lines the events ask for the beams over them, 35 each in `blog_spheres`: .5 s on 20 threads.
+
+The Ray read and the Quill read take this light by the same call, with the same effect on the points. Of Quill's 2.4 million lines for `T` in
+`blog_spheres` 662 then still meet a lamp, all by a lobe; of 2.1 million in `workshop` 104, and 4,311 bring the light of a point through a
+lobe; in `hall` none of 2 million brings anything. In `arcade` 118,000 of 2 million do, nearly all of the sky or the sun by a lobe.
+
+**What is not there.**
+
+- *A lobe with a width.* What of a lamp comes to a wall by the gold ball stays with the events' lines, and their white points with it.
+- *The place where the light folds over* has streaks: the patch at the right of the floor is there in its place, but stands out by
+  1.14 of the floor round it, where the path tracer has 1.20 and 8 x 8 points with 6 levels 1.20.
+- *The full solve* and the gaze followed by a read do not use it: there the lines of the events find this light as before.
+- *Lamps that send their light by lines of their own* (`Asset::emits_by_lines`: the shaded lamp of `reading_room`) give no points, and the
+  sky gives none.
+
 ## 4. The record
 
 One record holds the lines of a picture, or of any range of them. Everything is in the order in which
@@ -329,9 +559,12 @@ weight, and the terms of the wide law.
 | share | operation | half | as Ray? |
 |---|---|---|---|
 | `D` | the lamps, the sky and the narrow sources at the event: closed forms where a lamp is seen whole, maps and connections | A, `serve` | the same call |
+| the sky through a narrow lobe | by the line that goes on, or, where it would outweigh the event's straight light, along the lines of the lobe's lattice, and the line leaves it out | A, `serve` and `sky` | the same call |
 | `D` | the emission met without a turn: by the camera's line; the continued lines leave it out | A | the same rule |
 | `T` | the light no line finds: the response toward its places, or the event's row on it | A asks, B reads the strengths | the same call |
-| `T` | `g x g` continued lines: emission after a turn, sources without extent through a lobe; the end is the next broad event | A, `serve` | the same lines; of a lobe's lattice one line goes on at every event |
+| `T` | the images of lamps in one flat mirror (3b), drawn among the event's lamps in part | A, `serve` | the same call |
+| `T` | the lamps' light by the way `SHARP`, where it comes from their side (3c): the response toward the beams over the event | A, `serve` | the same call |
+| `T` | `g x g` continued lines: emission after a turn but for those images and that light, sources without extent through a lobe; the end is the next broad event | A, `serve` | the same lines; of a lobe's lattice one line goes on at every event, picked by its weight |
 | `C` | the event's question, else its row, on the scattered light by `S` | A keeps it, B answers | Ray reads no row there |
 | calibration | the rows the first stratum's line meets (media on its way, its broad end), weight `g^2` | A keeps them, B reads them | one line's rows where Ray keeps all |
 | calibration | the nodes, their trust, `C'` | B, over all lines of a repetition | Ray has none |
@@ -428,26 +661,105 @@ three. The pictures are equal to rounding but at the events by the Ray rule, 0 t
 take another line of a lobe's lattice. No count of operations is above that read's.
 `checks/backend/read/flight_halves` holds the readings of a record apart.
 
-## 4c. A pixel as an area, where light passes a cell in part
+## 4c. A pixel as a bundle of lines, where light passes a cell in part
 
 A closed group of cells ([`cells.md`](cells.md), "The group") lets a share of every line through and says what the rest is on the mean. A pixel
-that holds the edges of several such boxes cannot be answered by one line: which box the line meets is chance. So there the pixel is an
-area (`backend/read/pixel_cut`):
+that holds the edges of several such boxes cannot be answered by one line: which box the line meets is chance. So there the pixel is a
+bundle of 8 x 8 lines (`backend/read/pixel_cut`), as many as a group has places on a side, a lattice with a shift of the pixel's own:
 
-1. **What stands before it.** The line through the middle of the pixel is followed past all closed groups to the first thing beside them that
-   stops or turns it. Groups behind that are not seen by the pixel.
-2. **The cut.** The square of the pixel is cut by the faces of the groups' boxes that look at the eye: convex polygons cut by the planes
-   through the eye and an edge, exactly, on the picture. All lines of a region go through the same faces, in one order, for two regions of space
-   do not cross. The areas of the regions are together the pixel's. No line is sent for this.
-3. **The answers.** Every region asks its groups from the front to the back (`RayPart::area`), each with what the last has left. A group gives
-   what goes straight through and one row, both the mean over the area: it divides the polygon by the places of `tau`. The rows stand in the
-   record like those of a medium and ask the solve like any.
-4. **What is left goes on as one line**, from a place of the pixel drawn in proportion to what is left there, with the whole of it, and passes
-   the groups that have answered. It is right in the mean; how much it scatters from one run to the next is that of one line a pixel on whatever
-   stands behind.
+1. **Each line goes by itself** from the eye through the closed groups it meets, and through what takes nothing of it, until anything stops, turns or
+   weakens it. A group behind that is no matter of this line.
+2. **The answers.** Along a line every group gives its share `tau` for the place and the direction the line enters by, and the shares are multiplied
+   along the line, not as means over the pixel: gaps that stand behind each other stay behind each other. What a group sends by itself is
+   added, and the row of what is scattered. The rows of all lines on one group are one row of the pixel, which stands in the record like that of a
+   medium.
+3. **What is left goes on as one line**, one of the 64, drawn in proportion to what each has left, with the whole of it, and passes the groups that have
+   answered. It is right in the mean; how much it scatters from one run to the next is that of one line a pixel on whatever stands behind.
 
-Within a region the shares of two groups one behind the other are multiplied as means, and a part of the polygon has the direction squares of its
-middle line: a pixel is far narrower than a square, so few hold the border of two. A pixel that meets no closed group is as before, bit by bit.
+What this leaves out: `tau` is a mean over a direction square, and the eye looks along one direction. A lamp behind a swarm of bodies in rows
+came out at .92 +- .03 of its light with 8 x 8 squares (32 streams) and at .96 +- .03 with 32 x 32 (21 streams): a little too dark, and
+whether by the squares is not settled. A pixel that meets no closed group is as before, bit by bit.
+
+## 4d. Quill: places on the surfaces look out
+
+The Quill read (`reader=quill`, in the fused frame alone) is `L(x) = D(x) + T(x) + unfound(x) + Q(x)`. `D`, `T` and the light no line
+finds are Flight's (4b), by the same calls. `Q` is all light with a broad event behind it. No pixel sends a line for it: some of the events where
+the beams landed are *places*, each looks out once along many directions on the solved light, and every event reads the places near it.
+
+**A place looks out** along `M = quillside^2` directions, a rank-1 lattice of the square with one shift for the whole picture, taken to the
+hemisphere by the cosine (`square_direction`) in a frame that is a function of the normal alone: the least turn that takes one fixed axis to it. All places
+of a plane so look the same way with the same numbers, and what error the directions make is a tint and not grain. A line goes by the walk of a
+continued line, through passes and sharp turns, to its first broad event, and brings `L_j`, the solved light of that event's row. Emission and sources it
+meets before are `D` or `T` and are left out. Of a lobe's lattice one line goes on, and of the branches of an event, what a clear surface reflects and what it lets through, one as well, but at the first event that parts the line: drawn by its weight, it stands for all of them, with the same number for the same direction of all places. (Were one drawn at the first surface too, a weak reflection would stand for the whole direction now and then, and print a pale spot beside a glass.) (Behind a row of bottles a direction that parts at every surface became a hundred lines.) Its first broad event, or an emitter that ends it, is at the distance `l_j` along its way; a
+line that leaves the scene has none. `1 / h = (1/M) sum_j 1 / l_j` is the place's own harmonic mean distance.
+An open sky says nothing of what stands beside, so it is bounded by what the others see: `H_i = min(h_i, h_j + |x_i - x_j|)` over all places `j` whose normal is within `facing` of its own. A bound of a bound is one by the shorter way, so
+the least over the places' own distances is all of it.
+
+**Read at an event** `x` with the normal `n`, from the places `i`:
+
+    w_i(x) = max(0, 1 - |x - x_i| / R_i) max(0, (n . n_i - facing) / (1 - facing))       R_i = max(reach H_i, 4 a s_i)
+    Q(x) = sum_i w_i Q_i(x) / sum_i w_i
+
+`a` is the angle of a pixel and `s_i` the length of the camera's way to the place, so that `w >= 1/2` within two pixels of it. For a diffuse event `Q_i = rho(x) (1/M) sum_j L_ij`,
+the albedo of `x` itself. For one with a broad lobe the event's own response `k` is summed over the directions, `sum_j k(x, w_ij) pi L_ij / (M cos_ij)`.
+Where the cell says that the response is a sum of few functions of the cosine against the place's normal (`RayPart::by_cosine`, a shortcut: `lobeless`), the place keeps its light summed over each of them, `S_k = sum L f_k(w . n)`, and the event adds their factors: the same sum in another order. An event with another normal `n'` reads `S_k + V_k . (n' - n)`, `V_k = sum L f_k'(w . n) w`: the first order in the turn, taken where `1 - n . n'`, the size of the second order, is at most `place_turn` (1e-3), and by all directions beyond. A place makes the sums that events near it ask for, and none where fewer events would read them than there are sums to make.
+The directions belong to a place's normal and are made once for each; the light of the places of one normal is joined by weight first, and then multiplied once by the event's answers.
+The weights are positive and sum to one, so a value stays among those of the places. `reach`, `facing` and the angle are ratios: no length decides anything. A place is read `leastreach` pixels far at the least, but along its surface alone: a step along its normal counts by `reach` times its own mean distance, else the wall behind a board with holes, which looks the same way and is dark, greys the board beside each hole.
+
+**Which events are places.** An event is *covered* where `sum_i w_i >= 1/2`. The pixels are taken from the coarse to the fine: every 32nd of a row and a column, then those of
+16, 8, 4, 2 and 1 that are new, a level in twelve parts, by which of the two numbers is odd and by every other one along both. The events of a part that no place
+covers yet are candidates. Each looks along 32 of its directions, evenly taken, and has a first `h` and radius from these; by them the candidates become places in the order of the pixels, but for those that one before them in the part now covers. Only a place looks along the rest, and is read by what all its directions say. A new place can bound an older one, which is then read less far and
+may leave an event open, so the levels are gone through again until no event is. Then every event is covered: a thing that nothing else covers is a place itself. The bound asks trees of the places and not all of them. A part waits for the one before it only where it must: parts of whose open events none lies as near to a waiting candidate of another as a place there could be read at the most, `reach` times the bound that the present places give, look out together.
+
+**Whom a line serves.** A place of the levels 32, 16, 8 and 4 looks along all `M` directions (level 4 too, or the parts show as streaks and mottle in the corner of a ceiling, for some 5 % of a frame). One of a finer level serves few pixels and takes one of `quillparts` (4) parts of the lattice, every fourth direction, another than the places beside it in its level; an event there reads several, so the parts come together again. But where a quarter or more of the weight of its first 32 lines goes on from an event within twice its mean distance, that is, where glass or a mirror stands close by, a fine place looks along all of them too (the first 32 are among them): what comes by such a thing differs much from one part to the next, and the parts would print beside the foot of a glass ball.
+and what is left is grain. The bound for naming a piece is therefore that of the whole lattice, for a fine place too. By that of its own directions fine places named four times as readily, which put stains on the walls and took 1 % of the light.
+
+**An event behind a turn**, seen in a mirror, glass or a lobe, is made no place. Where places stand for it all the same it reads them. Else its `Q` is Flight's `C` (4b): the scattered light by patch, asked for by the same question or read by the event's row. As in Flight nothing calibrates it there, for a receiver of the calibration is the first event of a line. It takes no line and brings no grain.
+An event in doubt, whose record may not know all it names, sends its lines for the turned light with their rows, and by the Ray rule they stand for its `Q` if the record has no answer (`leave_out_rows` takes the rows out where it has one); so does an event in a cell without a record. The record is made for the cells of such events alone.
+
+**Where Quill's own counts end.** With more directions, a smaller `reach` and a smaller `leastreach` (the pixels a place is read far at the least, 4) `Q` goes to what Ray reads of the same solve. At 480 x 270, with no ability used, one picture is off the mean of the finest by 1.25, .59, .23 % a pixel (`blog_spheres`) and 11.0, 7.1, 2.9 % (`reading_room`)
+for 256, 1024, 4096 directions and `reach` .4, .2, .1. The mean of many keeps a bias against Ray that `leastreach` sets: with it at 1 that of `reading_room` goes from 2.4 to 1.4 % (blocks of 6 pixels), for twice the processors' time at those counts. What none of them changes stands on the glass and the chrome ball: an event behind a turn reads by patch, and its error is the solve's.
+
+**The turned light by the places** (`turnedplaces=1`). Then no event sends lines for `T`. A lamp by one flat mirror is one more lamp of the event (3b), and by any other sharp way it comes from the lamp's side; what is left is the sky, a sun and the lamps behind lobes, and the light behind those: wide and smooth. The directions of a place walk through turns as an event's lines do. They keep what turned light they
+meet, by the same rule of who brings which lamp, and `L_ij` is all light but the direct: the event reads it as it reads `Q`, and a bright piece of it is named or shared like any other. A line comes by a piece from its first event on, also where that only turns it. Only an event behind a turn sends lines, for it may have no place; where a place covers it they are left out again, light and rows. The event's own narrow lobe keeps its line: that is what the pixel sees in the polish.
+
+**The sky by the places** (`skyplaces=1`, the default). A direction of a place that leaves the scene with nothing in its way brings the sky's radiance there, but for a sun. Not every place does: where few directions meet the sky, through a window across a room, one more or less of them prints a stain, and there an event's own connections leave a fine grain. What counts is what the *others* near the place met, never its own directions,
+or the lucky ones would be kept and light be gained: 16 of 256 in the mean or more, and the place brings the sky (with 4 the floor of a gallery that sees it through a slot was clouded: blocks of 20 pixels off by .12 in the median, .05 with 16); else the sky's part, which it keeps apart, is taken out of its light before it names a piece. An event asks for the sky itself by the share of the weight of its places that do not bring it, so there is no step between the two. An event whose response has a lobe too narrow for the directions
+(one of them would stand for more than `named` percent of it, told by the answers alone) takes the places' light without the sky and asks for all of it. The places go before the connections to the sky. Where the sky holds something small and bright (brighter than what even directions about it find, by the bound that names a piece) all of it stays with the events. The sky is not cut into named
+pieces: the lines a place has for these, one a piece, say less than its lattice. Nothing of this asks an ability. Known: under the hem of a curtain that hangs just above a floor the thin shadow of the sky is weaker than by the events' connections.
+
+**Named pieces.** `Q` is parted once more, `N + Q`. One direction stands for `1/M` of the hemisphere, so a thing smaller than that and `r` times as bright as the place's mean makes a step of `r / M` where
+the direction finds it and none beside it. A piece of a face (the piece of an out-entry) whose radiance, scattered light alone, is more than `named / 100` times `M` times the mean of
+what the place's directions brought is *named* for it. The radiance is the solve's, `y` and the glow of a shade, the largest over the piece's directions: a bright strip seen by few of them can be missing in the very square toward the place. 
+
+*Which pieces a place joins.* The pieces that a line of its own or of a place near it came by, near meaning that one of the two is read at the other, or both at a third: what nobody near sees is behind something. All places therefore stand before the first names a piece. Whether a piece is joined must not hang on whether it was
+met: a piece met by chance would then count in full and one missed for nothing, and light would be lost (2 % of the picture in two scenes). So it goes by what the piece is and where. With `m` places near, itself among them, they meet a piece that nothing hides `D O c / pi` times in the mean, `D` the directions of all of them together, `O` its solid angle and `c` the mean cosine.
+Where that is 3 or more the piece may be joined by lines, and the place joins it exactly if one of the *others* near it met it. A piece that is bright only by the turned light that a line chanced to bring, and not by the solve, is never joined: whether the others met that light is chance too, and where they did not the share would stand for too little. Its own directions decide nothing: what the others met says nothing of whether they met it too, but where all look along the same directions. **What is bright is never one place's alone**: left whole on the place that met it by chance it prints a disc as wide as the place is read. So every other piece is *shared*, whatever its size: a smaller one, one that nobody else met, and one for which there are no lines left. What a place met it says to all near it, also of a piece that is not bright for itself: a darker one that shares the piece counts on its directions. A place in the plane of a piece's face, on the floor where a cell's box stands, sees it at no size: what its lines bring through that face stays its own, and it is not one of the `m`. Of such a piece the place takes `(O c / pi)(x) * sum_i B_i / sum_i D_i (O c / pi)(x_i)` over the `m` places, `B_i` what the `D_i` directions of place `i` brought of it. The quotient is what the piece shines with on the mean, the share of it that is hidden with it, and the factor its size from the place itself: a piece may lie on a face close by, which each of them sees at another size. The place is one of the `m`, so no direction weighs more than one of its own. This is right in the mean as far as the light and what hides it are alike for all of them, takes no line and spreads the print over all.
+
+*How many lines.* A place has `namedlines` for all pieces it joins together, a fine one a fourth of them. A piece would bring the share `s = L O c / (pi mean)` if nothing hid it, `L` the larger of what a line met there and of the solve's radiance toward the place; it asks for `ceil(100 s / named)` lines, so that one of them is no larger a step than a
+direction may be. Where all ask for more than there is, they get it in proportion to `s`, one at the least; pieces beyond that number are shared, and counted. `L` for this is what the *others* met, so the place's own look has no say in who gets lines either.
+
+A line *comes by* a piece when it entered the cell of its first broad event through it and nothing had turned it since the place. That is a property of the direction, and all that the line brings from there on belongs to the piece: the row at that event and what its mirrored lines go on to meet (a polished lamp foot that shows the lit shade is as bright a thing as the shade). So each is in one part:
+
+- `Q`: the directions, but for the ends that come by a named piece;
+- `N`: for each named piece its `n` lines to points of it, the first `n` of a pattern of its own that is the same for the whole picture and goes with its shift, even by the solid angle `O` it has from the place (`SeenPolygon`), each followed as any line of a look and counted only if it comes by that piece:
+  `(O / (pi n)) sum cos L`. What hides the piece is found by the line, and the light is that of the same rows.
+
+Both are right in the mean over the shifts of the lattice, each by its own quadrature, so with even light the two together are even only to the error of the two. A diffuse event takes `N` with the mean; for a broad lobe each named piece
+is one direction, the mean of its lines by what they bring.
+
+Measured at 96 x 54 with 256 directions in four parts and `reach` .4 over 24 shifts of both patterns: the picture's mean with names less that without is -.30 % (standard error .09 %) in a long hall and +.02 % (.11 %) in `reading_room`, and the spread of a pixel over the shifts falls by a third in both. Sharing needs places to share with: at `reach` .2 a place has none to three near it, and a glint that one of them meets still prints a disc. A piece of which only a bit shows is judged by its whole size, and a small one is
+spread over places that see it a little differently.
+
+`checks/backend/read/places` holds this on light that is given: in a closed room where all shines alike `Q` is the albedo to rounding, and with every piece named the mean over 16 shifts is that without names within its error; under a panel with a board before it a read lies among the closed form's values at the places it reads; a scene a thousand times larger or smaller has the same places and the same values.
+
+**When.** After the light is driven (`gaze.md` 12, step 6). Serving leaves an event's `Q` out and keeps the event and a place for its light in the record, as it does
+for the sky (`front::OpenPlaces`). A look is walked and read at once; what stands is a place's `M` values. The light is made ready of all cells in the solve, for a place may see any.
+
+**By the Ray rule** stay the events that a place cannot stand for: a collision in a medium, an event without a kernel, and one that takes broad light from both sides.
+
+**What it does not hold.** The light at a line's end is the mean of a patch. What is smaller than `1/M` of the hemisphere, brighter than the rest and not named is printed on the
+surfaces once for each direction: a spot of the sun that is small beside its piece, whose mean does not show it. A place on one of two parallel planes near each other counts for the other.
 
 ## 5. Other instruments on the same record
 
@@ -489,8 +801,11 @@ asked, and their first meetings, since the camera's raster serves one origin at 
 | `front/record` | the record |
 | `front/ask` | A: `front::World::land`, one camera line to its events, and `serve`, the whole line appended to a record |
 | `front/landing` | what stands at the events between the two (section 4a) |
-| `front/lamps` | the lamps' direct light at an event, for A |
-| `front/known_lamps`, `front/known_sky`, `front/shaft`, `front/blockers` | what groups of neighbouring events know of the lamps and the sky by proof; the hull of two polygons; what stands in it or covers it |
+| `front/lamps/lamps` | the lamps' direct light at an event, for A |
+| `front/way` | which way a line has come since the event it left, and so who brings a lamp's light (3b) |
+| `front/lamps/mirrored_lamps` | the images of lamps in flat mirrors: which a group of events may see, what is seen of one, a point of it |
+| `front/lamps/known_lamps`, `front/lamps/known_sky`, `front/lamps/shaft`, `front/lamps/blockers` | what groups of neighbouring events know of the lamps and the sky by proof; the hull of two polygons; what stands in it or covers it |
+| `front/places/` | Quill (section 4d): the places and how they are laid (`places`), their light summed by the cosine (`place_sums`), what bounds and finds them (`place_index`), the events' lines beside them (`quill_lines`), who brings the sky (`sky_by_places`) |
 | `front/light` | B: `front::Light::read`, the answer of one line of a record |
 | `front/control` | the control, a part of B that B is given or not; A only notes where it would stand |
 | `front/scattered` | what Flight reads of the light with a broad event behind it (`front::Complement`): by a cell's question on a side of squares, by an event's row elsewhere |

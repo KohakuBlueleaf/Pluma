@@ -4,7 +4,7 @@
 #include "angular/split_domain.hpp"
 #include "bolt/core/query_counts.hpp"
 #include "bolt/backend/read/angular.hpp"
-#include "bolt/backend/read/front/lamps.hpp"
+#include "bolt/backend/read/front/lamps/lamps.hpp"
 #include "angular/domains.hpp"
 #include "direction_view.hpp"
 #include "line_keys.hpp"
@@ -12,7 +12,7 @@
 #include "spatial/charts.hpp"
 #include "spatial/transport.hpp"
 #include "bolt/backend/read/front/complement.hpp"
-#include "bolt/backend/read/front/lamps.hpp"
+#include "bolt/backend/read/front/lamps/lamps.hpp"
 #include "angular/conditional.hpp"
 #include "bolt/geometry/triangle_coordinates.hpp"
 
@@ -229,6 +229,11 @@ namespace bolt {
         : carrier_(carrier), in_(inputs), options_(options),
           connector_(carrier, inputs.lamps == nullptr ? nullptr : inputs.lamps->sky),
           lights_(carrier, inputs.light_maps, inputs.edge, inputs.patch_split, options.direct) {
+        if (options.strategy == ReadStrategy::QUILL) {
+            throw std::invalid_argument("quill reads the scattered light from places that look out on it once it is "
+                                        "driven: only the frame that "
+                                        "solves and reads at once has them (render_gaze by=fused)");
+        }
         if (((hybrid() || flight()) && (options.push != 1 || options.gather != GatherMode::SPLIT || inputs.split)) ||
             (options.strategy == ReadStrategy::FIELD && options.push != 0)) {
             throw std::invalid_argument("hybrid/flight need an unprojected one-push split; field needs push=0");
@@ -264,6 +269,13 @@ namespace bolt {
         if (options.sky_draws < 4 || options.sky_draws > 256 || (options.sky_draws & (options.sky_draws - 1)) != 0) {
             throw std::invalid_argument(
                 "read: skyn, the draws of the broad part of a source, is a power of two from 4 to 256");
+        }
+        if (options.sky_look < 0) {
+            throw std::invalid_argument(
+                "read: skylook, the draws of the sky for one line that looks for it, is a count");
+        }
+        if (options.part_draws < 1) {
+            throw std::invalid_argument("read: partdraws, the draws of a source seen in part, is a count of 1 or more");
         }
         if (options.gather == GatherMode::ANGULAR &&
             (!inputs.angular || inputs.angular->carrier != &carrier || !inputs.solution ||

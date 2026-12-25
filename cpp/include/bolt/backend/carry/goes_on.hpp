@@ -70,4 +70,50 @@ namespace bolt {
         return out;
     }
 
+    // Of the `count` lines from `begin` on `n` picks at even steps along their weights, moved by the number `u`: calls
+    // `take` with each line picked, whose factor is what all weigh together over n, times its picks, over its own
+    // weight. None where none weighs anything.
+    template <class Weight, class Take>
+    void by_weight(int begin, int count, int n, Real u, const Weight& weight_of, const Take& take) {
+        thread_local std::vector<Real> up_to;
+        up_to.clear();
+        Real all = 0;
+        for (int j = 0; j < count; ++j) {
+            all += weight_of(begin + j);
+            up_to.push_back(all);
+        }
+        if (!(all > 0)) {
+            return;
+        }
+        const std::vector<Real> bounds = up_to;  // (`take` may come here again)
+        std::size_t last = bounds.size();
+        int times = 0;
+        const auto send = [&] {
+            const Real own = bounds[last] - (last > 0 ? bounds[last - 1] : Real(0));
+            take(GoesOn{begin + static_cast<int>(last), static_cast<Real>(times) * all / (static_cast<Real>(n) * own),
+                        true});
+        };
+        for (int k = 0; k < n; ++k) {
+            const Real at = (static_cast<Real>(k) + u) / static_cast<Real>(n) * all;
+            const auto first = std::upper_bound(bounds.begin(), bounds.end(), at);
+            // (Where rounding runs past the end, the last that weighs anything.)
+            const auto found = first != bounds.end() ? first : std::lower_bound(bounds.begin(), bounds.end(), all);
+            const auto j = static_cast<std::size_t>(found - bounds.begin());
+            if (j != last && times > 0) {
+                send();
+                times = 0;
+            }
+            last = j;
+            ++times;
+        }
+        send();
+    }
+
+    // One of them: times its factor it weighs what they do together. Factor 0: none weighs anything.
+    template <class Weight> GoesOn one_by_weight(int begin, int count, Real u, const Weight& weight_of) {
+        GoesOn one{begin, 0.0, true};
+        by_weight(begin, count, 1, u, weight_of, [&](const GoesOn& g) { one = g; });
+        return one;
+    }
+
 }  // namespace bolt

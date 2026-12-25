@@ -39,6 +39,8 @@ namespace bolt {
         // say (a cell the framework's builder builds: the builder's own count of the column is
         // used). The lamp end's count of lines a lit entry takes it.
         int lines_a_entry = 0;
+        // The pieces of surface it holds, which its lines are tested against; 0 when not declared.
+        int pieces = 0;
     };
 
     struct Declaration {

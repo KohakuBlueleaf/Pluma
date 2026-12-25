@@ -30,7 +30,7 @@
 #include "bolt/backend/pencil/lookup.hpp"
 #include "bolt/backend/pencil/visibility_map.hpp"
 #include "bolt/backend/read/front/complement_of.hpp"
-#include "bolt/backend/read/front/lamp_index.hpp"
+#include "bolt/backend/read/front/lamps/lamp_index.hpp"
 #include "bolt/backend/read/reader.hpp"
 #include "bolt/core/numerics.hpp"
 #include "bolt/core/squares.hpp"
@@ -144,6 +144,8 @@ namespace bolt::setup {
             kind.lattice.emitter_points = static_cast<int>(key("ep"));
             kind.lattice.report = key("breport") != 0;
             kind.lattice.balance_sweeps = static_cast<int>(key("bsweeps"));
+            kind.lattice.loss_share = rk.real("bloss");
+            kind.lattice.loss_rounds = static_cast<int>(key("bmore"));
             kind.lattice.fine_reference = static_cast<int>(key("bfine"));
             kind.lattice.certify = key("certify") != 0;
             kind.sources_as_rays = rays;
@@ -412,6 +414,7 @@ namespace bolt::setup {
         ReadOptions options;
         const std::string reader = rk.word("reader");
         options.strategy = reader == "flight"   ? ReadStrategy::FLIGHT
+                           : reader == "quill"  ? ReadStrategy::QUILL
                            : reader == "field"  ? ReadStrategy::FIELD
                            : reader == "hybrid" ? ReadStrategy::HYBRID
                                                 : ReadStrategy::RAY;
@@ -422,11 +425,15 @@ namespace bolt::setup {
         options.g_direct = static_cast<int>(rk.key("gd"));
         options.g_direct_surface = static_cast<int>(rk.key("gs"));
         options.sky_draws = static_cast<int>(rk.key("skyn"));
+        options.part_draws = static_cast<int>(rk.key("partdraws"));
+        options.sky_look = static_cast<int>(rk.key("skylook"));
         options.place_draws = static_cast<int>(rk.key("unfoundmost"));
         options.lamp_draws = static_cast<int>(rk.key("lampdraws"));
         options.lamp_near = static_cast<Real>(rk.real("lampnear"));
         options.lamp_tile = static_cast<int>(rk.key("lamptile"));
         options.sky_side = static_cast<int>(rk.key("skyside"));
+        options.mirror_images = rk.key("mirrorimages") != 0;
+        options.lobe_lamps = rk.key("lobelamps") != 0;
         options.push = static_cast<int>(rk.key("push"));
         const std::string gather = rk.word("gather");
         options.gather = gather == "split"     ? GatherMode::SPLIT

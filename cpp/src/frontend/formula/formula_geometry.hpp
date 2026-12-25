@@ -84,7 +84,11 @@ namespace bolt {
                 Vec3 lo, hi;
                 int first = 0, count = 0, second = 0;
             };
-            int build(int begin, int end);
+            struct Box {
+                Vec3 lo, hi;
+            };
+            // `boxes`: of every triangle.
+            int build(const std::vector<Box>& boxes, int begin, int end);
 
             const std::vector<std::array<Vec3, 3>>* triangles_;
             const std::vector<int>* plane_;

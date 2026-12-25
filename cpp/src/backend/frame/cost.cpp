@@ -306,8 +306,9 @@ namespace bolt {
                          o.floored, std::to_string(o.floor_excess.value()).c_str());
         }
         if (s.projected)
-            std::fprintf(out, "PROJECT query=%lld mac=%lld response=%lld\n", (long long)s.projected,
-                         (long long)s.projection_mac, (long long)s.projection_response);
+            std::fprintf(out, "PROJECT query=%lld mac=%lld response=%lld unfaced=%lld\n", (long long)s.projected,
+                         (long long)s.projection_mac, (long long)s.projection_response,
+                         (long long)s.projection_unfaced);
         if (s.flight_lines)
             std::fprintf(out, "FLIGHT_LINES roots=%lld\n", (long long)s.flight_lines);
         if (s.flight_hits || s.flight_refused || s.flight_chain)

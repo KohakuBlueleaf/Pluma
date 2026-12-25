@@ -11,7 +11,7 @@
 #include <string>
 #include <vector>
 
-#include "../../../src/backend/gaze/light_line.hpp"
+#include "../../../src/backend/gaze/sources/light_line.hpp"
 #include "bolt/backend/carry/carrier.hpp"
 #include "bolt/backend/gaze/gaze.hpp"
 #include "bolt/backend/gaze/look.hpp"

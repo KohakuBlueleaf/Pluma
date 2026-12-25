@@ -55,7 +55,7 @@ namespace bolt::front {
         return static_cast<std::size_t>(cell) < projections_.size() && projections_[static_cast<std::size_t>(cell)];
     }
 
-    bool Scattered::answer(const Question& question, Colour* light, ReadStats& stats) const {
+    bool Scattered::answer(const Question& question, Colour* light, ReadStats& stats, bool* unfaced) const {
         if (!takes_questions(question.cell)) {
             return false;
         }
@@ -72,12 +72,35 @@ namespace bolt::front {
         stats.projection_mac += value.products;
         stats.projection_response += value.response_terms;
         stats.row_entries += value.products + value.response_terms;
+        stats.projection_unfaced += value.unfaced ? 1 : 0;
+        if (unfaced != nullptr) {
+            *unfaced = value.unfaced;
+        }
         *light = question.carried * (value.arriving + value.leaving);
         if (!known || !is_light(*light)) {
             return false;
         }
         ++stats.projected;
         return true;
+    }
+
+    bool Scattered::at(const Record& record, const ScatteredRead& read, Colour* light, int* entries,
+                       ReadStats& stats) const {
+        *entries = 0;
+        if (read.chart >= 0) {
+            const std::span<const WideTerm> law(record.terms.data() + read.first_term,
+                                                static_cast<std::size_t>(read.term_count));
+            bool unfaced = false;
+            if (answer({read.cell, read.chart, read.point, read.away, read.carried, law}, light, stats, &unfaced)) {
+                return true;
+            }
+            if (unfaced) {
+                return false;
+            }
+        }
+        const std::span<const Weight> row(record.weights.data() + read.first, static_cast<std::size_t>(read.count));
+        *entries = read.count;
+        return this->read(read.cell, row, read.at, read.squares, light, stats);
     }
 
     bool Scattered::read(int cell, std::span<const Weight> row, Vec3 point, bool squares, Colour* light,

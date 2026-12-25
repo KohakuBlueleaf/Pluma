@@ -8,10 +8,15 @@
 #include <memory>
 #include <vector>
 
+#include "bolt/backend/carry/sharp_turns.hpp"
+#include "bolt/backend/carry/turned_beams.hpp"
+#include "bolt/backend/read/front/lamps/group_beams.hpp"
+#include "bolt/backend/carry/turned_pairs.hpp"
 #include "bolt/backend/read/front/complement.hpp"
-#include "bolt/backend/read/front/lamps.hpp"
+#include "bolt/backend/read/front/lamps/lamps.hpp"
 #include "bolt/backend/read/front/landing.hpp"
-#include "bolt/backend/read/front/open_sky.hpp"
+#include "bolt/backend/read/front/lamps/open_sky.hpp"
+#include "bolt/backend/read/front/places/places.hpp"
 #include "bolt/backend/read/front/record.hpp"
 #include "bolt/backend/read/reader.hpp"
 
@@ -35,6 +40,15 @@ namespace bolt::front {
         // Where that light comes from, by patch of the sides held by squares; there the event is asked for its response
         // toward each place, and its row is not kept.
         const ArrivalPlaces* arrivals = nullptr;
+        // The light of lamps by the way SHARP to an event (way.hpp) comes from their side, as part of that light, for
+        // the `pairs` of a lamp and the cell that turns its light first: a line that meets it so leaves it out
+        // (docs/read_halves.md 3c). Null while the lines land, for it is not known yet: Landing::undecided.
+        bool lamps_turn = false;
+        const TurnedPairs* pairs = nullptr;
+        // Where that light comes between four corners; an event under it is asked for its response at once.
+        const TurnedBeams* beams = nullptr;
+        // The same by groups of events (Landed::group), or null.
+        const GroupBeams* group_beams = nullptr;
         // Whether the rows that the cells write for a landing line are kept as questions (Landing::questions).
         bool asks = false;
         // The cell of a number as it is to be asked, where that is not the carrier's own (one that is made ready at the
@@ -79,6 +93,24 @@ namespace bolt::front {
         // `keep`: filled with what later repetitions of the line need not do again (Flight).
         void serve(const Landing& landing, std::size_t line, Record& record, ReadStats& stats, OpenSky* later = nullptr,
                    KeptEvent* keep = nullptr) const;
+        // The same for Quill: the scattered light of the events is left out and noted in `places`.
+        void serve_quill(const Landing& landing, std::size_t line, Record& record, ReadStats& stats, OpenSky* later,
+                         OpenPlaces* places) const;
+        // Whether the places bring the turned light (ReadOptions::turned_by_places).
+        bool turned_by_places() const { return options_.turned_by_places; }
+        // And the light of the sky (ReadOptions::sky_by_places).
+        bool sky_by_places() const { return options_.sky_by_places; }
+        // The lines of a place along `directions` (world), and what is common to them: the regions they enter first.
+        // `numbers`: of each, by which what is drawn on its way is keyed; empty: their places in the list.
+        class LookLines;
+        std::shared_ptr<const LookLines> look_lines(const OpenPlaces::At& from, const std::vector<Vec3>& directions,
+                                                    const std::vector<int>& numbers) const;
+        // Some of them, from `begin` to `end`, are followed: one line of `record` each, which holds what they read of
+        // the solved light behind a broad event and nothing else. `near`: for each 1 over the way to it is added.
+        // `ends`: those of the lines that nothing turned. `turned`: of each its first turn; may be null.
+        void look_out(const LookLines& lines, std::size_t begin, std::size_t end, Record& record,
+                      std::vector<LookEnd>* ends, std::vector<Real>* near, std::vector<LookTurn>* turned,
+                      ReadStats& stats) const;
         // Repetition `rep` of the line of key `line`, whose first kept an event: served without landing again.
         // `sky`: what is proven of the sky for its first event, or null.
         void serve_again(const KeptEvent& kept, std::uint64_t line, int rep, const SkyEvent* sky, Record& record,
@@ -92,6 +124,8 @@ namespace bolt::front {
         class Landings;
         class Service;
         class FlightService;
+        class QuillService;
+        class PlaceLook;
         void serve_flight(const Landing& landing, std::size_t line, Record& record, ReadStats& stats, OpenSky* later,
                           KeptEvent* keep, const KeptEvent* kept) const;
         // Whether the cell has a record of the scattered light.
@@ -103,12 +137,16 @@ namespace bolt::front {
         Lamps lamps_;
         // By cell: what finds the entry of a crossing (none for a cell with no entries).
         std::vector<std::unique_ptr<EntryLocator>> locators_;
+        // What turns a line at an event.
+        SharpTurns turns_;
         // The empty space's cell, or -1.
         int empty_ = -1;
         // The most events a path has.
         int event_limit_ = 0;
         // Flight; by cell the set of the product that a row names its arriving states by, -1: none.
         bool flight_ = false;
+        // Whether an event keeps the question of its scattered light.
+        bool asks_scattered_ = false;
         std::vector<int> arriving_set_;
     };
 

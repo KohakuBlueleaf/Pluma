@@ -11,23 +11,28 @@
 namespace bolt::line_keys {
 
     // What a number of the read decides (with the line's key).
-    inline constexpr std::uint64_t PURPOSE_LINE = 100;           // + 2 i
-    inline constexpr std::uint64_t PURPOSE_CONNECTION = 1000;    // + 2 k
-    inline constexpr std::uint64_t PURPOSE_POINTS = 2000;        // + 2 k
-    inline constexpr std::uint64_t PURPOSE_LATTICE = 3000;       // + 0, 1
-    inline constexpr std::uint64_t PURPOSE_LAMP_CHOICE = 3200;   // which lamps an event takes
-    inline constexpr std::uint64_t PURPOSE_LAMP_POINT = 3201;    // + 0, 1
-    inline constexpr std::uint64_t PURPOSE_PLACE = 3203;         // which places of unfound light an event takes
-    inline constexpr std::uint64_t PURPOSE_LAMP_KEPT = 3204;     // which of the lamps drawn for a lobe
-    inline constexpr std::uint64_t PURPOSE_PIXEL_REGION = 3205;  // where in its pixel a line goes on: + 0 to 3
-    inline constexpr std::uint64_t PURPOSE_SKY_CHOICE = 3210;    // which squares of the sky an event takes
-    inline constexpr std::uint64_t PURPOSE_SKY_POINT = 3211;     // + 0, 1
-    inline constexpr std::uint64_t PURPOSE_SKY_REST = 3213;      // + 0, 1, 2: what a law departs from its closed form
-    inline constexpr std::uint64_t PURPOSE_LATTICE_PICK = 3100;  // which line of a lobe's lattice goes on
+    inline constexpr std::uint64_t PURPOSE_LINE = 100;            // + 2 i
+    inline constexpr std::uint64_t PURPOSE_CONNECTION = 1000;     // + 2 k
+    inline constexpr std::uint64_t PURPOSE_POINTS = 2000;         // + 2 k
+    inline constexpr std::uint64_t PURPOSE_LATTICE = 3000;        // + 0, 1
+    inline constexpr std::uint64_t PURPOSE_LAMP_CHOICE = 3200;    // which lamps an event takes
+    inline constexpr std::uint64_t PURPOSE_LAMP_POINT = 3201;     // + 0, 1
+    inline constexpr std::uint64_t PURPOSE_PLACE = 3203;          // which places of unfound light an event takes
+    inline constexpr std::uint64_t PURPOSE_LAMP_KEPT = 3204;      // which of the lamps drawn for a lobe
+    inline constexpr std::uint64_t PURPOSE_PIXEL_REGION = 3205;   // where in its pixel a line goes on: + 0 to 3
+    inline constexpr std::uint64_t PURPOSE_SKY_CHOICE = 3210;     // which squares of the sky an event takes
+    inline constexpr std::uint64_t PURPOSE_SKY_POINT = 3211;      // + 0, 1
+    inline constexpr std::uint64_t PURPOSE_SKY_LOBE = 3216;       // + 0, 1: those along the event's own law
+    inline constexpr std::uint64_t PURPOSE_LOBE_SKY = 3218;       // which lines of its narrow lobes look for the sky
+    inline constexpr std::uint64_t PURPOSE_SKY_REST = 3213;       // + 0, 1, 2: what a law departs from its closed form
+    inline constexpr std::uint64_t PURPOSE_LATTICE_PICK = 3100;   // which line of a lobe's lattice goes on
+    inline constexpr std::uint64_t PURPOSE_LATTICE_LAMPS = 3101;  // through which the lamps are asked
+    inline constexpr std::uint64_t PURPOSE_BRANCH_PICK = 3102;    // which branch goes on alone
     inline constexpr std::uint64_t SHELL_DRAW = 0x84dbaac326a905bfULL;  // the control of a continued line
     inline constexpr std::uint64_t KEY_STEP = 0x51ed2701f3a5c2b7ULL;
     inline constexpr std::uint64_t KEY_LINE = 0x2545f4914f6cdd1dULL;
     inline constexpr std::uint64_t KEY_LATTICE = 0x9e6c63d0876a9a99ULL;
+    inline constexpr std::uint64_t KEY_TRIAL = 0xd1b54a32d192ed03ULL;
 
     // The two numbers of source k at an event. The ranges above hold 500 sources; those beyond have a range of their
     // own, far from every other purpose.
@@ -67,6 +72,36 @@ namespace bolt::line_keys {
         const std::uint32_t n = static_cast<std::uint32_t>(j);
         const Real x = static_cast<Real>(n * A) * scale + shift.x, y = static_cast<Real>(n * B) * scale + shift.y;
         return {x - std::floor(x), y - std::floor(y)};
+    }
+
+    // `n` draws at even steps, moved by `shift`, along the chances of `count` things, which add to 1: calls `take`
+    // with the draw's number, the thing it falls on, and where inside the thing's own it falls. That is as good as
+    // a number of its own, and even over the thing for the draws that share it.
+    template <class Chance, class Take>
+    void at_even_steps(std::size_t count, const Chance& chance_of, int n, Real shift, const Take& take) {
+        std::size_t k = 0, last = 0;
+        Real before = 0, chance = chance_of(0);
+        for (int j = 0; j < n; ++j) {
+            const Real u = (static_cast<Real>(j) + shift) / static_cast<Real>(n);
+            while (k + 1 < count && !(u < before + chance)) {
+                last = chance > 0 ? k : last;
+                before += chance;
+                chance = chance_of(++k);
+            }
+            // (Rounding may leave the last draw behind the last thing that has a chance.)
+            if (chance > 0) {
+                take(j, k, std::clamp((u - before) / chance, Real(0), Real(1)));
+            } else {
+                take(j, last, Real(1));
+            }
+        }
+    }
+
+    // The j-th of `n` places in golden steps: the first few are spread evenly whatever n.
+    inline std::size_t golden_step(int j, std::size_t n) {
+        constexpr std::uint32_t STEP = 2654435769u;  // 2^32 over the golden ratio
+        const std::uint32_t at = STEP / 2 + static_cast<std::uint32_t>(j) * STEP;
+        return static_cast<std::size_t>((static_cast<std::uint64_t>(at) * n) >> 32);
     }
 
     // At the common budgets use good short-dual rules. Otherwise g+1 is coprime

@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "bolt/backend/read/front/record.hpp"
+#include "bolt/backend/read/front/way.hpp"
 #include "bolt/backend/read/sky_certificate.hpp"
 #include "bolt/unified/ray_part.hpp"
 
@@ -22,6 +23,13 @@ namespace bolt::front {
         std::uint64_t key = 0;
     };
 
+    // The light of the sky that a line has brought, unturned, through a narrow lobe of a camera event: its place in
+    // Record::light of Landing::path, and the event (of Landing::events). It stands or falls with what the event does
+    // (Lamps::asks_sky).
+    struct LobeSky {
+        std::uint32_t light = 0, event = 0;
+    };
+
     // A camera event. A run of a camera line ends at the first it comes to.
     struct Landed {
         // The run that ended here, in Landing::path.
@@ -35,8 +43,12 @@ namespace bolt::front {
         // What a continued line has from its path: the events and answers so far, its share of the camera line, the
         // gain of the branches drawn on its way, and whether a lobe's lattice has gone on whole.
         int events = 0, steps = 0;
+        // The length of the way from the camera.
+        Real travelled = 0.0;
         Real share = 1.0, branch_gain = 1.0;
         bool lattice_spent = false;
+        // The lines of a lobe that it is one of (World::Walk::lobe_lines).
+        int beside = 1;
         // What is proven of the sky for it, where something is.
         SkyEvent sky{};
         // Its open slots (Landing::slots), and the least density with which a lamp proposes a point toward it, for
@@ -52,6 +64,9 @@ namespace bolt::front {
         // by the Ray rule; and whether nothing stands before it in its line, whose weight and share are whole.
         std::int32_t scattered = -1;
         bool clean = false;
+        // The line came straight from a lobe of another such event (Packet::lobe_after_lobe): what this one's lobes
+        // send of a lamp may come to that one from the lamp's side.
+        bool after_lobe = false;
         // What its neighbours know of the lamps with it, or null.
         const LampGroup* group = nullptr;
     };
@@ -66,11 +81,22 @@ namespace bolt::front {
         Real share = 1.0, weight = 0.0;
     };
 
+    // Light of a lamp that a line met by the way SHARP or ONE_LOBE after it had left an event: its place in
+    // Record::light, the lamp's cell and the cell of the line's last event before it. It is left out where the lamp's
+    // side brings it.
+    struct UndecidedLight {
+        std::uint32_t light = 0;
+        std::int32_t lamp = -1, turned_by = -1;
+        Way way = Way::SHARP;
+    };
+
     // The landings of some lines. `path` holds their runs up to the events, and what they met on the way.
     struct Landing {
         Record path;
         std::vector<Landed> events;  // in the order of their runs
         std::vector<OpenSlot> slots;
+        std::vector<LobeSky> lobe_sky;          // in the order of their light
+        std::vector<UndecidedLight> undecided;  // in the order of the light
         // With WorldInputs::asks: every row written, in the order of the walk.
         std::vector<Question> questions;
         // By line of `path`: its first event and its first question. Its own end where those of the next begin.

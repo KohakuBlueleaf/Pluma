@@ -12,7 +12,7 @@
 
 #include "bolt/backend/carry/carrier.hpp"
 #include "bolt/backend/carry/source_index.hpp"
-#include "bolt/backend/read/front/lamps.hpp"
+#include "bolt/backend/read/front/lamps/lamps.hpp"
 #include "bolt/backend/read/reader.hpp"
 #include "bolt/core/keyed.hpp"
 #include "bolt/core/squares.hpp"

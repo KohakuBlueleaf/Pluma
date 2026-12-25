@@ -5,6 +5,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -25,27 +26,43 @@ namespace bolt {
         // A line that has met this many events inside is cut.
         int max_events = 0;
         std::uint64_t stream = 0;
+        // Of the lines that met something one in so many goes on after it; of one in-entry, or of one stretch of a
+        // lamp's lines, they are drawn together and carry on what all brought there. 1: all.
+        int one_in = 1;
     };
 
     // Where the lines of a group went, as shares of even light that arrives (the mean over the channels), and what
     // making it cost.
     struct GroupMade {
         Real straight = 0, scattered = 0, absorbed = 0, cut = 0;
-        // Of a column of the table, which takes the lines both ways: the largest sum with tau.
-        Real largest_column = 0;
+        // Of a column of the table, which takes the lines both ways: the largest sum with tau; and that of a column's
+        // own lines, one way (the mean over the channels), which is 1 at most.
+        Real largest_column = 0, largest_own = 0;
+        // Of what the lamps inside emit (a flux, the mean over the channels): all of it, what leaves the box having met
+        // nothing, what leaves it after an event, what is absorbed inside, and what was cut.
+        Real sent = 0, sent_straight = 0, sent_scattered = 0, sent_absorbed = 0, sent_cut = 0;
         long lines = 0, answers = 0;
         Real seconds = 0;
     };
 
-    // The group of `members`, which lie in the axis-parallel box [lo, hi]; they are not needed after it. Throws
-    // std::invalid_argument for a member with a source, and for counts that are not as above.
+    // The group of `members`, which lie in the axis-parallel box [lo, hi]; they are not needed after it. With lamps
+    // among them it is a source itself. Throws std::invalid_argument for a member whose source sends no lines, and for
+    // counts that are not as above.
     UnifiedCell group_cell(std::vector<UnifiedCell> members, Vec3 lo, Vec3 hi, const GroupCounts& counts,
                            GroupMade* made);
 
+    // The groups made so far, so that one that is another moved takes the other's lines for its own (docs/cells.md).
+    struct AlikeGroups {
+        struct State;
+        AlikeGroups();
+        ~AlikeGroups();
+        std::unique_ptr<State> state;
+    };
+
     // The same of members that stay where they are; its lines are sent when it is first asked anything but its
-    // geometry. `made`: what they found.
+    // geometry. `made`: what they found. `alike`, if not null: those whose lines may stand for its own.
     UnifiedCell group_when_asked(std::vector<const UnifiedCell*> members, Vec3 lo, Vec3 hi, const GroupCounts& counts,
-                                 std::function<GroupMade()>* made);
+                                 std::function<GroupMade()>* made, AlikeGroups* alike);
 
     // Puts the groups of the scene's set `set` in the place of their cells: `cells` are the scene's, by region, and
     // after them any others, which stay. A group's box is that of its regions. Returns what was made. Throws

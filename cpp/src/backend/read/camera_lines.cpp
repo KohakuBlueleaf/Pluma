@@ -110,10 +110,10 @@ namespace bolt {
     }
 
     CameraLines::CameraLines(const Carrier& carrier, const CarryCamera& camera, int lattice, PencilMode mode,
-                             PencilMap& map, PencilCounts& counts)
+                             PencilMap& map, PencilCounts& counts, bool proves_sky)
         : carrier_(carrier), map_(map), fine(divided(camera, lattice)), cutter(carrier, fine) {
         if (mode == PencilMode::RASTER) {
-            map = raster_camera(carrier, fine, &counts, &entries);
+            map = raster_camera(carrier, fine, &counts, &entries, proves_sky);
             return;
         }
         map = make_map(carrier, camera_pencil(fine), mode, &counts, true);
@@ -128,12 +128,28 @@ namespace bolt {
         sky = reader.certify_first_events(fine.width * fine.height, [&](int q) { return first_meeting(q); }, stats);
     }
 
+    FirstMeeting CameraLines::uncut_meeting(int q, const CellAsked& asked) const {
+        return meeting_of(carrier_, map_, field_only, entries, q, fine.position,
+                          fine.direction(q % fine.width, q / fine.width), asked);
+    }
+
     FirstMeeting CameraLines::first_meeting(int q, const CellAsked& asked) const {
-        FirstMeeting m = meeting_of(carrier_, map_, field_only, entries, q, fine.position,
-                                    fine.direction(q % fine.width, q / fine.width), asked);
+        FirstMeeting m = uncut_meeting(q, asked);
         m.sky = sky.event(q);
-        m.cut = cutter.cut(q % fine.width, q / fine.width, asked);
+        m.cut = cuts.empty() ? cutter.cut(q % fine.width, q / fine.width, asked) : cuts[static_cast<std::size_t>(q)];
         return m;
+    }
+
+    std::vector<int> CameraLines::make_cuts() {
+        std::vector<int> lines;
+        for (int q = 0; !cutter.empty() && q < fine.width * fine.height; ++q) {
+            if (cutter.near(q % fine.width, q / fine.width)) {
+                lines.push_back(q);
+            }
+        }
+        cuts.assign(lines.empty() ? 0 : static_cast<std::size_t>(fine.width) * static_cast<std::size_t>(fine.height),
+                    {});
+        return lines;
     }
 
 }  // namespace bolt

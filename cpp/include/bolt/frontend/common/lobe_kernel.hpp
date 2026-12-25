@@ -6,6 +6,8 @@
 #pragma once
 
 #include <functional>
+#include <span>
+#include <vector>
 
 #include "bolt/core/colour.hpp"
 #include "bolt/core/vec.hpp"
@@ -30,5 +32,12 @@ namespace bolt {
     // False: a branch (a mirror's or a smooth interface's line), a straight pass, a line that starts anywhere but the
     // event's point, a medium's collision, or a law the callback does not know; whatever the direction.
     using LobeKernelFn = std::function<bool(const Handle& handle, int line, Vec3 toward, LobeKernel* out)>;
+
+    // For the event `handle` and each of the directions the sum of the responses of the lines `lines` (ascending; the
+    // field-law line, whose response is the kernel's, among them or not; a line LobeKernelFn has no answer for adds
+    // nothing), or the kernel's alone where `lines` is null. The same numbers to the bit as the kernel's value and
+    // LobeKernelFn's, added in that order from the kernel's on.
+    using LobeKernelsFn = std::function<void(const Handle& handle, const std::vector<int>* lines,
+                                             std::span<const Vec3> directions, std::span<Colour> values)>;
 
 }  // namespace bolt

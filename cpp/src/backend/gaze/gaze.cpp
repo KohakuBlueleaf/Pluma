@@ -6,8 +6,8 @@
 #include <cstdio>
 #include <set>
 
-#include "entry_groups.hpp"
-#include "operator_levels.hpp"
+#include "demand/entry_groups.hpp"
+#include "demand/operator_levels.hpp"
 
 namespace bolt::gaze {
 
@@ -126,6 +126,68 @@ namespace bolt::gaze {
         }
     }  // namespace
 
+    namespace {
+
+        // Why nodes are open, level by level from the widest, and what became of their children.
+        std::string told_apart_by_level(const World& world, const Region& r) {
+            const ScaleTree& tree = *world.tree();
+            const std::set<int> demand(r.opened_by_demand.begin(), r.opened_by_demand.end()),
+                lamps(r.opened_by_lamps.begin(), r.opened_by_lamps.end()), reached(r.reached.begin(), r.reached.end()),
+                solved(r.cells.begin(), r.cells.end());
+            struct Level {
+                long nodes = 0, demand = 0, lamps = 0, children = 0, open = 0, solved = 0, reached = 0;
+            };
+            std::vector<Level> levels;
+            const auto is_open = [&](int c) {
+                return tree.is_node(c) && world.open_nodes()[static_cast<std::size_t>(c)] != 0;
+            };
+            for (int c = 0; c < world.carrier().count(); ++c) {
+                std::size_t depth = 0;
+                bool out = true;
+                for (int p = tree.parent[static_cast<std::size_t>(c)]; p >= 0;
+                     p = tree.parent[static_cast<std::size_t>(p)]) {
+                    ++depth;
+                    out = out && is_open(p);
+                }
+                if (!out) {
+                    continue;
+                }
+                levels.resize(std::max(levels.size(), depth + 1));
+                if (is_open(c)) {
+                    Level& here = levels[depth];
+                    ++here.nodes;
+                    here.demand += demand.count(c) > 0 ? 1 : 0;
+                    here.lamps += lamps.count(c) > 0 ? 1 : 0;
+                }
+                if (depth > 0) {
+                    Level& of = levels[depth - 1];
+                    ++of.children;
+                    if (is_open(c)) {
+                        ++of.open;
+                    } else if (solved.count(c) > 0) {
+                        ++of.solved;
+                    } else if (reached.count(c) > 0) {
+                        ++of.reached;
+                    }
+                }
+            }
+            std::string text;
+            for (std::size_t l = 0; l < levels.size(); ++l) {
+                const Level& of = levels[l];
+                if (of.nodes > 0) {
+                    line(
+                        &text,
+                        "told apart, level %zu: %ld nodes open, %ld by the camera, %ld by demand, %ld by lamps; of %ld "
+                        "children %ld open, %ld in the solve, %ld looked at, %ld not",
+                        l, of.nodes, of.nodes - of.demand - of.lamps, of.demand, of.lamps, of.children, of.open,
+                        of.solved, of.reached, of.children - of.open - of.solved - of.reached);
+                }
+            }
+            return text;
+        }
+
+    }  // namespace
+
     std::string report(World& world, const Frame& frame) {
         const Measurement& m = frame.measurement;
         const Region& r = frame.region;
@@ -207,10 +269,12 @@ namespace bolt::gaze {
             line(&text,
                  "told apart: %td nodes open of %td; %ld cells stand, %ld of them closed nodes, %ld of these in the "
                  "solve; "
-                 "%ld times a cell took rows back; %ld entries looked on from an opened node, %ld points",
+                 "%ld times a cell began again, %ld rows taken back; %ld entries looked on from an opened node, %ld "
+                 "points",
                  std::count(world.open_nodes().begin(), world.open_nodes().end(), 1),
-                 std::count(tree->node.begin(), tree->node.end(), 1), standing, closed, solved, r.taken_back,
-                 r.looks.went_on, r.looks.points_on);
+                 std::count(tree->node.begin(), tree->node.end(), 1), standing, closed, solved, r.begun_again,
+                 r.taken_back, r.looks.went_on, r.looks.points_on);
+            text += told_apart_by_level(world, r);
             std::set<const LazyLevels*> kept;  // one for all cells of one asset
             long by_blocks = 0;
             std::size_t tables = 0, records = 0, own = 0;

@@ -34,6 +34,14 @@ namespace bolt {
             }
         }
 
+        // Makes the raster now: copies of the view then share it.
+        void project(const Carrier& carrier) {
+            if (!projected_ && !directions_.empty()) {
+                carrier.raster_directions(origin_, excluded_, directions_);
+                projected_ = true;
+            }
+        }
+
         // The region the line of place `index` enters, or none known.
         template <class Packet> const CarrierHit* look_up(const Carrier& carrier, const Packet& p, int index) {
             if (index < 0 || static_cast<std::size_t>(index) >= directions_.size() || p.cell != excluded_ ||
@@ -44,10 +52,7 @@ namespace bolt {
             if (s.key != p.key || !same(p.direction, s.direction)) {
                 return nullptr;
             }
-            if (!projected_) {
-                carrier.raster_directions(origin_, excluded_, directions_);
-                projected_ = true;
-            }
+            project(carrier);
             if (auto* counts = query_counts()) {
                 ++counts->direction_used;
             }

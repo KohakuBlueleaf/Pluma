@@ -13,9 +13,9 @@
 #include <vector>
 
 #include "../../../apps/backend/gaze/truth_cases.hpp"
-#include "../../../src/backend/gaze/entry_groups.hpp"
-#include "../../../src/backend/gaze/operator_levels.hpp"
-#include "../../../src/backend/gaze/telling_apart.hpp"
+#include "../../../src/backend/gaze/demand/entry_groups.hpp"
+#include "../../../src/backend/gaze/demand/operator_levels.hpp"
+#include "../../../src/backend/gaze/demand/telling_apart.hpp"
 #include "bolt/frontend/group/world_tree.hpp"
 #include "bolt/backend/carry/carrier.hpp"
 #include "bolt/backend/gaze/drive.hpp"
@@ -213,11 +213,53 @@ namespace {
         return cut;
     }
 
-    void both_sides(int draw, Real share) {
+    // The middle of a body of the swarm: apart from the others, or each against the next and the lowest on the floor.
+    Vec3 place_of(int k, bool touch) {
+        const Vec3 i{static_cast<Real>(k & 3), static_cast<Real>(k >> 2 & 3), static_cast<Real>(k >> 4)};
+        return touch ? Vec3{Real(0.3) + Real(0.16) * i.x, Real(0.06) + Real(0.12) * i.y, Real(0.2) + Real(0.14) * i.z}
+                     : Vec3{Real(0.3) + Real(0.3) * i.x, Real(0.6) + Real(0.3) * i.y, Real(0.2) + Real(0.3) * i.z};
+    }
+
+    // The light on the in-entries of each cell. A table counted from few lines may let through more than 1 of what arrives; the
+    // furnace then lays light below 0, and the waves are for light that is not (what they leave out is a share of what is there).
+    // They are linear: what is above 0 and what is below are driven each by themselves.
+    std::map<int, std::vector<Real>> driven_even(World& world, const gaze::Region& r, const Sources& laid, const GazeCounts& g) {
+        std::map<int, std::vector<Real>> in;
+        for (const Real sign : {Real(1), Real(-1)}) {
+            Sources part = laid;
+            bool any = false;
+            const auto keep = [&](std::vector<Colour>* values) {
+                for (Colour& c : *values) {
+                    const Real x = std::max(sign * c.x, Real(0));
+                    c = {x, x, x};
+                    any = any || x > 0;
+                }
+            };
+            for (auto& [cell, source] : part.laid) {
+                keep(&source.in);
+                keep(&source.out);
+            }
+            if (!any) {
+                continue;
+            }
+            const Light light = drive(world, r, part, g);
+            for (const int c : r.cells) {
+                const CellLight on = light_on(world.asset(c), light, c);
+                std::vector<Real>& sum = in[c];
+                sum.resize(on.in.size());
+                for (std::size_t i = 0; i < on.in.size(); ++i) {
+                    sum[i] += sign * on.in[i].x;
+                }
+            }
+        }
+        return in;
+    }
+
+    void both_sides(int draw, Real share, bool touch) {
         std::vector<UnifiedCell> cells{board({-1, -0.2, -1}, {3, 0, 3}, {PLUS_Y}, 0), board({0, 3, 0}, {1.3, 3.2, 1.1}, {MINUS_Y}, 0.5),
                                        board({1.6, 2.6, 0}, {2.6, 2.8, 1}, {MINUS_Y}, 0.7)};
         for (int k = 0; k < 64; ++k) {
-            const Vec3 at{Real(0.3) + Real(0.3) * (k & 3), Real(0.6) + Real(0.3) * (k >> 2 & 3), Real(0.2) + Real(0.3) * (k >> 4)};
+            const Vec3 at = place_of(k, touch);
             LambertFaces f;
             f.lit.fill(true);
             f.reflect = {0.6, 0.5, 0.4};
@@ -299,9 +341,9 @@ namespace {
         for (const auto& [unknown, weight] : event.row) {
             brought = brought + weight * on_floor.in[static_cast<std::size_t>(unknown.index)];
         }
-        std::printf("a drawn cut: %d cells stand, %d of them closed nodes, %zu in the solve; %zu rows, %ld of blocks, %ld by lines, "
+        std::printf("%sa drawn cut: %d cells stand, %d of them closed nodes, %zu in the solve; %zu rows, %ld of blocks, %ld by lines, "
                     "%ld in the field\n",
-                    standing, closed, r.cells.size(), r.relations.size(), merged, by_lines, by_field);
+                    touch ? "bodies that touch, " : "", standing, closed, r.cells.size(), r.relations.size(), merged, by_lines, by_field);
         // (Both waves stop where what is still to come is under solve_stop of what is there.)
         const Real allowed = 10 * numerics().solve_stop;
         hold("  a random light: what the instrument reads, over what the demand says", brought.x / asked.x, 1, allowed);
@@ -354,16 +396,16 @@ namespace {
                 }
             });
         }
-        const Light full = drive(world, even, ones, g);
+        const std::map<int, std::vector<Real>> full = driven_even(world, even, ones, g);
         Real away = 0;
         long held = 0;
         for (const int c : even.cells) {
             const std::vector<Real>& nu = world.asset(c).entries.in_measure;
-            const CellLight on = light_on(world.asset(c), full, c);
+            const std::vector<Real>& on = full.at(c);
             for (std::size_t i = 0; i < nu.size(); ++i) {
                 // (An entry that nothing asks for takes no light of its block where the cell goes by unknown.)
                 if (even.relation_of({c, static_cast<int>(i)}) != nullptr && even.demand.at(c).in[i].x > 0) {
-                    away = std::max(away, std::abs(on.in[i].x / nu[i] - 1));
+                    away = std::max(away, std::abs(on[i] / nu[i] - 1));
                     ++held;
                 }
             }
@@ -374,10 +416,10 @@ namespace {
 
     // The furnace with nodes: every surface that stands, and the sky, sends radiance 1, a closed node what its table and its
     // passage leave of it; what passes is taken in the field, so that no line is drawn.
-    void furnace_with_nodes(int draw) {
+    void furnace_with_nodes(int draw, bool touch) {
         std::vector<UnifiedCell> cells{board({-1, -0.2, -1}, {3, 0, 3}, {PLUS_Y}, 0.5)};
         for (int k = 0; k < 64; ++k) {
-            const Vec3 at{Real(0.3) + Real(0.3) * (k & 3), Real(0.6) + Real(0.3) * (k >> 2 & 3), Real(0.2) + Real(0.3) * (k >> 4)};
+            const Vec3 at = place_of(k, touch);
             LambertFaces f;
             f.lit.fill(true);
             f.reflect = {0.6, 0.6, 0.6};
@@ -434,15 +476,15 @@ namespace {
                 to = to + s.measure * Colour{1, 1, 1};
             }
         }
-        const Light light = drive(world, r, sources, g);
+        const std::map<int, std::vector<Real>> light = driven_even(world, r, sources, g);
         Real off = 0;
         for (const int c : r.cells) {
             const std::vector<Real>& nu = world.asset(c).entries.in_measure;
             for (std::size_t i = 0; i < nu.size(); ++i) {
-                off = std::max(off, std::abs(light.cells.at(c).in[i].x / nu[i] - 1));
+                off = std::max(off, std::abs(light.at(c)[i] / nu[i] - 1));
             }
         }
-        std::printf("a furnace: %zu cells stand, %d of them closed nodes\n", r.cells.size(), closed);
+        std::printf("a furnace%s: %zu cells stand, %d of them closed nodes\n", touch ? ", bodies that touch" : "", r.cells.size(), closed);
         hold("  the largest distance of an entry's radiance from 1", off, 0, numerics().gaze_row_excess + numerics().solve_stop);
     }
 
@@ -691,11 +733,13 @@ int main() {
         furnace(of + ", mixed levels", albedo, mixed);
     }
     for (const int draw : {0, 1, 2, 3}) {
-        both_sides(draw, 0.6);
-        furnace_with_nodes(draw);
+        for (const bool touch : {false, true}) {
+            both_sides(draw, 0.6, touch);
+            furnace_with_nodes(draw, touch);
+        }
     }
-    both_sides(2, 1);
-    both_sides(2, 0);
+    both_sides(2, 1, false);
+    both_sides(2, 0, true);
     by_the_rule();
     boards(0.25);
     boards(1);

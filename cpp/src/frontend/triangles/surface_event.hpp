@@ -138,18 +138,18 @@ namespace bolt {
         // The i-th line of the event (i < n a ray line, i = n the field-law line).
         LineDraw surface_line(const MetSurface& surface, const Handle& handle, int i, Vec2 u,
                               const RoughPrepared* law = nullptr);
-        // The BUDGET of the event's line i (made once) and the law's weight of each draw of `us` before a draw the
-        // shading normal drops is zeroed (frontend/common/lobe_budget.hpp): true for a density lobe, with the
-        // law's own integral of that part of f cos as its flux (a Lambert surface, the metallic-roughness law's
-        // reflected part and diffuse base, the clear coat's lobe and the base under the coat with the coat's
-        // attenuation inside the integral, the frosted dielectric's draw); false for a branch (a mirror, a smooth
-        // interface) and a covered surface's straight line, whose own weights stand.
-        // `reference` (null for none) and `fine` > 0: also the law's integral of the lobe by a fine quadrature
+        // The BUDGET of the event's line i (made once), its draws at `us` (those of `surface_line`) and the law's
+        // weight of each before a draw the shading normal drops is zeroed (frontend/common/lobe_budget.hpp): true for a
+        // density lobe, with the law's own integral of that part of f cos as its flux (a Lambert surface, the
+        // metallic-roughness law's reflected part and diffuse base, the clear coat's lobe and the base under the coat
+        // with the coat's attenuation inside the integral, the frosted dielectric's draw); false for a branch (a
+        // mirror, a smooth interface) and a covered surface's straight line, whose own weights stand. `reference` (null
+        // for none) and `fine` > 0: also the law's integral of the lobe by a fine quadrature
         // (`surface_lobe_reference`), for the first arrivals of each material and lobe a thread meets; else it is
         // set to a negative value.
         bool surface_lobe(const MetSurface& surface, const Handle& handle, int i, const std::vector<Vec2>& us,
-                          Colour* budget, std::vector<Colour>* raw, Colour* reference = nullptr, int fine = 0,
-                          const RoughPrepared* law = nullptr);
+                          Colour* budget, std::vector<LineDraw>* draws, std::vector<Colour>* raw,
+                          Colour* reference = nullptr, int fine = 0, const RoughPrepared* law = nullptr);
         // The law's integral of the event's line i (a lobe: a coat's, a base's reflected part or diffuse base, a
         // frosted dielectric's draw) by a graded midpoint quadrature of n points along the polar angle about the
         // mirror direction and n / 2 along the azimuth: the coverage and the volume of the body included.
@@ -159,6 +159,13 @@ namespace bolt {
         // segment that leaves the cell.
         KernelValue surface_kernel(const MetSurface& surface, const RegionContent& content, const Toward& to,
                                    const RoughPrepared* law = nullptr);
+        // The kernel's value toward directions as functions of the cosine (RayPart::by_cosine); false: it is not such a
+        // sum.
+        bool surface_by_cosine(const MetSurface& surface, const RoughPrepared* law, CosineResponse* out);
+        // The sum of the responses of some of the event's lines toward many directions (LobeKernelsFn).
+        void surface_kernels(const MetSurface& surface, const RegionContent& content, const Handle& handle,
+                             const std::vector<int>* lines, std::span<const Vec3> directions, std::span<Colour> values,
+                             const RoughPrepared* law);
         // The continuous response that the event's ray slot i (0 <= i < n) stands for toward a GIVEN direction or
         // point (RayPart::line_kernel): the line's weight times its density, in value (the cosine against the
         // law's normal, the coverage, the coat's attenuation and the body's volume included, a channel each;

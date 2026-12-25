@@ -89,6 +89,26 @@ namespace bolt {
         take_pencils(cell, c, narrow, &everywhere_);
     }
 
+    SourceIndex::Emitters SourceIndex::emitters_of(const UnifiedCell& cell, int c) {
+        Emitters e;
+        e.source = {c, -1};
+        e.power = largest(cell.source.bounds.power);
+        e.radiance = cell.source.bounds.radiance;
+        for (const AnalyticEmitter& a : cell.abilities.emitters) {
+            e.radiance = std::max(e.radiance, largest(a.radiance));
+        }
+        bool first = true;
+        for (const FaceGeometry& f : cell.geometry.faces) {
+            for (const Vec2 st : f.polygon) {
+                const Vec3 p = cell.placement.to_world(f.point(st));
+                e.lo = first ? p : lower(e.lo, p);
+                e.hi = first ? p : upper(e.hi, p);
+                first = false;
+            }
+        }
+        return e;
+    }
+
     SourceIndex::SourceIndex(const Carrier& carrier) {
         std::vector<Emitters> lamps, narrow;
         for (int c = 0; c < carrier.count(); ++c) {
@@ -101,21 +121,7 @@ namespace bolt {
                 continue;
             }
             take_pencils(cell, c, &narrow, &everywhere_);
-            Emitters e;
-            e.source = {c, -1};
-            e.power = largest(cell.source.bounds.power);
-            for (const AnalyticEmitter& a : cell.abilities.emitters) {
-                e.radiance = std::max(e.radiance, largest(a.radiance));
-            }
-            bool first = true;
-            for (const FaceGeometry& f : cell.geometry.faces) {
-                for (const Vec2 st : f.polygon) {
-                    const Vec3 p = cell.placement.to_world(f.point(st));
-                    e.lo = first ? p : lower(e.lo, p);
-                    e.hi = first ? p : upper(e.hi, p);
-                    first = false;
-                }
-            }
+            const Emitters e = emitters_of(cell, c);
             if (e.power > 0) {
                 lamps.push_back(e);
             }
@@ -300,6 +306,10 @@ namespace bolt {
             return {{cell, -1}, 0, 0};
         }
         return climb(x, reach, n, cell, lamps / all, tested);
+    }
+
+    SourceIndex::LampBound SourceIndex::bound_of(const UnifiedCell& cell) {
+        return [e = emitters_of(cell, -1)](Vec3 x, Real reach, Vec3 n) { return bound(e, x, reach, n); };
     }
 
     Real SourceIndex::bound_of_lamp(Vec3 x, Real reach, Vec3 n, int cell) const {

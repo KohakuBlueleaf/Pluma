@@ -23,6 +23,9 @@ namespace bolt {
         int arrival_class = 0;
         // One colour a unknown of the set.
         std::vector<Colour> values;
+        // On a private set: the light has met something inside the cell since it was emitted; else it is the emitters'
+        // own.
+        bool scattered = false;
     };
 
     // The source toward a point x: where it is drawn, its radiance, the density of the
@@ -49,6 +52,9 @@ namespace bolt {
         Real cone_cosine = -1.0;
         // The power emitted, a channel each.
         Colour power{};
+        // No light of it is brighter than this, by the largest channel, where its emitters are not stated one by one
+        // (0: not stated).
+        Real radiance = 0;
     };
 
     // A part of a source whose lines are a PENCIL (docs/implementation.md 7.2): one origin (a
@@ -96,6 +102,10 @@ namespace bolt {
         Real longest = 0.0;
         Vec3 centre{}, axis{};
         std::function<std::vector<SourcePencil>(int p)> points;
+        // How light leaves the point x of the piece, as in a line of `Source::emit`: its start, and the event or the
+        // face it starts from, so that no line meets the surface it comes from. Its direction and weight are the
+        // asker's.
+        std::function<Line(Vec3 x)> leaving;
     };
 
     // The broad part of a source far away, in parts by direction: a grid of `rows` by `columns`, row by row. A draw in
@@ -116,6 +126,8 @@ namespace bolt {
         std::function<int(Vec3 d)> of;
         // The source toward x drawn in a part of share above 0; the density is that within the part.
         std::function<SourceToward(Vec3 x, int part, Vec2 u)> toward;
+        // The source toward x from the unit direction d; the density is that of `toward_broad` there.
+        std::function<SourceToward(Vec3 x, Vec3 d)> along;
     };
 
     struct Source {
@@ -172,6 +184,8 @@ namespace bolt {
         std::vector<SourcePencil> unmapped;
         // The emitting pieces whose points are the pencils (in the order of the ranges).
         std::vector<EmitterGroup> emitter_groups;
+        // Whether points can be taken of all its surfaces that emit.
+        bool gives_points() const { return !emitter_groups.empty(); }
         std::function<Line(int k, int of, Vec2 u, Vec2 v)> emit_rest;
         Colour rest_power{};
         // A part of the light is emitted in the cell's VOLUME (a medium that emits): it is in `emit` and in

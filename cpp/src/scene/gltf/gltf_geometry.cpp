@@ -25,6 +25,10 @@ namespace bolt {
 
     namespace {
 
+        // How far a file's TANGENT may be from length 1. The file holds single precision numbers whatever type the
+        // program is built for: this is some hundred of their roundings, and the vector is made unit after it.
+        constexpr Real TANGENT_UNIT = 1e-5;
+
         bool finite(Vec3 v) {
             return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z);
         }
@@ -186,8 +190,8 @@ namespace bolt {
                         const std::size_t kk = static_cast<std::size_t>(k);
                         const Vec3 d = {tan.values[4 * v], tan.values[4 * v + 1], tan.values[4 * v + 2]};
                         const Real w = tan.values[4 * v + 3];
-                        if (!(std::fabs(length(d) - 1.0) <= numerics().region_unit_length) ||
-                            !(w == 1.0 || w == -1.0) || (has_nor && length(cross(d, n[kk])) == 0.0)) {
+                        if (!(std::fabs(length(d) - 1.0) <= TANGENT_UNIT) || !(w == 1.0 || w == -1.0) ||
+                            (has_nor && length(cross(d, n[kk])) == 0.0)) {
                             refuse(where + ": a TANGENT that is not a unit vector, a w that is not "
                                            "+1 or -1, or a tangent parallel to its normal");
                             return;

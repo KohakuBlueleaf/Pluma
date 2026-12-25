@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "bolt/core/for_all.hpp"
 #include "bolt/core/squares.hpp"
 #include "bolt/geometry/polygon.hpp"
 
@@ -228,8 +229,8 @@ namespace bolt {
         median_.resize(entries.pieces.size());
         quarter_.resize(entries.pieces.size());
         grids_.resize(entries.pieces.size());
-#pragma omp parallel for schedule(static)
-        for (long i = 0; i < pieces; ++i) {
+        for_all(static_cast<std::size_t>(pieces), 16, [&](std::size_t number) {
+            const long i = static_cast<long>(number);
             const EntryPiece& pc = entries.pieces[static_cast<std::size_t>(i)];
             const Vec2 m = piece_medians(pc.polygons);
             median_[static_cast<std::size_t>(i)] = m;
@@ -245,7 +246,7 @@ namespace bolt {
                 v = total > 0.0 ? v / total : 0.25;
             }
             quarter_[static_cast<std::size_t>(i)] = q;
-        }
+        });
     }
 
     int SubCells::direction_quarter(bool out, int entry, Vec3 w) const {

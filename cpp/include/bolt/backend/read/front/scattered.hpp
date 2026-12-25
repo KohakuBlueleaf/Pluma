@@ -36,14 +36,19 @@ namespace bolt::front {
         };
         // Whether questions of the cell have an answer at all.
         bool takes_questions(int cell) const;
-        // False: nothing about the point knows a direction that is asked for, and the event is read by its row.
-        bool answer(const Question& question, Colour* light, ReadStats& stats) const;
+        // False: nothing about the point knows a direction that is asked for, and the event is read by its row; or
+        // (`unfaced`) no patch about it faces one, and the row does not know it either.
+        bool answer(const Question& question, Colour* light, ReadStats& stats, bool* unfaced = nullptr) const;
 
         // The row an event wrote, at its point in the cell. False: it names an open state, or an unknown that C has no
         // value of. `squares`: the side is held by direction squares (Answer::flight_directional_row), and each patch
         // the row names is read by itself; else the row is an arriving state and its slopes, read on the state's chart.
         bool read(int cell, std::span<const Weight> row, Vec3 point, bool squares, Colour* light,
                   ReadStats& stats) const;
+
+        // What a record keeps to read at an event: by the question, else by the row. `entries`: how many weights of the
+        // row were read.
+        bool at(const Record& record, const ScatteredRead& read, Colour* light, int* entries, ReadStats& stats) const;
 
     private:
         struct Projection;

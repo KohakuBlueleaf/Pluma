@@ -147,6 +147,16 @@ namespace bolt::empty_detail {
             t.density = d.density / share;
             return t;
         };
+        out.along = [blocks](Vec3 x, Vec3 d) {
+            SourceToward t;
+            t.reachable = true;
+            t.measure = DensityMeasure::SOLID_ANGLE;
+            t.point = beyond(blocks->scene, x, d);
+            t.normal = -1.0 * d;
+            t.radiance = blocks->map.radiance(d);
+            t.density = blocks->map.density(d);
+            return t;
+        };
         return out;
     }
 

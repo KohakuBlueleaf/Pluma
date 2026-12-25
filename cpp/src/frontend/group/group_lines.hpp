@@ -37,6 +37,10 @@ namespace bolt::group_detail {
         std::vector<Colour> scattered;
         // By coarse in-entry: the share of its lines that went straight: the mean of its fine ones.
         std::vector<Real> straight;
+        // Of the lamps inside (empty: there is none): by fine out-entry the radiance that leaves having met nothing,
+        // and by coarse out-entry the flux that leaves after an event.
+        std::vector<Colour> shines;
+        std::vector<Colour> shines_scattered;
         GroupMade made;
     };
 

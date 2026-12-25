@@ -1,5 +1,6 @@
 // The draws of the sky by parts of its directions (docs/implementation.md 6.6). (a) The parts are the source's own law
-// cut up: their shares add to 1, a draw in a part lies in it, and share times density is the density of the whole.
+// cut up: their shares add to 1, a draw in a part lies in it, and share times density is the density of the whole, which
+// is also what the parts give for a direction by itself.
 // (b) An event under a roof with a hole, in a room and open at the sides: whatever a solve said of where the sky stands open, the mean of the draws is
 // that of the law alone, and where it is said rightly one draw scatters less. (c) Where nothing was seen the draws are
 // the law's to the bit.
@@ -15,7 +16,7 @@
 #include "bolt/backend/carry/carrier.hpp"
 #include "bolt/backend/carry/transmittance.hpp"
 #include "bolt/backend/read/connect.hpp"
-#include "bolt/backend/read/front/sky_seen.hpp"
+#include "bolt/backend/read/front/lamps/sky_seen.hpp"
 #include "bolt/core/keyed.hpp"
 #include "bolt/core/squares.hpp"
 #include "bolt/core/sum.hpp"
@@ -118,6 +119,10 @@ namespace {
             const Answer a = sky.rays.answer(line, nothing);
             off = std::max({off, std::abs(p.share[static_cast<std::size_t>(k)] * t.density / a.density - 1),
                             std::abs(t.radiance.x - a.radiance.x)});
+            // The same direction asked for by itself.
+            const SourceToward s = p.along(x, d);
+            off = std::max({off, std::abs(s.density / a.density - 1), std::abs(s.radiance.x - a.radiance.x),
+                            length(s.point - t.point) / length(t.point - x)});
         }
         std::printf("  shares %.12f, solid angle over the sphere's %.12f; %d of %d draws outside their part; off by at most %.1e\n",
                     static_cast<double>(share.value()), static_cast<double>(angle.value() / (4 * PI)), outside, DRAWS,

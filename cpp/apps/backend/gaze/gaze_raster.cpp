@@ -13,7 +13,7 @@
 #include <tuple>
 #include <vector>
 
-#include "../../../src/backend/gaze/look_raster.hpp"
+#include "../../../src/backend/gaze/look/look_raster.hpp"
 #include "../../common/arguments.hpp"
 #include "../../common/entry.hpp"
 #include "bolt/core/keyed.hpp"

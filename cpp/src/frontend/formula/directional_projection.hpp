@@ -3,6 +3,8 @@
 // Project patch means to shared P1 nodes once. At a hit, contract the law
 // against the angular basis once, then apply the same row to <=4 nodes.
 // An arriving state whose light is not known takes no part, in its own direction only.
+// A direction is joined over the axes that some patch about the point faces; where none
+// does its light is unknown, and there is no answer.
 #include <map>
 #include <memory>
 #include "surface_cubature.hpp"
@@ -245,12 +247,35 @@ namespace bolt::detail {
                 // Factor response assembly and spatial interpolation. No projection of
                 // the same physical direction into a list of neighbouring patches.
                 thread_local std::vector<Colour> coeff;
+                thread_local std::vector<char> faced_by;
                 coeff.assign(directions.axes.size(), Colour{});
-                for (const auto& t : law)
+                faced_by.assign(directions.axes.size(), 0);
+                for (size_t k = 0; k < faced_by.size(); ++k)
+                    for (int i = 0; i < used; ++i)
+                        faced_by[k] = faced_by[k] || corners[i].bins[k].mass > 0;
+                for (const auto& t : law) {
+                    std::array<std::pair<int, Real>, 4> axes;
+                    int count = 0, left_out = 0;
+                    Real sum = 0;
                     directions.interpolate(t.direction, [&](int bin, Real v) {
-                        coeff[bin] = coeff[bin] + v * t.weight;
-                        ++r.response_terms;
+                        if (!faced_by[bin]) {
+                            left_out += v > 0 ? 1 : 0;
+                            return;
+                        }
+                        axes[count++] = {bin, v};
+                        sum += v;
                     });
+                    if (!(sum > 0)) {
+                        r.unfaced = r.unfaced || t.weight.x > 0 || t.weight.y > 0 || t.weight.z > 0;
+                        continue;
+                    }
+                    const Colour weight = left_out > 0 ? (Real(1) / sum) * t.weight : t.weight;
+                    for (int i = 0; i < count; ++i)
+                        coeff[axes[i].first] = coeff[axes[i].first] + axes[i].second * weight;
+                    r.response_terms += count;
+                }
+                if (r.unfaced)
+                    return false;
                 // A direction that patches round x face and none knows the light of: x is read by its own patch.
                 bool lacking = false;
                 const auto blend = [&](int k, bool leaving, Colour& value) {

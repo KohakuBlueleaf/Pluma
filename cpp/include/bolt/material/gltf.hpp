@@ -4,6 +4,7 @@
 // `wo` points toward the viewer and `wi` toward the light, both unit.
 #pragma once
 
+#include <span>
 #include "bolt/core/frame.hpp"
 #include "bolt/scene/types.hpp"
 
@@ -148,6 +149,28 @@ namespace bolt {
         Real specular_g1 = 0.0;
         Real four_co = 0.0;
     };
+
+    // What is asked of the prepared law toward many directions: the diffuse base, the reflections, or both, times the
+    // cosine against the law's normal and `scale`; 0 under that normal's plane and under the other (the face's own).
+    struct RoughAsked {
+        Vec3 normal{}, plane{};
+        bool field = true, reflection = true;
+        Real scale = 1;
+    };
+    void rough_values(const RoughPrepared& p, const RoughAsked& asked, Vec3 wo, std::span<const Vec3> directions,
+                      std::span<Colour> values);
+
+    // The diffuse base of the prepared law times the cosine of wi as a sum of functions of that cosine (13.1): cos, and
+    // cos times A1 and A5 at the two rows of the tables beside the roughness, `cosine_table(cosine, n)` with n = 0,
+    // 1 + 2 row and 2 + 2 row.
+    struct BaseByCosine {
+        std::array<int, 5> n{};
+        std::array<Colour, 5> factors{};
+    };
+    BaseByCosine base_by_cosine(const RoughPrepared& p);
+    Real cosine_table(Real cosine, int n);
+    // Its derivative by the cosine.
+    Real cosine_table_slope(Real cosine, int n);
 
     // The law prepared for the viewer wo above the side (all that `rough_response` and `rough_sample` need of it).
     RoughPrepared rough_prepare(const Material& m, const Frame& side, Vec3 wo);

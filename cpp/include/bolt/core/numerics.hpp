@@ -32,6 +32,9 @@ namespace bolt {
         // A chain of sharp events is cut at the least N with k_max^N at
         // most this (the weight lost, relative to 1).
         Real sharp_chain_cut_weight;
+        // A WORK BUDGET: the card's path tracer ends a line that has passed so many uncovered
+        // points in a row and books its weight (docs/implementation.md 13.5).
+        Real uncovered_in_a_row;
         // The glTF model's GGX alpha is at least this (a narrower lobe is not
         // represented; a mirror is the sharp law).
         Real rough_alpha_min;
@@ -110,6 +113,9 @@ namespace bolt {
         // The grid over unit normals that finds the parallel
         // candidates (its cell; must exceed sqrt(2 plane_group_normal)).
         Real plane_group_grid;
+        // Two components of a unit normal are equally large: it lies on an
+        // edge of the cube of the axes (their difference).
+        Real cube_edge;
         // Two triangles of one plane facing one way overlap: one surface
         // given twice (their overlap, relative to the smaller's area).
         Real surface_twice_overlap;
@@ -501,6 +507,10 @@ namespace bolt {
         // Such light is carried over a patch by the place it comes from where the patch's size is at most this share of
         // the distance to it.
         Real unfound_near;
+        // An event reads the light that a place has summed over functions of the cosine to the first order in the
+        // turn from the place's normal to its own, where one minus the cosine between the two, which is the size of the
+        // second order beside the light, is at most this.
+        Real place_turn;
     };
 
     // The defaults for Real.

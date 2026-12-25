@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <functional>
 #include <map>
 #include <iomanip>
 #include <memory>
@@ -15,6 +16,7 @@
 #include "formula_geometry.hpp"
 #include "formula_law.hpp"
 #include "formula_phase.hpp"
+#include "bolt/core/for_all.hpp"
 #include "bolt/core/numerics.hpp"
 #include "bolt/core/query_counts.hpp"
 #include "bolt/core/squares.hpp"
@@ -94,12 +96,22 @@ namespace bolt {
                 int source, destination;
                 Real weight;
                 Moment mom;
+                int gap = -1;  // of Collector::gaps
             };
 
             struct SinkEntry {
                 int source;
                 Real weight;
                 Moment mom;
+                int gap = -1;
+            };
+
+            // What the weight of a gap is made of: the density of the line that found it and the elements at its two
+            // ends, whose lines can find it too (-1: none); `sum`: of the densities, one over the weight.
+            struct Gap {
+                Real origin = 0.0;
+                int from = -1, to = -1;
+                Real sum = 0.0;
             };
 
             // Where the two ends of a segment lie and the direction it travels from the first to
@@ -117,17 +129,22 @@ namespace bolt {
                 int state = 0;
                 Real w = 0.0;
                 bool from_entry = false;
+                int gap = -1;
             };
             struct Weighed {
                 enum class Into { ALBEDO, RAYS, LAW_X, LAW } into = Into::ALBEDO;
                 int state = 0;
                 std::uint64_t key = 0;  // of the law's pair of states
                 Colour w;
+                int gap = -1;
             };
 
             struct Collector {
                 std::vector<Triple> triples;
                 std::vector<SinkEntry> sinks;
+                // The gaps of an element's lines, and the one in hand.
+                std::vector<Gap> gaps;
+                int gap = -1;
                 // Of an element, until it is taken: its arrivals the law answers, the weights of its response's lines,
                 // and the rounding allowance of each response.
                 std::vector<Booked> booked;
@@ -187,7 +204,51 @@ namespace bolt {
                 }
                 // Adds what one element found.
                 void take(const Collector& c);
+                // Weighs again what the element's lines found, where elements at its gaps' ends have other densities
+                // now. (Its accounts of the material, which are read per unit of weight, stay as they were.)
+                void weigh_by(const std::vector<Real>& densities);
             };
+
+            void Collector::weigh_by(const std::vector<Real>& densities) {
+                std::vector<Real> by(gaps.size(), 1.0);
+                bool any = false;
+                for (std::size_t k = 0; k < gaps.size(); ++k) {
+                    Gap& g = gaps[k];
+                    const auto density = [&](int element) {
+                        return element >= 0 ? densities[static_cast<std::size_t>(element)] : Real(0.0);
+                    };
+                    const Real sum = g.origin + density(g.from) + density(g.to);
+                    by[k] = g.sum / sum;
+                    any = any || sum != g.sum;
+                    g.sum = sum;
+                }
+                if (!any) {
+                    return;
+                }
+                const auto of = [&](int number) {
+                    return number >= 0 ? by[static_cast<std::size_t>(number)] : Real(1.0);
+                };
+                for (Triple& t : triples) {
+                    const Real f = of(t.gap);
+                    t.weight *= f;
+                    for (Real& m : t.mom) {
+                        m *= f;
+                    }
+                }
+                for (SinkEntry& s : sinks) {
+                    const Real f = of(s.gap);
+                    s.weight *= f;
+                    for (Real& m : s.mom) {
+                        m *= f;
+                    }
+                }
+                for (Booked& b : booked) {
+                    b.w *= of(b.gap);
+                }
+                for (Weighed& l : weighed) {
+                    l.w = of(l.gap) * l.w;
+                }
+            }
 
             void Collector::take(const Collector& c) {
                 triples.insert(triples.end(), c.triples.begin(), c.triples.end());
@@ -247,22 +308,43 @@ namespace bolt {
                 }
             }
 
+            // Where what each element found stays (null: nowhere); with `densities` it is there already, and only what
+            // `again` names is found anew, the rest weighed by the densities as they are now.
+            struct Standing {
+                std::vector<Collector>* found = nullptr;
+                const std::vector<Real>* densities = nullptr;
+                std::function<bool(long)> again;
+            };
+
             // Runs `find(k, collector)` for k below n on all threads and adds up what each found in the order of k.
             // So many at a time that no thread waits long for another and little stands in memory.
-            template <class Find> void in_order(long n, Collector* total, const Find& find) {
+            template <class Find> void in_order(long n, Collector* total, const Standing& kept, const Find& find) {
                 const long together = 32L * omp_get_max_threads();
                 for (long begin = 0; begin < n; begin += together) {
                     const long end = std::min(n, begin + together);
-                    std::vector<Collector> found(static_cast<std::size_t>(end - begin));
-#pragma omp parallel for schedule(dynamic, 1)
+                    std::vector<Collector> found(kept.found != nullptr ? 0 : static_cast<std::size_t>(end - begin));
+                    const auto of = [&](long k) -> Collector& {
+                        return kept.found != nullptr ? (*kept.found)[static_cast<std::size_t>(k)]
+                                                     : found[static_cast<std::size_t>(k - begin)];
+                    };
+                    for_all(static_cast<std::size_t>(end - begin), 1, [&](std::size_t number) {
+                        const long k = begin + static_cast<long>(number);
+                        if (kept.densities != nullptr && !kept.again(k)) {
+                            of(k).weigh_by(*kept.densities);
+                            return;
+                        }
+                        of(k) = Collector{};
+                        find(k, of(k));
+                    });
                     for (long k = begin; k < end; ++k) {
-                        find(k, found[static_cast<std::size_t>(k - begin)]);
-                    }
-                    for (const Collector& c : found) {
-                        total->take(c);
+                        total->take(of(k));
                     }
                 }
             }
+
+            // The nodes of the balance that one thread takes at a time, at least: of a pass over their rows, and of one
+            // that does little for each. Its passes are short and many: fewer nodes, and waking the threads costs more.
+            constexpr std::size_t ROWS_TOGETHER = 256, NODES_TOGETHER = 2048;
 
             struct Discard : Receiver {
                 void add(const Unknown&, Colour) override {}
@@ -467,15 +549,69 @@ namespace bolt {
 
         }  // namespace
 
+        struct KeptLines::Lines {
+            // By in-entry, and by arriving state (the lines of the leaving state that is its reverse).
+            std::vector<Collector> of_entry, of_state;
+            // By element, an in-entry or a leaving state after them: how many times as many places a side and
+            // directions a side its lines have, and whether they are to be made anew.
+            std::vector<int> places, directions;
+            std::vector<char> again;
+        };
+
+        KeptLines::KeptLines() : lines_(std::make_unique<Lines>()) {
+        }
+        KeptLines::~KeptLines() = default;
+
+        void KeptLines::stand() {
+            std::fill(lines_->again.begin(), lines_->again.end(), char(0));
+            lines_->again.resize(lines_->places.size(), 0);
+        }
+
+        KeptLines::Asked KeptLines::ask(const Tau& tau, Real share, bool places) {
+            Asked out;
+            Lines& k = *lines_;
+            const std::size_t entries = tau.in_columns.size(), all = entries + tau.leave_columns.size();
+            k.again.assign(all, 0);
+            for (std::size_t e = 0; e < all; ++e) {
+                const Column& column = e < entries ? tau.in_columns[e] : tau.leave_columns[e - entries];
+                if (!(column.nu > 0) || !(column.loss > share)) {
+                    continue;
+                }
+                k.again[e] = 1;
+                (places ? k.places : k.directions)[e] *= 2;
+                ++out.elements;
+            }
+            out.of = static_cast<long>(all);
+            return out;
+        }
+
         Tau compute_tau(const UnifiedCell& lines, const Scene& scene, Vec3 world_origin, const PatchSet& patches,
                         const std::vector<Piece>& pieces, const CellEntries& entries, const FormulaCounts& counts,
-                        const LobeBudgetFn* lobe, const EventStartFn* start) {
+                        const LobeBudgetFn* lobe, const EventStartFn* start, KeptLines* kept_lines) {
             const CellGeometry& geometry = lines.geometry;
             const int K = geometry.K, l_p = counts.l_p, l_d = counts.l_d;
             const Real pi_over = PI / static_cast<Real>(K * K);
             const int nin = entries.in_count(), nA = patches.arriving_count(), nL = patches.leaving_count();
             Tau tau;
             const EntryLocator locator(geometry, entries);
+            // The lines of an earlier call stand, and some elements ask for theirs anew.
+            KeptLines::Lines* const kept = kept_lines != nullptr ? kept_lines->lines_.get() : nullptr;
+            const bool later = kept != nullptr && !kept->again.empty();
+            if (kept != nullptr && !later) {
+                kept->of_entry.resize(static_cast<std::size_t>(nin));
+                kept->of_state.resize(static_cast<std::size_t>(nA));
+                kept->places.assign(static_cast<std::size_t>(nin + nL), 1);
+                kept->directions.assign(static_cast<std::size_t>(nin + nL), 1);
+            }
+            const auto again = [&](int element) {
+                return !later || kept->again[static_cast<std::size_t>(element)] != 0;
+            };
+            const auto places_of = [&](int element) {
+                return kept != nullptr ? kept->places[static_cast<std::size_t>(element)] : 1;
+            };
+            const auto directions_of = [&](int element) {
+                return l_d * (kept != nullptr ? kept->directions[static_cast<std::size_t>(element)] : 1);
+            };
 
             // The tree over the content that lies in no face; which meshes are opaque matter
             // (no light inside) and which pieces are partly covered (a hole there is no crossing).
@@ -511,9 +647,7 @@ namespace bolt {
             for (const FaceGeometry& f : geometry.faces) {
                 face_frame.push_back(f.frame());
             }
-            std::vector<std::vector<Position2>> piece_lattice(entries.pieces.size());
-#pragma omp parallel for schedule(dynamic, 4)
-            for (long p = 0; p < static_cast<long>(entries.pieces.size()); ++p) {
+            const auto lattice_of = [&](std::size_t p, int side) {
                 const EntryPiece& pc = entries.pieces[static_cast<std::size_t>(p)];
                 // The piece's integral is taken over the parts the content cuts it into: every
                 // surface lying in the face is a part of its own (its polygon in the piece) and
@@ -533,9 +667,31 @@ namespace bolt {
                         parts.push_back(std::move(hole));
                     }
                 }
-                piece_lattice[static_cast<std::size_t>(p)] =
-                    piece_positions(parts, geometry.faces[static_cast<std::size_t>(pc.face)], l_p);
+                return piece_positions(parts, geometry.faces[static_cast<std::size_t>(pc.face)], side);
+            };
+            // By how many times as many places a side, by piece: what an element of it has.
+            std::map<int, std::vector<std::vector<Position2>>> piece_lattices;
+            {
+                std::map<int, std::vector<char>> wanted;
+                for (int i = 0; i < nin; ++i) {
+                    std::vector<char>& of = wanted[places_of(i)];
+                    of.resize(entries.pieces.size(), 0);
+                    of[static_cast<std::size_t>(entries.in_ref[static_cast<std::size_t>(i)].piece)] = 1;
+                }
+                for (const auto& [times, pieces_of] : wanted) {
+                    std::vector<std::vector<Position2>>& lattice = piece_lattices[times];
+                    lattice.resize(entries.pieces.size());
+                    for_all(entries.pieces.size(), 4, [&](std::size_t p) {
+                        if (pieces_of[p] != 0) {
+                            lattice[p] = lattice_of(p, l_p * times);
+                        }
+                    });
+                }
             }
+            const auto positions_of = [&](int i) -> const std::vector<Position2>& {
+                return piece_lattices.at(
+                    places_of(i))[static_cast<std::size_t>(entries.in_ref[static_cast<std::size_t>(i)].piece)];
+            };
 
             // The reverse states of the faces.
             const auto reverse_out = [&](int i) {
@@ -672,17 +828,17 @@ namespace bolt {
                 const Moment ma = ends.a_real ? source_moment(a, ends.pa, ends.d, w) : Moment{};
                 const Moment mb = ends.b_real ? reverse_moment(b, ends.pb, ends.d, w) : Moment{};
                 if (b.kind == Kind::SINK) {
-                    c.sinks.push_back({source_of(a), w, ma});
+                    c.sinks.push_back({source_of(a), w, ma, c.gap});
                     return;
                 }
                 if (a.kind == Kind::SINK) {
-                    c.sinks.push_back({reverse_source(b), w, mb});
+                    c.sinks.push_back({reverse_source(b), w, mb, c.gap});
                     return;
                 }
-                c.triples.push_back({source_of(a), destination_of(b), w, ma});
+                c.triples.push_back({source_of(a), destination_of(b), w, ma, c.gap});
                 const int destination_back =
                     a.kind == Kind::IN ? nA + reverse_out(a.index) : patches.arriving_of(a.index);
-                c.triples.push_back({reverse_source(b), destination_back, w, mb});
+                c.triples.push_back({reverse_source(b), destination_back, w, mb, c.gap});
             };
 
             // The medium (9.5): along a gap of length L in free space from `a` to `b`, the flights
@@ -834,11 +990,11 @@ namespace bolt {
                 // one of those the matrix is the mean over: its weight would stay in the denominator and the column
                 // would lose that light with no entry in the ledger): it is added when the answer is known, never added
                 // and taken out again (the net of the two is rounding, relative to the magnitudes that were added).
-                const auto book = [&]() { c.booked.push_back({a, w, from_entry}); };
+                const auto book = [&]() { c.booked.push_back({a, w, from_entry, c.gap}); };
                 const Patch& P = patches.patch(patch);
                 if (P.uniform) {
                     book();
-                    c.weighed.push_back({Weighed::Into::ALBEDO, a, 0, w * albedo_at(piece, point)});
+                    c.weighed.push_back({Weighed::Into::ALBEDO, a, 0, w * albedo_at(piece, point), c.gap});
                     return;
                 }
                 Answer ans;
@@ -872,7 +1028,7 @@ namespace bolt {
                         // R leaves by ray, not a patch state. A transmitting branch can
                         // cross a boundary with no opposite-side leaving state at all.
                         if (from_entry && !density) {
-                            c.weighed.push_back({Weighed::Into::RAYS, a, 0, w * line.weight});
+                            c.weighed.push_back({Weighed::Into::RAYS, a, 0, w * line.weight, c.gap});
                             represented = represented + line.weight;
                             // (the account only: where the line goes after the first event needs no state of this cell)
                             const int far_side = dot(line.direction, pc.frame.m) >= 0.0 ? 1 : -1;
@@ -905,7 +1061,7 @@ namespace bolt {
                         represented = represented + line.weight;
                         const std::uint64_t key = (static_cast<std::uint64_t>(l) << 32) | static_cast<std::uint32_t>(a);
                         c.weighed.push_back(
-                            {from_entry ? Weighed::Into::LAW_X : Weighed::Into::LAW, a, key, w * line.weight});
+                            {from_entry ? Weighed::Into::LAW_X : Weighed::Into::LAW, a, key, w * line.weight, c.gap});
                     }
                 }
                 // THE THREE ACCOUNTS (formula_law.hpp): the lattice's excess and shortfall against the
@@ -1010,7 +1166,10 @@ namespace bolt {
             // its own density n / e (large), weighs at most e / n, never the large family's weight.
             std::vector<Real> family(static_cast<std::size_t>(nin + nL), 0.0);
             std::vector<int> own_points(static_cast<std::size_t>(nL), 0);
-            const int own_count = std::max(1, l_p * l_p);
+            const auto own_count = [&](int l) {
+                const int side = l_p * places_of(nin + l);
+                return std::max(1, side * side);
+            };
             // THE STATES THAT MAKE LINES OF THEIR OWN: every patch but a box and the FRONT of a surface lying in a face
             // (that one leaves at once through its face, and its lines are the entries' reversed). The BACK of a
             // two-sided surface lying in a face (the inside of a body that fills its cell against the face) has no
@@ -1022,10 +1181,9 @@ namespace bolt {
                 return (P.face >= 0 ? fr.entry_piece >= 0 : fr.entry_piece < 0) && fr.area > 0.0;
             };
             for (int i = 0; i < nin; ++i) {
-                const EntryRef ref = entries.in_ref[static_cast<std::size_t>(i)];
-                family[static_cast<std::size_t>(i)] =
-                    static_cast<Real>(piece_lattice[static_cast<std::size_t>(ref.piece)].size()) * l_d * l_d /
-                    entries.in_measure[static_cast<std::size_t>(i)];
+                family[static_cast<std::size_t>(i)] = static_cast<Real>(positions_of(i).size()) * directions_of(i) *
+                                                      directions_of(i) /
+                                                      entries.in_measure[static_cast<std::size_t>(i)];
             }
             for (int a = 0; a < nA; ++a) {
                 const int patch_index = patches.patch_of_arriving(a);
@@ -1042,9 +1200,10 @@ namespace bolt {
                 if (!(area > 0.0) || !(patches.state_measure(l) > 0.0)) {
                     continue;
                 }
-                own_points[static_cast<std::size_t>(l)] = own_count;
-                family[static_cast<std::size_t>(nin + l)] =
-                    static_cast<Real>(own_count) * (P.uniform ? K * K : 1) * l_d * l_d / patches.state_measure(l);
+                own_points[static_cast<std::size_t>(l)] = own_count(l);
+                family[static_cast<std::size_t>(nin + l)] = static_cast<Real>(own_count(l)) * (P.uniform ? K * K : 1) *
+                                                            directions_of(nin + l) * directions_of(nin + l) /
+                                                            patches.state_measure(l);
             }
             // THE TWO-SIDED SURFACE A LINE REACHES AT A FACE: where a line that leaves through a face meets a surface
             // lying in that face that is TWO-SIDED (a transmitting or partly covered one: its back is the inside of the
@@ -1063,19 +1222,23 @@ namespace bolt {
                            ? j
                            : -1;
             };
-            const auto family_of = [&](const End& e) -> Real {
+            // The element whose lines are those of an end, and reversed.
+            const auto element_of = [&](const End& e) {
                 switch (e.kind) {
                     case Kind::IN:
-                        return family[static_cast<std::size_t>(e.index)];
+                        return e.index;
                     case Kind::LEAVE:
-                        return family[static_cast<std::size_t>(nin + e.index)];
+                        return nin + e.index;
                     case Kind::ARRIVE:
-                        return family[static_cast<std::size_t>(nin + patches.leaving_of(e.index))];
+                        return nin + patches.leaving_of(e.index);
                     case Kind::OUT:
-                        return family[static_cast<std::size_t>(reverse_in(e.index))];
+                        return reverse_in(e.index);
                     default:
-                        return 0.0;
+                        return -1;
                 }
+            };
+            const auto family_of = [&](int element) {
+                return element >= 0 ? family[static_cast<std::size_t>(element)] : Real(0.0);
             };
 
             // The walk along one line of the family of `previous` (nominal weight `nominal`, the
@@ -1098,7 +1261,11 @@ namespace bolt {
                 // find it (the line's own, the family at the gap's start when it is not the line's
                 // origin, the family at its end).
                 const auto gap_weight = [&](const End& x, const End& y) {
-                    return 1.0 / (q_origin + (previous_is_origin ? Real(0.0) : family_of(x)) + family_of(y));
+                    const int from = previous_is_origin ? -1 : element_of(x), to = element_of(y);
+                    const Real sum = q_origin + family_of(from) + family_of(to);
+                    c.gap = static_cast<int>(c.gaps.size());
+                    c.gaps.push_back({q_origin, from, to, sum});
+                    return 1.0 / sum;
                 };
                 int depth = 0;
                 std::map<int, int> inside;
@@ -1307,14 +1474,14 @@ namespace bolt {
 
             // Dense parallel bundles can share one projection. Keep large triangle sets
             // and sparse positions on the tree rather than scanning a mostly empty view.
-            const auto entry_direction = [&](int face, int square, int a, int b) {
-                const Vec2 sq{(square % K + (a + DIRECTION_SHIFT.x) / l_d) / K,
-                              (square / K + (b + DIRECTION_SHIFT.y) / l_d) / K};
+            const auto entry_direction = [&](int face, int square, int a, int b, int side) {
+                const Vec2 sq{(square % K + (a + DIRECTION_SHIFT.x) / side) / K,
+                              (square / K + (b + DIRECTION_SHIFT.y) / side) / K};
                 return face_square_direction(face_frame[face], sq, false);
             };
             std::vector<std::size_t> offsets;
             std::vector<std::vector<EntrySample>> views;
-            if (BOLT_RASTER_CONSTRUCTION && l_d == 1 && !members.empty() && members.size() <= 32) {
+            if (BOLT_RASTER_CONSTRUCTION && !later && l_d == 1 && !members.empty() && members.size() <= 32) {
                 offsets.resize(nin);
                 views.resize(geometry.faces.size() * K * K);
                 for (int i = 0; i < nin; ++i) {
@@ -1322,23 +1489,23 @@ namespace bolt {
                     const int face = entries.pieces[ref.piece].face;
                     auto& view = views[face * K * K + ref.square];
                     offsets[i] = view.size();
-                    for (const auto& pos : piece_lattice[ref.piece]) {
+                    for (const auto& pos : positions_of(i)) {
                         view.push_back({geometry.faces[face].point(pos.st), {}, false, {}});
                     }
                 }
-#pragma omp parallel for schedule(dynamic, 1)
-                for (int k = 0; k < static_cast<int>(views.size()); ++k) {
+                for_all(views.size(), 1, [&](std::size_t number) {
+                    const int k = static_cast<int>(number);
                     auto& view = views[k];
                     if (view.size() < members.size()) {
                         view.clear();
-                        continue;
+                        return;
                     }
-                    const auto d = entry_direction(k / (K * K), k % (K * K), 0, 0);
+                    const auto d = entry_direction(k / (K * K), k % (K * K), 0, 0, l_d);
                     for (auto& s : view) {
                         s.leaves = ray_exit(geometry, s.origin, d, s.exit);
                     }
                     tree.raster_entries(d, view);
-                }
+                });
                 if (auto* counts = query_counts()) {
                     auto bytes = offsets.capacity() * sizeof(std::size_t) + views.capacity() * sizeof(views[0]);
                     for (const auto& view : views) {
@@ -1350,13 +1517,16 @@ namespace bolt {
                     counts->entry_capacity = std::max(counts->entry_capacity, static_cast<long long>(bytes));
                 }
             }
-            in_order(static_cast<long>(nin), &total, [&](long i, Collector& c) {
+            const Standing entry_lines{kept != nullptr ? &kept->of_entry : nullptr, later ? &family : nullptr,
+                                       [&](long i) { return again(static_cast<int>(i)); }};
+            in_order(static_cast<long>(nin), &total, entry_lines, [&](long i, Collector& c) {
+                const int side = directions_of(static_cast<int>(i));
                 const EntryRef ref = entries.in_ref[static_cast<std::size_t>(i)];
                 const EntryPiece& pc = entries.pieces[static_cast<std::size_t>(ref.piece)];
                 const FaceGeometry& face = geometry.faces[static_cast<std::size_t>(pc.face)];
                 const auto* view = views.empty() ? nullptr : &views[pc.face * K * K + ref.square];
-                const auto& positions = piece_lattice[static_cast<std::size_t>(ref.piece)];
-                const bool paired = BOLT_RASTER_CONSTRUCTION && l_d == 1 && positions.size() == 2 && !tree.empty();
+                const auto& positions = positions_of(static_cast<int>(i));
+                const bool paired = BOLT_RASTER_CONSTRUCTION && side == 1 && positions.size() == 2 && !tree.empty();
                 std::array<TriangleTree::Layers, 2> layers;
                 std::array<RayExit, 2> exits;
                 std::array<bool, 2> leaves_at{};
@@ -1366,10 +1536,10 @@ namespace bolt {
                     const Vec3 q = face.point(pos.st);
                     const int start_patch = patches.in_face_patch(ref.piece, pos.st);
                     const int start_piece = start_patch >= 0 ? patches.in_face_piece(ref.piece, pos.st) : -1;
-                    for (int b = 0; b < l_d; ++b) {
-                        for (int a = 0; a < l_d; ++a) {
-                            const Vec3 d = entry_direction(pc.face, ref.square, a, b);
-                            const Real w = pos.weight * pi_over / (static_cast<Real>(l_d) * l_d);
+                    for (int b = 0; b < side; ++b) {
+                        for (int a = 0; a < side; ++a) {
+                            const Vec3 d = entry_direction(pc.face, ref.square, a, b, side);
+                            const Real w = pos.weight * pi_over / (static_cast<Real>(side) * side);
                             c.lines += 1;
                             const auto limit = [&](Vec3 origin, int j) {
                                 leaves_at[j] = ray_exit(geometry, origin, d, exits[j]);
@@ -1436,10 +1606,13 @@ namespace bolt {
                     }
                 }
             }
-            in_order(static_cast<long>(nA), &total, [&](long a, Collector& c) {
+            const Standing state_lines{kept != nullptr ? &kept->of_state : nullptr, later ? &family : nullptr,
+                                       [&](long a) { return again(nin + patches.leaving_of(static_cast<int>(a))); }};
+            in_order(static_cast<long>(nA), &total, state_lines, [&](long a, Collector& c) {
                 const int patch_index = patches.patch_of_arriving(static_cast<int>(a));
                 const Patch& P = patches.patch(patch_index);
                 const int l = patches.leaving_of(static_cast<int>(a));
+                const int side = directions_of(nin + l);
                 if (own_points[static_cast<std::size_t>(l)] == 0) {
                     return;
                 }
@@ -1488,13 +1661,13 @@ namespace bolt {
                     for (int k = 0; k < squares; ++k) {
                         const int square = P.uniform ? k : own_square;
                         const int iu = square % K, iv = square / K;
-                        for (int b = 0; b < l_d; ++b) {
-                            for (int aa = 0; aa < l_d; ++aa) {
-                                const Vec2 sq{(iu + (aa + DIRECTION_SHIFT.x) / l_d) / K,
-                                              (iv + (b + DIRECTION_SHIFT.y) / l_d) / K};
+                        for (int b = 0; b < side; ++b) {
+                            for (int aa = 0; aa < side; ++aa) {
+                                const Vec2 sq{(iu + (aa + DIRECTION_SHIFT.x) / side) / K,
+                                              (iv + (b + DIRECTION_SHIFT.y) / side) / K};
                                 const Vec3 d = face_square_direction(P.uniform ? side_frame : P.frame, sq, true);
                                 const Real w = measure / static_cast<Real>(squares) / static_cast<Real>(points) /
-                                               (static_cast<Real>(l_d) * l_d);
+                                               (static_cast<Real>(side) * side);
                                 if (!(dot(d, side_frame.m) > 0.0)) {
                                     c.sinks.push_back({source_of(End{Kind::LEAVE, l}), w, leave_moment(l, q, d, w)});
                                     c.below_weight += w;
@@ -1508,22 +1681,22 @@ namespace bolt {
                                 tree.all_hits(q, d, tmax, &hits);
                                 crossings.clear();
                                 for (const auto& [t, j2] : hits) {
-                                    // THE SURFACE THE LINE STARTS ON cannot be met again: a piece is flat, and a line
-                                    // that leaves the plane of its piece never returns to it, nor to a piece of the
-                                    // same plane (another triangle of the face). A body's back is another piece (the
-                                    // facets of a ball are flat pieces: the line inside meets the OTHER facets), so
-                                    // excluding the plane excludes only what is impossible. In single precision the
-                                    // test finds such a piece at a rounding distance (1e-8 and the like), which no
-                                    // threshold of one value for both types separates; it is counted, and not a
-                                    // crossing.
+                                    // THE SURFACE THE LINE STARTS ON cannot be met again: a piece is flat, and
+                                    // a line that leaves the plane of its piece never returns to it, nor to a
+                                    // piece of the same plane (another triangle of the face). A body's back is
+                                    // another piece (the facets of a ball are flat pieces: the line inside
+                                    // meets the OTHER facets), so excluding the plane excludes only what is
+                                    // impossible. In single precision the test finds such a piece at a
+                                    // rounding distance (1e-8 and the like), which no threshold of one value
+                                    // for both types separates; it is counted, and not a crossing.
                                     if (pieces[static_cast<std::size_t>(j2)].plane ==
                                         pieces[static_cast<std::size_t>(fr.piece)].plane) {
                                         c.own_plane_hits += t > SELF_HIT * reach ? 1 : 0;
                                         continue;
                                     }
                                     if (t <= SELF_HIT * reach) {
-                                        continue;  // another plane's surface at the point the line starts on (a
-                                                   // contact)
+                                        continue;  // another plane's surface at the point the line starts on
+                                                   // (a contact)
                                     }
                                     crossings.push_back(
                                         {t, j2, dot(d, pieces[static_cast<std::size_t>(j2)].frame.m) < 0.0});
@@ -1561,6 +1734,13 @@ namespace bolt {
             {
                 Collector& c = total;
                 tau.lines += c.lines;
+                tau.lines_made = later ? 0 : tau.lines;
+                for (int i = 0; later && i < nin; ++i) {
+                    tau.lines_made += again(i) ? kept->of_entry[static_cast<std::size_t>(i)].lines : 0;
+                }
+                for (int a = 0; later && a < nA; ++a) {
+                    tau.lines_made += state_lines.again(a) ? kept->of_state[static_cast<std::size_t>(a)].lines : 0;
+                }
                 tau.probes += c.probes;
                 tau.crossings += c.crossings;
                 tau.segments += c.segments;
@@ -1850,25 +2030,51 @@ namespace bolt {
             tau.balance_components = component_count;
             // The rows at the candidate and its residual; the loss of each component.
             Real worst = 0.0;
-            // (the rows of different elements are independent: the pass is parallel)
-            const auto rows_pass = [&](const std::vector<Real>& lj, const std::vector<Real>& ls) {
-                Real top = 0.0;
-                long not_a_number = 0;
-#pragma omp parallel for schedule(static) reduction(max : top) reduction(+ : not_a_number)
-                for (int s = 0; s < nodes; ++s) {
-                    if (!active[static_cast<std::size_t>(s)]) {
-                        continue;
+            // How far a logarithm of the nodes lies from 0: the least and the greatest of `of(node)` and 0, not a
+            // number where one is not finite. (The nodes' rows are independent.)
+            struct Span {
+                Real least = 0.0, greatest = 0.0;
+                // The largest |e^x - 1| in it: at one of its ends, for e^x only rises.
+                Real factor() const { return std::max(std::abs(std::expm1(least)), std::abs(std::expm1(greatest))); }
+            };
+            const auto span_of_nodes = [&](std::size_t together_least, const auto& of) {
+                const std::size_t together = std::max(together_least, static_cast<std::size_t>(nodes) / 16);
+                std::vector<Span> spans((static_cast<std::size_t>(nodes) + together - 1) / together);
+                std::vector<char> faulty(spans.size(), 0);
+                for_all(spans.size(), 1, [&](std::size_t block) {
+                    const std::size_t begin = block * together;
+                    const std::size_t end = std::min(static_cast<std::size_t>(nodes), begin + together);
+                    Span span;
+                    bool finite = true;
+                    for (std::size_t s = begin; s < end; ++s) {
+                        const Real x = of(s);
+                        finite = finite && std::isfinite(x);
+                        span.least = std::min(span.least, x);
+                        span.greatest = std::max(span.greatest, x);
                     }
-                    log_r[static_cast<std::size_t>(s)] = log_row(lj, ls, s);
-                    const Real d =
-                        std::abs(std::expm1(log_r[static_cast<std::size_t>(s)] - log_e[static_cast<std::size_t>(s)]));
-                    if (!std::isfinite(d)) {
-                        ++not_a_number;
-                    } else {
-                        top = std::max(top, d);
+                    spans[block] = span;
+                    faulty[block] = finite ? 0 : 1;
+                });
+                Span all;
+                for (std::size_t block = 0; block < spans.size(); ++block) {
+                    if (faulty[block]) {
+                        const Real none = std::numeric_limits<Real>::quiet_NaN();
+                        return Span{none, none};
                     }
+                    all.least = std::min(all.least, spans[block].least);
+                    all.greatest = std::max(all.greatest, spans[block].greatest);
                 }
-                worst = not_a_number > 0 ? std::numeric_limits<Real>::quiet_NaN() : top;
+                return all;
+            };
+            const auto rows_pass = [&](const std::vector<Real>& lj, const std::vector<Real>& ls) {
+                const Real off = span_of_nodes(ROWS_TOGETHER, [&](std::size_t s) {
+                                     if (!active[s]) {
+                                         return Real(0.0);
+                                     }
+                                     log_r[s] = log_row(lj, ls, static_cast<int>(s));
+                                     return Real(log_r[s] - log_e[s]);
+                                 }).factor();
+                worst = std::isfinite(off) ? off : std::numeric_limits<Real>::quiet_NaN();
             };
             const auto loss_pass = [&](const std::vector<Real>& lj, std::vector<Real>* by_component) {
                 by_component->assign(static_cast<std::size_t>(component_count), 0.0);
@@ -1931,23 +2137,12 @@ namespace bolt {
                 }
                 bool kept_last = true;
                 while (sweeps < limit && worst > BALANCE_TOLERANCE) {
-                    Real moved = 0.0;
-                    long not_a_number = 0;
-#pragma omp parallel for schedule(static) reduction(max : moved) reduction(+ : not_a_number)
-                    for (int s = 0; s < nodes; ++s) {
-                        u[static_cast<std::size_t>(s)] = 0.0;
-                        if (active[static_cast<std::size_t>(s)]) {
-                            const Real v =
-                                Real(0.5) * (log_e[static_cast<std::size_t>(s)] - log_r[static_cast<std::size_t>(s)]);
-                            if (!std::isfinite(v)) {
-                                ++not_a_number;
-                            } else {
-                                u[static_cast<std::size_t>(s)] = v;
-                                moved = std::max(moved, std::abs(std::expm1(v)));
-                            }
-                        }
-                    }
-                    const bool bad = not_a_number > 0;
+                    const Span moves = span_of_nodes(NODES_TOGETHER, [&](std::size_t s) {
+                        const Real v = active[s] ? Real(0.5) * (log_e[s] - log_r[s]) : Real(0.0);
+                        u[s] = std::isfinite(v) ? v : Real(0.0);
+                        return v;
+                    });
+                    const bool bad = std::isnan(moves.least);
                     if (bad) {
                         tau.balance_stop = 3;
                         tau.balance_note = tau.balance_note.empty() ? "a row left the finite range after " +
@@ -1955,8 +2150,8 @@ namespace bolt {
                                                                     : tau.balance_note;
                         break;
                     }
-#pragma omp parallel for schedule(static)
-                    for (int s = 0; s < nodes; ++s) {
+                    for_all(static_cast<std::size_t>(nodes), NODES_TOGETHER, [&](std::size_t number) {
+                        const int s = static_cast<int>(number);
                         log_s[static_cast<std::size_t>(s)] += u[static_cast<std::size_t>(s)];
                         for (int slot = graph.start[static_cast<std::size_t>(s)];
                              slot < graph.start[static_cast<std::size_t>(s) + 1]; ++slot) {
@@ -1964,7 +2159,7 @@ namespace bolt {
                                 u[static_cast<std::size_t>(s)] +
                                 u[static_cast<std::size_t>(graph.to[static_cast<std::size_t>(slot)])];
                         }
-                    }
+                    });
                     ++sweeps;
                     rows_pass(log_j, log_s);
                     kept_last = false;
@@ -1975,7 +2170,7 @@ namespace bolt {
                     if (worst <= BALANCE_TOLERANCE) {
                         break;
                     }
-                    if (moved <= numerics().solve_stop) {
+                    if (moves.factor() <= numerics().solve_stop) {
                         tau.balance_stop = 1;  // settled: no factor moves
                         break;
                     }

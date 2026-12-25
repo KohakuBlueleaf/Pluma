@@ -183,19 +183,24 @@ namespace bolt {
                                    std::vector<int> members)
             : triangles_(&triangles), plane_(&plane), members_(std::move(members)) {
             if (!members_.empty()) {
-                build(0, static_cast<int>(members_.size()));
+                std::vector<Box> boxes;
+                boxes.reserve(triangles.size());
+                for (const std::array<Vec3, 3>& t : triangles) {
+                    boxes.push_back({lo_of(t), hi_of(t)});
+                }
+                build(boxes, 0, static_cast<int>(members_.size()));
             }
         }
 
-        int TriangleTree::build(int begin, int end) {
+        int TriangleTree::build(const std::vector<Box>& boxes, int begin, int end) {
             const int index = static_cast<int>(nodes_.size());
             nodes_.emplace_back();
-            const auto triangle = [&](int k) -> const std::array<Vec3, 3>& {
-                return (*triangles_)[static_cast<std::size_t>(members_[static_cast<std::size_t>(k)])];
+            const auto box = [&](int k) -> const Box& {
+                return boxes[static_cast<std::size_t>(members_[static_cast<std::size_t>(k)])];
             };
-            Vec3 lo = lo_of(triangle(begin)), hi = hi_of(triangle(begin));
+            Vec3 lo = box(begin).lo, hi = box(begin).hi;
             for (int k = begin; k < end; ++k) {
-                const Vec3 a = lo_of(triangle(k)), b = hi_of(triangle(k));
+                const auto& [a, b] = box(k);
                 lo = {std::min(lo.x, a.x), std::min(lo.y, a.y), std::min(lo.z, a.z)};
                 hi = {std::max(hi.x, b.x), std::max(hi.y, b.y), std::max(hi.z, b.z)};
             }
@@ -210,14 +215,14 @@ namespace bolt {
             }
             const int axis = size.x >= size.y && size.x >= size.z ? 0 : size.y >= size.z ? 1 : 2;
             const auto centre = [&](int m) {
-                const auto& t = (*triangles_)[static_cast<std::size_t>(m)];
-                return lo_of(t)[axis] + hi_of(t)[axis];
+                const Box& b = boxes[static_cast<std::size_t>(m)];
+                return b.lo[axis] + b.hi[axis];
             };
             const int mid = begin + (end - begin) / 2;
             std::nth_element(members_.begin() + begin, members_.begin() + mid, members_.begin() + end,
                              [&](int a, int b) { return centre(a) < centre(b); });
-            const int left = build(begin, mid);
-            const int right = build(mid, end);
+            const int left = build(boxes, begin, mid);
+            const int right = build(boxes, mid, end);
             nodes_[static_cast<std::size_t>(index)].first = left;
             nodes_[static_cast<std::size_t>(index)].second = right;
             nodes_[static_cast<std::size_t>(index)].count = 0;

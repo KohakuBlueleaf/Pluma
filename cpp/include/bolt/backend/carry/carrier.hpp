@@ -114,7 +114,10 @@ namespace bolt {
             int first = 0, count = 0, left = -1, right = -1;
         };
 
-        int build(int begin, int end);
+        // The node `id` of the cells from `begin` on, and all below it.
+        void build(int id, int begin, int end);
+        // Orders the cells and gives where their second part begins.
+        int split(int begin, int end);
         // The entry of the line into cell c: the distance and the face; false if the
         // line does not enter it.
         bool enter(int c, Vec3 o, Vec3 d, Real* t, int* face) const;

@@ -1,5 +1,5 @@
-// A pixel as an area where it meets cells that let light through in part and answer for an area (RayPart::area): its
-// square on the picture is cut by the faces of their regions, exactly, before a line goes on (docs/read_halves.md 4c).
+// A pixel as a bundle of lines where it meets cells that let light through in part (Ability::PASSES_IN_PART): each goes
+// through them by itself, before one goes on for all (docs/read_halves.md 4c).
 #pragma once
 
 #include <functional>
@@ -12,18 +12,20 @@
 namespace bolt {
 
     struct PixelCut {
-        // A face of such a cell, by which every line of a region enters it.
+        // The lines a side of the square: as many as such a cell has places a side.
+        static constexpr int SIDE = 8;
+        // Where a line enters such a cell.
         struct Entered {
             int cell = -1, face = -1;
+            Vec2 st{};
         };
-        // A convex part of the square, in the pixel's coordinates [-1/2, 1/2]^2 (right, down), with its area, and the
-        // cells its lines go through, from the front to the back.
-        struct Region {
-            std::vector<Vec2> polygon;
-            Real area = 0;
+        // One line, by its place in the pixel's coordinates [-1/2, 1/2]^2 (right, down), and the cells it goes through
+        // before it meets anything that is not one of them and that stops or turns it, from the front to the back.
+        struct Way {
+            Vec2 at{};
             std::vector<Entered> through;
         };
-        std::vector<Region> regions;
+        std::vector<Way> ways;
         Vec3 eye{};
         // The vector of the place (x, y) of the pixel is ahead + x right + y down; `forward` is the picture's normal.
         Vec3 ahead{}, right{}, down{}, forward{};
@@ -39,8 +41,12 @@ namespace bolt {
         // `camera`: its pixels are the squares. Notes which pixels each such cell may reach.
         PixelCutter(const Carrier& carrier, const CarryCamera& camera);
         bool empty() const { return cells_.empty(); }
-        // The square of pixel (i, j), cut by the cells that stand before what the line through its middle meets first
-        // beside them; null where none does.
+        // Whether any such cell stands near the pixel.
+        bool near(int i, int j) const {
+            return !cells_.empty() && !tiles_[static_cast<std::size_t>(i / TILE + across_ * (j / TILE))].empty();
+        }
+        // The lines of pixel (i, j): a lattice, shifted by a number of the pixel's own; null where none meets such a
+        // cell.
         std::shared_ptr<const PixelCut> cut(int i, int j, const CellAsked& asked) const;
 
     private:
@@ -54,8 +60,11 @@ namespace bolt {
             Real nearest = 0;         // along the picture's normal
             std::vector<Side> sides;  // those the eye sees
         };
-        // How far along the picture's normal the line first meets something that is not one of the cells.
-        Real stopped_at(Vec3 direction, const CellAsked& asked) const;
+        // Those that a line from the eye goes through.
+        std::vector<PixelCut::Entered> met_by(Vec3 direction, const CellAsked& asked) const;
+
+        // The pixels a side of a tile.
+        static constexpr int TILE = 16;
 
         const Carrier& carrier_;
         const int width_, height_;

@@ -32,6 +32,14 @@ namespace bolt {
         // the residual halving per doubling at twice the cost, and its loss no longer moves).
         constexpr Real BALANCE_GAIN = 1e-4;
 
+        // An element of which the balance refuses more than this share of its measure gets more lines (the programs'
+        // key `bloss`), so often at the most (`bmore`): the refused part is light the cell only ever loses.
+        constexpr Real LOSS_SHARE_DEFAULT = 1e-3;
+        constexpr int LOSS_ROUNDS_DEFAULT = 1;
+        // The most sweeps of a balance after which elements may still ask for more lines: enough to see that a cell
+        // loses.
+        constexpr int LOSS_LOOK = 64;
+
         // A hit nearer than this share of the cell's length (its faces' longest axis) along a line that
         // starts on a surface is that surface itself where the surface is another plane's (a contact at
         // the state's point): the surface's OWN plane is excluded by the geometry (a flat piece is not

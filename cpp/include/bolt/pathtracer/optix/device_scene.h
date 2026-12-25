@@ -116,6 +116,7 @@ namespace bolt::optix_control {
         int max_events;  // the most events a path has: the last takes its direct light, nothing goes on from it (0: no
                          // cap)
         int sharp_cut;   // sharp_cut_: the count of sharp events a passage may hold
+        int uncovered_most;  // numerics' uncovered_in_a_row
         float bend_cosine, raise_fraction, raise_height;  // numerics' shading members
         float rough_alpha_min;
         const float* ref;  // per pixel and channel: the value the samples' differences are taken from (set after the

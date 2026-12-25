@@ -33,18 +33,8 @@ namespace bolt::front {
             *light = kept->scattered;
             return kept->given;
         }
-        bool given = false;
         int entries = 0;
-        if (read.chart >= 0) {
-            const std::span<const WideTerm> law(record.terms.data() + read.first_term,
-                                                static_cast<std::size_t>(read.term_count));
-            given = scattered_.answer({read.cell, read.chart, read.point, read.away, read.carried, law}, light, stats);
-        }
-        if (!given) {
-            const std::span<const Weight> row(record.weights.data() + read.first, static_cast<std::size_t>(read.count));
-            given = scattered_.read(read.cell, row, read.at, read.squares, light, stats);
-            entries = read.count;
-        }
+        const bool given = scattered_.at(record, read, light, &entries, stats);
         if (given) {
             ++stats.lookup_events;
             stats.row_entries += entries;

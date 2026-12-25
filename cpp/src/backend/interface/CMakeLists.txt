@@ -6,6 +6,8 @@ bolt_module(backend/interface bolt_geometry bolt_io)
 # moved scene and cells each in its own frame), cut_lines (the cut by the touching cells'
 # planes, connected pieces), box_by_planes (a box given by planes), leaves (refined grids).
 
+bolt_check_single(backend/interface slit bolt_backend_interface)
+
 bolt_app(backend/interface interface_dump bolt_backend_interface bolt_scene
          bolt_frontend_triangles)
 

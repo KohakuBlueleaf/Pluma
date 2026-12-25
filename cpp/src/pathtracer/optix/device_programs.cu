@@ -1528,6 +1528,9 @@ namespace {
 
 #ifndef BOLT_LEAN_BODY
     __device__ __noinline__ Response respond(const PointLaw& law, float3 wo, float3 wi) {
+        if (law.shaded && !same_side(law.n_g, law.shading.m, wi)) {
+            return {};
+        }
         LawResponse r;
         if (law.coated) {
             const float co = dot(law.shading.m, wo), ci = dot(law.shading.m, wi);
@@ -2017,6 +2020,7 @@ extern "C" __global__ void __raygen__control() {
     int drawn = 0, rouletted = 0;
     float run = 0.0f, keep = 1.0f, left = 0.0f;
     int lamp_m = 0;
+    int uncovered = 0;  // the uncovered points the line has passed in a row
     bool new_sample = true;
     while (true) {
         if (new_sample) {
@@ -2070,6 +2074,10 @@ extern "C" __global__ void __raygen__control() {
                 if (!(a < 1.0f)) {
                     keep = 0.0f;
                     done = true;
+                } else if (++uncovered >= params.uncovered_most) {
+                    c.capped += keep * maxc(st.weight);
+                    keep = 0.0f;
+                    done = true;
                 } else {
                     keep *= 1.0f - a;
                     left -= t;
@@ -2100,6 +2108,16 @@ extern "C" __global__ void __raygen__control() {
                     } else {
                         passes = !(branch_number(branch, drawn) < a);
                     }
+                    if (passes && ++uncovered >= params.uncovered_most) {
+                        if (shadow) {
+                            c.capped += maxc(st.weight) * maxc(pass.weight);
+                        }
+                        res.kind = ABSORBED;
+                        res.passage = pass;
+                        res.cut = carried * maxc(pass.weight);
+                        done = true;
+                        break;
+                    }
                     if (passes) {
                         run += t;
                         o = o + t * d;
@@ -2107,6 +2125,7 @@ extern "C" __global__ void __raygen__control() {
                         break;
                     }
                 }
+                uncovered = 0;
                 const float segment = run + t;
                 if (F_SHARP && material_of(i).smooth_glass) {
                     if (pass.sharp >= params.sharp_cut) {
@@ -2201,6 +2220,7 @@ extern "C" __global__ void __raygen__control() {
         if (!done) {
             continue;
         }
+        uncovered = 0;
         // The line is finished: what it was for, then the next line (or the end of the path).
         bool path_ended = false, start_area = false;
         int lamp_next = 0;

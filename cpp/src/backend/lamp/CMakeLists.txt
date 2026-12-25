@@ -20,3 +20,6 @@ bolt_check(backend/lamp mirror_image bolt_backend_frame bolt_backend_lamp bolt_b
 # The sun a flat mirror turns onto a second flat mirror and that onto a floor.
 bolt_check(backend/lamp image_turns bolt_backend_frame bolt_backend_lamp bolt_backend_solve bolt_backend_assembly
            bolt_backend_carry bolt_frontend_triangles bolt_frontend_empty bolt_frontend_handmade bolt_scene)
+# A square lamp by a mirroring ball on a wall, from points of the lamp: in the type of use, for its beams are narrow.
+bolt_check_single(backend/lamp turned_light bolt_backend_lamp bolt_backend_assembly bolt_backend_carry
+                  bolt_frontend_triangles bolt_scene)

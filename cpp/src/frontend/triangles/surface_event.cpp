@@ -454,43 +454,52 @@ namespace bolt {
 
         }  // namespace
 
-        LineDraw surface_line(const MetSurface& s, const Handle& handle, int i, Vec2 u, const RoughPrepared* law) {
-            const LineLayout& L = s.layout;
-            const Vec3 wo = -1.0 * s.along;
-            if (L.straight && i == L.straight_index) {
-                // The pass: the line goes on, untouched, with the share the surface leaves.
+        namespace {
+
+            // The event's line i; `*raw`: its weight before a direction that the shading normal drops takes it.
+            LineDraw line_of(const MetSurface& s, const Handle& handle, int i, Vec2 u, const RoughPrepared* law,
+                             Colour* raw) {
+                const LineLayout& L = s.layout;
+                const Vec3 wo = -1.0 * s.along;
                 LineDraw d;
-                d.origin = s.point;
-                d.direction = s.along;
-                d.weight = Colour{s.pass, s.pass, s.pass};
-                d.density = 1.0;
-                return d;
-            }
-            if (L.coat && i == L.coat_index) {
-                // The coat's lobe about the law's (glossy) normal (13.4).
-                LineDraw d;
-                d.origin = s.point;
-                const LawSample draw = coat_lobe_sample(s.coat, s.law, wo, u);
-                d.direction = draw.direction;
-                d.density = draw.pdf;
-                d.weight = s.cover * draw.weight;
+                if (L.straight && i == L.straight_index) {
+                    // The pass: the line goes on, untouched, with the share the surface leaves.
+                    d.origin = s.point;
+                    d.direction = s.along;
+                    d.weight = Colour{s.pass, s.pass, s.pass};
+                    d.density = 1.0;
+                    *raw = d.weight;
+                    return d;
+                }
+                if (L.coat && i == L.coat_index) {
+                    // The coat's lobe about the law's (glossy) normal (13.4).
+                    d.origin = s.point;
+                    const LawSample draw = coat_lobe_sample(s.coat, s.law, wo, u);
+                    d.direction = draw.direction;
+                    d.density = draw.pdf;
+                    d.weight = s.cover * draw.weight;
+                } else {
+                    d = own_line(s, handle, i == L.n ? L.base : i, u, law);
+                    Real scale = s.cover;
+                    if (L.coat && dot(d.direction, s.law.m) > 0.0) {
+                        scale *= coat_attenuation(s.coat, dot(wo, s.law.m), dot(d.direction, s.law.m));
+                    }
+                    d.weight = scale * d.weight;
+                }
+                *raw = d.weight;
+                // 13.4's rule for a direction: one the law's normal puts on the other side of the
+                // geometric surface than its own side is dropped (the line is absorbed).
                 if (s.shaded && !same_side(s.side.m, s.law.m, d.direction)) {
                     d.weight = Colour{};
                 }
                 return d;
             }
-            LineDraw d = own_line(s, handle, i == L.n ? L.base : i, u, law);
-            Real scale = s.cover;
-            if (L.coat && dot(d.direction, s.law.m) > 0.0) {
-                scale *= coat_attenuation(s.coat, dot(wo, s.law.m), dot(d.direction, s.law.m));
-            }
-            // 13.4's rule for a direction: one the law's normal puts on the other side of the
-            // geometric surface than its own side is dropped (the line is absorbed).
-            if (s.shaded && !same_side(s.side.m, s.law.m, d.direction)) {
-                scale = 0.0;
-            }
-            d.weight = scale * d.weight;
-            return d;
+
+        }  // namespace
+
+        LineDraw surface_line(const MetSurface& s, const Handle& handle, int i, Vec2 u, const RoughPrepared* law) {
+            Colour raw;
+            return line_of(s, handle, i, u, law, &raw);
         }
 
         namespace {
@@ -526,14 +535,22 @@ namespace bolt {
         }  // namespace
 
         bool surface_lobe(const MetSurface& s, const Handle& handle, int i, const std::vector<Vec2>& us, Colour* budget,
-                          std::vector<Colour>* raw, Colour* reference, int fine, const RoughPrepared* law) {
+                          std::vector<LineDraw>* draws, std::vector<Colour>* raw, Colour* reference, int fine,
+                          const RoughPrepared* law) {
             fill_reference(s, i, reference, fine);
             const LineLayout& L = s.layout;
             if (L.straight && i == L.straight_index) {
                 return false;
             }
-            const Vec3 wo = -1.0 * s.along;
-            const Real cos_o = dot(wo, s.law.m);
+            const Real cos_o = dot(-1.0 * s.along, s.law.m);
+            const auto draw = [&](const RoughPrepared* prepared) {
+                draws->resize(us.size());
+                raw->resize(us.size());
+                for (std::size_t k = 0; k < us.size(); ++k) {
+                    (*draws)[k] = line_of(s, handle, i, us[k], prepared, &(*raw)[k]);
+                }
+                return true;
+            };
             // The budget of a lobe is the law's integral of its part of f cos over the directions (docs 13.6):
             // the clear coat's lobe has the flux k E_c(mu_o) (E_c the lobe's albedo for factor 1, the tables'
             // 0.04 A1 + 0.96 A5), and each lobe of the base under it the integral of its terms times the coat's
@@ -544,15 +561,9 @@ namespace bolt {
                 const Real coat_flux =
                     cos_o > 0.0 ? s.coat.factor * coat_lobe_albedo(s.coat.roughness, cos_o) : Real(0.0);
                 *budget = Colour{s.cover * coat_flux, s.cover * coat_flux, s.cover * coat_flux};
-                raw->resize(us.size());
-                for (std::size_t k = 0; k < us.size(); ++k) {
-                    const LawSample draw = coat_lobe_sample(s.coat, s.law, wo, us[k]);
-                    (*raw)[k] = s.cover * draw.weight;
-                }
-                return true;
+                return draw(law);
             }
             const bool field_line = i == L.n;
-            int which = -1;  // the base line the lobe is
             switch (s.kind) {
                 case SurfaceKind::LAMBERT: {
                     // The cosine draw of weight rho: the lobe's flux is the surface's coverage times rho, times what
@@ -561,7 +572,6 @@ namespace bolt {
                         L.coat ? lambert_coated_retained(std::max<Real>(cos_o, 0.0), s.coat.factor, s.coat.roughness)
                                : Real(1.0);
                     *budget = (s.cover * kept) * s.material.rho;
-                    which = L.base;
                     break;
                 }
                 case SurfaceKind::ROUGH: {
@@ -571,7 +581,6 @@ namespace bolt {
                                    : rough_budgets(s.material, cos_o);
                     }
                     *budget = s.cover * (field_line ? b.diffuse : b.reflected);
-                    which = field_line ? L.base : i;
                     break;
                 }
                 case SurfaceKind::FROSTED: {
@@ -579,8 +588,7 @@ namespace bolt {
                         // The line after the lobe (the field-law line) has weight 0: a line of weight 0 has a known
                         // budget, 0, so that the arrival is known whole and under the passivity test.
                         *budget = Colour{};
-                        raw->assign(us.size(), Colour{});
-                        return true;
+                        return draw(law);
                     }
                     Colour b{};
                     if (cos_o > 0.0) {
@@ -597,7 +605,6 @@ namespace bolt {
                                    volume.z * (fb.reflected + fb.transmitted * through.z)};
                     }
                     *budget = s.cover * b;
-                    which = 0;
                     break;
                 }
                 default:
@@ -605,28 +612,16 @@ namespace bolt {
                     // of weight 0 has a known budget, 0, so the arrival is known whole; a branch is no lobe.
                     if (field_line) {
                         *budget = Colour{};
-                        raw->assign(us.size(), Colour{});
-                        return true;
+                        return draw(law);
                     }
                     return false;
             }
-            raw->resize(us.size());
             // The metallic-roughness law prepared once for the arrival, whatever number of draws.
-            RoughPrepared law_prepared;
-            const RoughPrepared* prepared = law;
-            if (prepared == nullptr && s.kind == SurfaceKind::ROUGH) {
-                law_prepared = rough_prepare(s.material, s.law, -1.0 * s.along);
-                prepared = &law_prepared;
+            if (law == nullptr && s.kind == SurfaceKind::ROUGH) {
+                const RoughPrepared prepared = rough_prepare(s.material, s.law, -1.0 * s.along);
+                return draw(&prepared);
             }
-            for (std::size_t k = 0; k < us.size(); ++k) {
-                const LineDraw d = own_line(s, handle, which, us[k], prepared);
-                Real scale = s.cover;
-                if (L.coat && dot(d.direction, s.law.m) > 0.0) {
-                    scale *= coat_attenuation(s.coat, cos_o, dot(d.direction, s.law.m));
-                }
-                (*raw)[k] = scale * d.weight;
-            }
-            return true;
+            return draw(law);
         }
 
         namespace {
@@ -684,6 +679,107 @@ namespace bolt {
             return k;
         }
 
+        bool surface_by_cosine(const MetSurface& s, const RoughPrepared* law, CosineResponse* out) {
+            if (!s.layout.coat &&
+                (s.kind == SurfaceKind::MIRROR || s.kind == SurfaceKind::GLASS || s.kind == SurfaceKind::FROSTED)) {
+                // Nothing but its lines: toward every direction 0, the sum of no function.
+                out->normal = s.law.m;
+                out->count = 0;
+                return true;
+            }
+            // (A coat takes the larger of two albedos.)
+            if (s.layout.coat || (s.kind != SurfaceKind::ROUGH && s.kind != SurfaceKind::LAMBERT) ||
+                (s.kind == SurfaceKind::ROUGH && law == nullptr)) {
+                return false;
+            }
+            out->normal = s.law.m;
+            if (s.kind == SurfaceKind::LAMBERT) {
+                out->count = 1;
+                out->functions[0] = {&cosine_table, &cosine_table_slope, 0};
+                out->factors[0] = (s.cover / PI) * s.material.rho;
+                return true;
+            }
+            const BaseByCosine base = base_by_cosine(*law);
+            out->count = base.n.size();
+            for (std::size_t k = 0; k < base.n.size(); ++k) {
+                out->functions[k] = {&cosine_table, &cosine_table_slope, base.n[k]};
+                out->factors[k] = s.cover * base.factors[k];
+            }
+            return true;
+        }
+
+        void surface_kernels(const MetSurface& s, const RegionContent& content, const Handle& handle,
+                             const std::vector<int>* lines, std::span<const Vec3> directions, std::span<Colour> values,
+                             const RoughPrepared* law) {
+            const LineLayout& L = s.layout;
+            // The metallic-roughness law under one evaluation: its diffuse base (surface_kernel's term) and its
+            // reflected part (surface_line_kernel's of line 0). Any other line is asked for itself.
+            const bool rough = s.kind == SurfaceKind::ROUGH && law != nullptr;
+            const bool field = lines == nullptr || std::find(lines->begin(), lines->end(), L.n) != lines->end();
+            const Vec3 wo = -1.0 * s.along;
+            const bool reflection =
+                lines != nullptr && std::find(lines->begin(), lines->end(), 0) != lines->end() && L.n != 0;
+            // Nearly all events: the field and the law's own lobe, or one of them, under no coat.
+            if (!L.coat && (lines == nullptr ||
+                            std::all_of(lines->begin(), lines->end(), [&](int i) { return i == 0 || i == L.n; }))) {
+                const Vec3 plane = s.shaded ? s.side.m : s.law.m;
+                if (rough && (!reflection || surface_line_connectable(s, 0))) {
+                    rough_values(*law, {s.law.m, plane, field, reflection, s.cover}, wo, directions, values);
+                    return;
+                }
+                if (s.kind != SurfaceKind::ROUGH && !reflection) {
+                    // (Of the kinds without a law only a Lambert surface has a field.)
+                    const Colour albedo =
+                        field && s.kind == SurfaceKind::LAMBERT ? (s.cover / PI) * s.material.rho : Colour{};
+                    for (std::size_t k = 0; k < directions.size(); ++k) {
+                        const Real cosine = dot(directions[k], s.law.m);
+                        values[k] = (cosine > 0 && dot(directions[k], plane) > 0 ? cosine : Real(0)) * albedo;
+                    }
+                    return;
+                }
+            }
+            for (std::size_t k = 0; k < directions.size(); ++k) {
+                const Vec3 w = directions[k];
+                Colour value{};
+                LawResponse r;
+                Real scale = s.cover, cosine = 0.0;
+                bool kept = true;
+                if (rough) {
+                    cosine = dot(w, s.law.m);
+                    kept = !s.shaded || same_side(s.side.m, s.law.m, w);
+                    if (cosine > 0.0 && kept) {
+                        if (L.coat) {
+                            scale *= coat_attenuation(s.coat, dot(wo, s.law.m), cosine);
+                        }
+                        r = rough_response(*law, s.law, wo, w);
+                        if (field) {
+                            value = scale * (cosine * r.diffuse);
+                        }
+                    }
+                } else if (field) {
+                    value = surface_kernel(s, content, Toward{false, w}, law).value;
+                }
+                for (std::size_t j = 0; lines != nullptr && j < lines->size(); ++j) {
+                    const int i = (*lines)[j];
+                    if (i == L.n) {
+                        continue;
+                    }
+                    if (rough && i == 0 && !(L.coat && i == L.coat_index) && surface_line_connectable(s, i)) {
+                        if (r.pdf > 0.0) {
+                            value = value + (scale * cosine) * r.reflected;
+                        }
+                        continue;
+                    }
+                    const std::optional<KernelValue> lobe =
+                        surface_line_kernel(s, content, handle, i, Toward{false, w}, law);
+                    if (lobe) {
+                        value = value + lobe->value;
+                    }
+                }
+                values[k] = value;
+            }
+        }
+
         bool surface_line_connectable(const MetSurface& s, int i) {
             const LineLayout& L = s.layout;
             // Only a ray line is asked: the field-law line (i = n) is the kernel's, already connected.
@@ -721,7 +817,7 @@ namespace bolt {
         // epsilon: 7.6e-6 in single and 1.4e-14 in double precision), above the rounding of the evaluation of the
         // density that it bounds. Fixed by (the event, i): the law's normal and the viewer, never a direction.
         std::optional<LineDensityBound> surface_line_density_bound(const MetSurface& s, int i,
-                                                                      const RoughPrepared* law) {
+                                                                   const RoughPrepared* law) {
             if (i != 0 || s.kind != SurfaceKind::ROUGH || !surface_line_connectable(s, i)) {
                 return std::nullopt;
             }

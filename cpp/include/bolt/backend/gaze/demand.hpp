@@ -54,8 +54,16 @@ namespace bolt::gaze {
         Real held = 0, reads = 0, price = 0;
         LookCounts looks;
         long multiply_adds = 0;
-        // How often a cell took rows of its own back because something was told apart (section 13).
-        long taken_back = 0;
+        // How often a cell began again with other blocks, and the rows taken back because something was told apart
+        // (section 13).
+        long begun_again = 0, taken_back = 0;
+        // The nodes the waves opened: for their demand, and for lamps in them that are seen in part or from near; and
+        // every cell that a look or the camera came to.
+        std::vector<int> opened_by_demand, opened_by_lamps, reached;
+        // Where the region was handed over while the waves went on (StandsStill): the rows it had then that stand no
+        // more, and whether a node has opened since, so that the world is another.
+        std::vector<Port> gone_since;
+        bool opened_since = false;
 
         // The entry under which the relation of an in-entry stands, whether that is a group's, and the relation (null:
         // it has none).

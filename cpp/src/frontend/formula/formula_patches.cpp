@@ -11,12 +11,14 @@
 #include <mutex>
 #include <numeric>
 
+#include "bolt/core/for_all.hpp"
 #include "bolt/core/numerics.hpp"
 #include "bolt/material/dielectric.hpp"
 #include "bolt/core/slope_limit.hpp"
 #include "bolt/core/squares.hpp"
 #include "bolt/scene/base_colour.hpp"
 #include "bolt/unified/build_field.hpp"
+#include "fragment_sweep.hpp"
 
 namespace bolt {
 
@@ -485,6 +487,15 @@ namespace bolt {
                 return std::sqrt(a * a + b * b);
             }
 
+            // The side of the cube of the cell's axes that a normal looks through, 0 to 5. On an edge or a corner the
+            // first of the sides that meet there, x before y before z, so that rounding decides nothing.
+            int cube_side(Vec3 normal) {
+                const Real most =
+                    std::max({std::abs(normal.x), std::abs(normal.y), std::abs(normal.z)}) - numerics().cube_edge;
+                const int axis = std::abs(normal.x) >= most ? 0 : std::abs(normal.y) >= most ? 1 : 2;
+                return 2 * axis + (normal[axis] < 0.0 ? 1 : 0);
+            }
+
             // Two surface patches' supports meet: the distance of their centroids is less than the
             // sum of their extents along the line joining them.
             bool supports_meet(const Patch& a, const Patch& b) {
@@ -708,6 +719,40 @@ namespace bolt {
                 return opaque;
             }
 
+            // The pairs of polygons that share an edge, among those that `together` lets join, in the order of the
+            // sweep. `share`: how far they reach (FragmentSweep).
+            template <class Together>
+            std::vector<std::pair<std::size_t, std::size_t>>
+            pairs_with_an_edge(const std::vector<const Poly3*>& polygons, Real share, const Together& together) {
+                constexpr std::size_t TOGETHER = 256;
+                const FragmentSweep sweep(polygons, share);
+                std::vector<std::vector<std::pair<std::size_t, std::size_t>>> found((sweep.count() + TOGETHER - 1) /
+                                                                                    TOGETHER);
+                const auto look = [&](std::size_t k) {
+                    std::vector<FragmentSweep::Beside> near;
+                    for (std::size_t a = k * TOGETHER; a < std::min(sweep.count(), (k + 1) * TOGETHER); ++a) {
+                        const std::size_t ia = sweep.member(a);
+                        sweep.beside(a, &near);
+                        for (const auto& [b, reach] : near) {
+                            const std::size_t ib = sweep.member(b);
+                            if (together(ia, ib) && polys_share_edge(*polygons[ia], *polygons[ib], reach, reach)) {
+                                found[k].push_back({ia, ib});
+                            }
+                        }
+                    }
+                };
+                if (found.size() == 1) {
+                    look(0);
+                } else {
+                    for_all(found.size(), 1, look);
+                }
+                std::vector<std::pair<std::size_t, std::size_t>> all;
+                for (const auto& f : found) {
+                    all.insert(all.end(), f.begin(), f.end());
+                }
+                return all;
+            }
+
             // The geometry of a formula cell from its pieces and entries alone (see PatchShape).
             std::shared_ptr<const PatchShape> build_shape(const Scene&, const std::vector<Piece>& pieces,
                                                           const CellGeometry& geometry, const CellEntries& entries,
@@ -868,10 +913,16 @@ namespace bolt {
                 }
 
                 // The patches: fragments of one box (entry piece), side and material that share an
-                // edge and whose normals lie within the crease angle. The sweep along x stops at the
+                // edge, whose normals lie within the crease angle and look through one side of the cube of the
+                // cell's axes: from facet to facet a round body has no crease, and a patch that wrapped it would
+                // have a normal that faces half of it alone. The sweep along x stops at the
                 // largest reach any pair of the group can have, not at the reach of the pair in hand
                 // (a later fragment of a longer edge reaches farther).
                 const Real crease_cosine = std::sqrt(1.0 - 1.0 / (static_cast<Real>(K) * K));
+                std::vector<int> looks(S.fragments.size());
+                std::transform(S.fragments.begin(), S.fragments.end(), looks.begin(),
+                               [](const Fragment& f) { return cube_side(f.normal); });
+                const Real edge_share = numerics().component_edge;
                 std::map<std::vector<int>, std::vector<int>> groups;
                 for (std::size_t i = 0; i < S.fragments.size(); ++i) {
                     const Fragment& f = S.fragments[i];
@@ -896,45 +947,19 @@ namespace bolt {
                 for (const auto& [key, members] : groups) {
                     const int side = key[2];
                     const std::size_t n = members.size();
-                    std::vector<Vec3> lo(n), hi(n);
-                    Real longest = 0.0;
-                    for (std::size_t m = 0; m < n; ++m) {
-                        const Poly3& poly = S.fragments[static_cast<std::size_t>(members[m])].poly;
-                        lo[m] = hi[m] = poly[0];
-                        for (const Vec3& v : poly) {
-                            lo[m] = {std::min(lo[m].x, v.x), std::min(lo[m].y, v.y), std::min(lo[m].z, v.z)};
-                            hi[m] = {std::max(hi[m].x, v.x), std::max(hi[m].y, v.y), std::max(hi[m].z, v.z)};
-                        }
-                        longest = std::max(longest, poly_extent(poly));
+                    std::vector<const Poly3*> polygons;
+                    for (const int f : members) {
+                        polygons.push_back(&S.fragments[static_cast<std::size_t>(f)].poly);
                     }
-                    const Real reach_most = numerics().component_edge * longest;
-                    std::vector<std::size_t> order(n);
-                    std::iota(order.begin(), order.end(), 0);
-                    std::sort(order.begin(), order.end(),
-                              [&](std::size_t a, std::size_t b) { return lo[a].x < lo[b].x; });
+                    const auto together = [&](std::size_t ia, std::size_t ib) {
+                        const std::size_t a = static_cast<std::size_t>(members[ia]),
+                                          b = static_cast<std::size_t>(members[ib]);
+                        return !(dot(S.fragments[a].normal, S.fragments[b].normal) < crease_cosine) &&
+                               looks[a] == looks[b];
+                    };
                     UnionFind uf(n);
-                    for (std::size_t a = 0; a < n; ++a) {
-                        const std::size_t ia = order[a];
-                        const Fragment& fa = S.fragments[static_cast<std::size_t>(members[ia])];
-                        for (std::size_t b = a + 1; b < n; ++b) {
-                            const std::size_t ib = order[b];
-                            if (lo[ib].x > hi[ia].x + reach_most) {
-                                break;
-                            }
-                            const Fragment& fb = S.fragments[static_cast<std::size_t>(members[ib])];
-                            const Real reach =
-                                numerics().component_edge * std::max(poly_extent(fa.poly), poly_extent(fb.poly));
-                            if (lo[ib].y > hi[ia].y + reach || hi[ib].y < lo[ia].y - reach ||
-                                lo[ib].z > hi[ia].z + reach || hi[ib].z < lo[ia].z - reach) {
-                                continue;
-                            }
-                            if (dot(fa.normal, fb.normal) < crease_cosine) {
-                                continue;
-                            }
-                            if (polys_share_edge(fa.poly, fb.poly, reach, reach)) {
-                                uf.join(static_cast<int>(ia), static_cast<int>(ib));
-                            }
-                        }
+                    for (const auto& [ia, ib] : pairs_with_an_edge(polygons, edge_share, together)) {
+                        uf.join(static_cast<int>(ia), static_cast<int>(ib));
                     }
                     std::map<int, int> patch_of_root;
                     for (std::size_t m = 0; m < n; ++m) {
@@ -955,7 +980,8 @@ namespace bolt {
 
                 // The connected surfaces: every fragment of one material and one side (of one
                 // face for a surface lying in a face) against its neighbours by an edge, over the
-                // whole cell; two patches of one surface are the neighbours of the reconstruction.
+                // whole cell; two patches of one surface are the neighbours of the reconstruction. (By the crease
+                // alone: a round body is one surface, whichever way its patches look.)
                 UnionFind surfaces(S.patches.size());
                 // The graph of the patches that share an edge of their fragments (one side, one
                 // material, the crease rule): what the supports follow, never nearness.
@@ -970,50 +996,24 @@ namespace bolt {
                     }
                 }
                 for (const auto& [key, members] : classes) {
-                    const std::size_t n = members.size();
-                    std::vector<Vec3> lo(n), hi(n);
-                    Real longest = 0.0;
-                    for (std::size_t m = 0; m < n; ++m) {
-                        const Poly3& poly = S.fragments[static_cast<std::size_t>(members[m].first)].poly;
-                        lo[m] = hi[m] = poly[0];
-                        for (const Vec3& v : poly) {
-                            lo[m] = {std::min(lo[m].x, v.x), std::min(lo[m].y, v.y), std::min(lo[m].z, v.z)};
-                            hi[m] = {std::max(hi[m].x, v.x), std::max(hi[m].y, v.y), std::max(hi[m].z, v.z)};
-                        }
-                        longest = std::max(longest, poly_extent(poly));
+                    std::vector<const Poly3*> polygons;
+                    for (const auto& [f, side] : members) {
+                        polygons.push_back(&S.fragments[static_cast<std::size_t>(f)].poly);
                     }
-                    const Real reach_most = numerics().component_edge * longest;
-                    std::vector<std::size_t> order(n);
-                    std::iota(order.begin(), order.end(), 0);
-                    std::sort(order.begin(), order.end(),
-                              [&](std::size_t a, std::size_t b) { return lo[a].x < lo[b].x; });
-                    for (std::size_t a = 0; a < n; ++a) {
-                        const std::size_t ia = order[a];
-                        const Fragment& fa = S.fragments[static_cast<std::size_t>(members[ia].first)];
-                        for (std::size_t b = a + 1; b < n; ++b) {
-                            const std::size_t ib = order[b];
-                            if (lo[ib].x > hi[ia].x + reach_most) {
-                                break;
-                            }
-                            const Fragment& fb = S.fragments[static_cast<std::size_t>(members[ib].first)];
-                            const Real reach =
-                                numerics().component_edge * std::max(poly_extent(fa.poly), poly_extent(fb.poly));
-                            if (lo[ib].y > hi[ia].y + reach || hi[ib].y < lo[ia].y - reach ||
-                                lo[ib].z > hi[ia].z + reach || hi[ib].z < lo[ia].z - reach) {
-                                continue;
-                            }
-                            if (dot(fa.normal, fb.normal) < crease_cosine) {
-                                continue;
-                            }
-                            if (polys_share_edge(fa.poly, fb.poly, reach, reach)) {
-                                const int side = members[ia].second;
-                                const int pa = fa.patch[side > 0 ? 0 : 1], pb = fb.patch[side > 0 ? 0 : 1];
-                                surfaces.join(pa, pb);
-                                if (pa != pb) {
-                                    S.adjacent[static_cast<std::size_t>(pa)].push_back(pb);
-                                    S.adjacent[static_cast<std::size_t>(pb)].push_back(pa);
-                                }
-                            }
+                    const auto together = [&](std::size_t ia, std::size_t ib) {
+                        return !(dot(S.fragments[static_cast<std::size_t>(members[ia].first)].normal,
+                                     S.fragments[static_cast<std::size_t>(members[ib].first)].normal) < crease_cosine);
+                    };
+                    for (const auto& [ia, ib] : pairs_with_an_edge(polygons, edge_share, together)) {
+                        const auto patch_of = [&](std::size_t m) {
+                            const auto& [fragment, side] = members[m];
+                            return S.fragments[static_cast<std::size_t>(fragment)].patch[side > 0 ? 0 : 1];
+                        };
+                        const int pa = patch_of(ia), pb = patch_of(ib);
+                        surfaces.join(pa, pb);
+                        if (pa != pb) {
+                            S.adjacent[static_cast<std::size_t>(pa)].push_back(pb);
+                            S.adjacent[static_cast<std::size_t>(pb)].push_back(pa);
                         }
                     }
                 }
@@ -1046,11 +1046,11 @@ namespace bolt {
 
                 // The SLIVER patches: a patch whose area is below numerics().patch_sliver_share of its
                 // largest neighbour's (a neighbour that shares an edge with it, on one side of one
-                // material, within ONE BIN PART of a face's entry pieces: never across a bin's border,
-                // a part's border or a contact line) is merged into that neighbour, the smallest first, a
-                // neighbour that has taken others counted with them. The cut by the lattice planes and the
-                // entry pieces leaves such patches. A sliver that lies in another bin than its neighbour is
-                // a patch of its own, as the definition says (an interior patch is one connected piece of
+                // material, that looks through the same side of the cube, within ONE BIN PART of a face's entry
+                // pieces: never across a bin's border, a part's border or a contact line) is merged into that
+                // neighbour, the smallest first, a neighbour that has taken others counted with them. The cut by the
+                // lattice planes and the entry pieces leaves such patches. A sliver that lies in another bin than its
+                // neighbour is a patch of its own, as the definition says (an interior patch is one connected piece of
                 // surface inside one face-bin part): what the merge protected against, a small patch
                 // taking a full patch's weight, cannot happen, for a patch is read by itself alone and its
                 // reach (its stencil and the extent of its slope's fit) is its own size, `half`, taken from its
@@ -1060,16 +1060,18 @@ namespace bolt {
                     const std::vector<int> part = parts_of(S.patches);
                     // The bin of a patch lying in a face: its entry piece (every fragment of one patch of a
                     // surface in a face has the same one before the merge); -1 for a surface that lies in no face.
-                    std::vector<int> bin(n, -1);
+                    std::vector<int> bin(n, -1), side_of(n);
                     for (std::size_t q = 0; q < n; ++q) {
-                        const Fragment& f = S.fragments[static_cast<std::size_t>(S.patches[q].fragments.front())];
+                        const auto first = static_cast<std::size_t>(S.patches[q].fragments.front());
+                        const Fragment& f = S.fragments[first];
+                        side_of[q] = looks[first];
                         if (pieces[static_cast<std::size_t>(f.piece)].face >= 0) {
                             bin[q] = f.entry_piece;
                         }
                     }
                     const auto same_part = [&](std::size_t a, std::size_t b) {
                         return (part[a] < 0 || part[b] < 0 || part[a] == part[b]) &&
-                               (bin[a] < 0 || bin[b] < 0 || bin[a] == bin[b]);
+                               (bin[a] < 0 || bin[b] < 0 || bin[a] == bin[b]) && side_of[a] == side_of[b];
                     };
                     std::vector<Real> mass(n, 0.0);
                     for (std::size_t q = 0; q < n; ++q) {
@@ -1416,11 +1418,12 @@ namespace bolt {
 
             // What decides that two cells have the same geometry for the patches: the integers
             // exactly (counts, the grids, the faces each piece lies in, the entry pieces and their
-            // neighbours, which pieces are one material, which belong to one mesh, which meshes are
-            // opaque matter), and the numbers up to the rounding allowance of the builder's key
-            // (build_field.hpp, FieldKey): the faces' origins and axes, their polygons, the pieces'
-            // corners and frames, the entry pieces' polygons. A material is not in it but as the
-            // pattern of equal ones.
+            // neighbours, which pieces are one material, which lie in one plane, which belong to one mesh, which meshes
+            // are opaque matter), and the numbers up to the rounding allowance of the builder's key (build_field.hpp,
+            // FieldKey): the faces' origins and axes, their polygons, the pieces' corners and frames, the entry pieces'
+            // polygons. A material is in it by its rank among the cell's, for the patches are numbered in the order of
+            // their materials' numbers: all that the shape reads is in the key, so that it does not matter which of two
+            // cells made it.
             FieldKey shape_key(const Scene& scene, const std::vector<Piece>& pieces, const CellGeometry& geometry,
                                const CellEntries& entries, bool with_boxes) {
                 FieldKey key;
@@ -1484,13 +1487,20 @@ namespace bolt {
                     }
                 }
                 const std::map<int, char> opaque = opaque_meshes(scene, pieces);
-                std::map<int, int> material_label, mesh_label;
+                std::map<int, int> material_rank, mesh_label, plane_label;
+                for (const Piece& pc : pieces) {
+                    material_rank.emplace(pc.material, 0);
+                }
+                int rank = 0;
+                for (auto& [material, place] : material_rank) {
+                    place = rank++;
+                }
                 exact_int(static_cast<int>(pieces.size()));
                 for (const Piece& pc : pieces) {
                     exact_int(pc.face);
                     exact_int(pc.two_sided ? 1 : 0);
-                    exact_int(
-                        material_label.emplace(pc.material, static_cast<int>(material_label.size())).first->second);
+                    exact_int(material_rank.at(pc.material));
+                    exact_int(plane_label.emplace(pc.plane, static_cast<int>(plane_label.size())).first->second);
                     exact_int(pc.mesh < 0
                                   ? -1
                                   : mesh_label.emplace(pc.mesh, static_cast<int>(mesh_label.size())).first->second);

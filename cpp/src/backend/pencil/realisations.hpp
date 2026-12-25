@@ -12,6 +12,7 @@ namespace bolt {
     struct CameraRegions {
         const CarryCamera& camera;
         std::vector<RegionEntry>& entries;
+        bool groups;  // whether the map keeps what overlaps each lattice cell, too
     };
 
     // Merge meetings at faces into the camera's hits, retaining the reader's entries separately. `met`: the cells whose

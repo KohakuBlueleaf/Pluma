@@ -359,13 +359,13 @@ namespace bolt {
                 break;
             }
         }
-        return [p](const Handle& h, int i, const std::vector<Vec2>& us, Colour* budget, std::vector<Colour>* raw,
-                   Colour* reference, int fine) {
+        return [p](const Handle& h, int i, const std::vector<Vec2>& us, Colour* budget, std::vector<LineDraw>* draws,
+                   std::vector<Colour>* raw, Colour* reference, int fine) {
             if (is_scatter(h)) {
                 return false;
             }
             const auto& e = p->event(h);
-            return surface_lobe(e.surface, h, i, us, budget, raw, reference, fine, p->law_of(e));
+            return surface_lobe(e.surface, h, i, us, budget, draws, raw, reference, fine, p->law_of(e));
         };
     }
 
@@ -404,6 +404,23 @@ namespace bolt {
             out->value = k->value;
             out->density = k->density;
             return true;
+        };
+    }
+
+    LobeKernelsFn TriangleRegion::lobe_kernels_of() const {
+        const std::shared_ptr<const Parts> p = parts_;
+        return [p](const Handle& h, const std::vector<int>* lines, std::span<const Vec3> directions,
+                   std::span<Colour> values) {
+            if (is_scatter(h)) {
+                for (std::size_t k = 0; k < directions.size(); ++k) {
+                    values[k] = p->medium->sharp
+                                    ? Colour{}
+                                    : scatter_kernel(*p->medium, p->content, h, Toward{false, directions[k]}).value;
+                }
+                return;
+            }
+            const auto& e = p->event(h);
+            surface_kernels(e.surface, p->content, h, lines, directions, values, p->law_of(e));
         };
     }
 
@@ -483,7 +500,7 @@ namespace bolt {
             if (m.mirror && !m.gltf && pc.triangle >= 0 && m.base_texture < 0 && !m.normal.present() &&
                 !m.opacity.partial() && !m.coat.present() &&
                 !p->scene->triangles[static_cast<std::size_t>(pc.triangle)].smooth()) {
-                c.abilities.mirrors.push_back({pc.p, m.rho, static_cast<std::uint64_t>(i)});
+                c.abilities.mirrors.push_back({pc.p, m.rho, static_cast<std::uint64_t>(i), pc.two_sided});
                 c.abilities.set(Ability::FLAT_MIRRORS);
             }
         }
@@ -527,6 +544,17 @@ namespace bolt {
             }
             const auto& e = p->event(h);
             return surface_kernel(e.surface, p->content, to, p->law_of(e));
+        };
+        c.rays.by_cosine = [p](const Handle& h, CosineResponse* out) {
+            if (is_scatter(h)) {
+                return false;
+            }
+            const auto& e = p->event(h);
+            return surface_by_cosine(e.surface, p->law_of(e), out);
+        };
+        c.rays.kernels = [of_lines = lobe_kernels_of()](const Handle& h, std::span<const Vec3> directions,
+                                                        std::span<Colour> values) {
+            of_lines(h, nullptr, directions, values);
         };
         // The continuous response of a ray slot toward a given direction (RayPart::line_kernel): the surface's
         // lobes (surface_line_kernel says which slots); a scattering in a medium is not supported in this

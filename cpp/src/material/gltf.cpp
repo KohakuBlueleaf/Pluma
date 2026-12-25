@@ -536,6 +536,62 @@ namespace bolt {
         return p;
     }
 
+    BaseByCosine base_by_cosine(const RoughPrepared& p) {
+        BaseByCosine out;
+        const Real y = axis(p.l.roughness);
+        const int j = std::min(NODES - 2, static_cast<int>(y));
+        const Real fy = y - j;
+        out.n = {0, 1 + 2 * j, 1 + 2 * (j + 1), 2 + 2 * j, 2 + 2 * (j + 1)};
+        if (!p.above) {
+            return out;
+        }
+        // 1 - E = (1 - F_ms) - A1 (f_0 - F_ms) - A5 (1 - f_0), layer_e.
+        const auto of = [&](int c, Real f0, Real fms) {
+            const Real base = p.has_diffuse[c] ? p.diffuse_prefix[c] / p.diffuse_denominator[c] : Real(0);
+            return std::array<Real, 5>{base * (1 - fms), -base * (1 - fy) * (f0 - fms), -base * fy * (f0 - fms),
+                                       -base * (1 - fy) * (1 - f0), -base * fy * (1 - f0)};
+        };
+        const Colour f0 = p.l.f0_dielectric, fms = p.l.fms_dielectric;
+        const std::array<Real, 5> x = of(0, f0.x, fms.x), yy = of(1, f0.y, fms.y), z = of(2, f0.z, fms.z);
+        for (std::size_t k = 0; k < 5; ++k) {
+            out.factors[k] = {x[k], yy[k], z[k]};
+        }
+        return out;
+    }
+
+    Real cosine_table(Real cosine, int n) {
+        if (!(cosine > 0)) {
+            return 0;
+        }
+        if (n == 0) {
+            return cosine;
+        }
+        const Tables& t = tables();
+        const std::array<Real, NODES * NODES>& a = n % 2 == 1 ? t.a1 : t.a5;
+        const Real x = axis(cosine);
+        const int i = std::min(NODES - 2, static_cast<int>(x));
+        const Real fx = x - i;
+        const auto at = static_cast<std::size_t>((n - 1) / 2 * NODES + i);
+        return cosine * ((1 - fx) * a[at] + fx * a[at + 1]);
+    }
+
+    Real cosine_table_slope(Real cosine, int n) {
+        if (!(cosine > 0)) {
+            return 0;
+        }
+        if (n == 0) {
+            return 1;
+        }
+        // c A(x) with A linear in x between two nodes, and x a multiple of the root of c: A + x A' / 2.
+        const Tables& t = tables();
+        const std::array<Real, NODES * NODES>& a = n % 2 == 1 ? t.a1 : t.a5;
+        const Real x = axis(cosine);
+        const int i = std::min(NODES - 2, static_cast<int>(x));
+        const Real fx = x - i;
+        const auto at = static_cast<std::size_t>((n - 1) / 2 * NODES + i);
+        return (1 - fx) * a[at] + fx * a[at + 1] + x / 2 * (a[at + 1] - a[at]);
+    }
+
     LawResponse rough_response(const RoughPrepared& p, const Frame& side, Vec3 wo, Vec3 wi) {
         LawResponse r;
         const Real ci = dot(side.m, wi);
@@ -579,10 +635,10 @@ namespace bolt {
     namespace {
 
         // The supremum over the cosine mu_i in (0, 1] of the scatter technique's density
-        // (1 - A1(mu_i)) mu_i / (pi N): A1 is bilinear in (sqrt(mu_i), sqrt(roughness)) over the table's nodes, so at the
-        // roughness it is linear in x = 47 sqrt(mu_i) between two nodes, and on one interval the numerator
-        // (p + q x) (x / 47)^2 is a cubic whose largest value on the interval is at an end or at the root
-        // x = -2p / (3q) of its derivative: the exact supremum, over the intervals.
+        // (1 - A1(mu_i)) mu_i / (pi N): A1 is bilinear in (sqrt(mu_i), sqrt(roughness)) over the table's nodes, so at
+        // the roughness it is linear in x = 47 sqrt(mu_i) between two nodes, and on one interval the numerator (p + q
+        // x) (x / 47)^2 is a cubic whose largest value on the interval is at an end or at the root x = -2p / (3q) of
+        // its derivative: the exact supremum, over the intervals.
         Real scatter_density_sup(Real roughness) {
             const Real total = scatter_total(roughness);
             if (!(total > 0.0)) {

@@ -6,7 +6,7 @@
 #include <array>
 
 #include "bolt/backend/carry/transmittance.hpp"
-#include "bolt/backend/read/front/sky_seen.hpp"
+#include "bolt/backend/read/front/lamps/sky_seen.hpp"
 
 namespace bolt {
 

@@ -156,8 +156,20 @@ namespace bolt::gaze {
         // from before or is that of an alike cell, and then answers otherwise.
         std::vector<int> held() const;
         // The assets of these cells made, from one thread, those of alike cells by the lowest number of them: all at
-        // the same time, or, where fewer have to be made than there are threads, one after the other by all of them.
+        // the same time, the dearest first; a thread that finds no cell left takes up loops of the cells still being
+        // made (core/for_all.hpp). The cost is a count, known before: the in-entries by the depth of a tree over the
+        // cell's pieces, and the pieces.
         void make_assets(const std::vector<int>& cells);
+        // What make_assets made here, by call: for whoever looks at where the time goes.
+        struct AssetsMade {
+            struct One {
+                int cell = -1;
+                Real cost = 0, seconds = 0;
+            };
+            std::vector<One> assets;
+            Real seconds = 0, processor_seconds = 0;
+        };
+        const std::vector<AssetsMade>& assets_made() const;
         // Runs `each(k)` for k below n on all threads; it may ask for assets that are not there. A run that does is
         // broken off; the assets asked for are made (make_assets) and the run starts again, so it has to begin what
         // it writes from nothing. The first fault by number is thrown again.

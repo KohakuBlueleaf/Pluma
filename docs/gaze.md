@@ -25,7 +25,8 @@ cut. So the content id holds everything that decides the operator: every number 
 medium, what its textures hold. Two cells with one id are one operator; a kind that cannot promise this
 gives 0, and its asset is made anew. Two cells are one where all that a move leaves equal is equal and their
 own-frame lengths agree within what a move rounds: 4 units of rounding of the largest world coordinate of
-either (.1 mm at 200 m in single precision). Each is compared with the cell that made the asset, never with
+either (.1 mm at 200 m in single precision). What a cell emits is a sum over areas, so where its kind names no lengths (a closed group) its power is compared
+within twice that distance over the shortest side of its faces, as a share. Each is compared with the cell that made the asset, never with
 one that only shares it, so differences do not add up along a row. The asset of alike cells is made at the
 place of one of them, so it must not depend on the threads which: a loop on many threads that may meet cells
 without an asset (`World::in_parallel`) breaks off a task that does; when the loop has ended, the lowest number
@@ -58,9 +59,10 @@ assets. So a program says how many frames an asset or a cut is kept that no fram
 (`AssetStore::let_go`); what is let go is made again when it is asked for. In the workshop a jar that moves on
 its shelf has three assets made in every frame, the shelf's, its own and that of the jar beside it, and every
 frame that is kept holds about 150 MB.
-Where fewer assets have to be made than there are threads they are made one after the other, the lines of each
-on all threads; what the lines find is added up in the order of the entries, so an asset does not depend on their
-number but by rounding.
+The assets that a frame asks for at once are made at the same time, the dearest first by a count known before (the
+in-entries by the depth of a tree over the cell's pieces, and the pieces); a thread that finds no cell left takes up
+loops of the cells still being made. What the lines find is added up in the order of the entries, so an asset does not
+depend on the threads.
 
 A cell is bound to its entries when its operator is made. One whose asset was found and not made is therefore
 answered through the asset, in the solve and in the read: the asset holds the bound cell, and the frame gives
@@ -279,7 +281,7 @@ one of two ways:
 - **in the field**, open only where nothing seen turns light and the row `(K nu)_j / nu_j` of every
   out-entry seen is at most 1: the seen cell's `z = K x` takes part like `y`, and these rows stand for `phi_j`
   in `P_i`. No line is drawn. The light is averaged over the entry it passes, so an edge seen through an opening is as
-  coarse as the entry.
+  coarse as the entry. The straight light of lamps does not go this way (section 7).
 
 Every threshold on a line's weight (the cut, the survival of a sharp branch) is relative to the weight the
 line started with: an entry's measure can be far below any absolute one. An entry with `P_i` at most
@@ -379,10 +381,20 @@ Of a source with a field form two parts reach an entry, and they are taken by tw
   | the entry, on its piece | lamp's cell met first | another region passed before it |
   |---|---|---|
   | *near lamp*, asked by lines | the look | the entry's own lines, where they met the lamp without a turn |
-  | *near lamp*, asked in the field | the look | in `z` of the first cell passed if it is in the solve, else connections |
+  | *near lamp*, asked in the field | the look | connections |
   | *near lamp*, not asked | the look | connections that pass another region |
   | *other lamp*, asked by lines or not asked | connections | connections |
-  | *other lamp*, asked in the field | connections | in `z` of the first cell passed if it is in the solve, else connections |
+  | *other lamp*, asked in the field | connections | connections |
+
+  *Why not in the field.* What a cell passes on so is averaged over a piece of its face and a square of directions. Scattered light bears that; a lamp's
+  light comes from one narrow direction and would be spread over the whole square: beside a ball in its box the lit floor had half of its light, the
+  ball's shadow twice, and 1.0 % of the floor's light lay elsewhere. So a cell passes on `K (a - l)` of the light `a` of the sources on its
+  in-entries (`CellSource::onward`), `l` the straight light of lamps in it: what of `a` came from the emission of a lamp's cell by a look, a line that was not
+  turned or a connection. Its broad surfaces answer to all of `a`. And the entries behind it get the lamps by connections, which take what the cell lets
+  through of a straight segment. The sky, which is wide, passes on in the field, and so does what the lines met after a turn. The light of lamps by turns
+  from their own side is never laid on an in-entry: its lines go through the cells to where they land. On the floor of `blog_spheres` (8 streams
+  against 24 with fifty times the lines) the whole light is then .04 % off (se .20), that under the balls' boxes .7 % in place of 5.9 %, and a small patch
+  there 16 % in place of 25 %, with 1.6 % more connections (`checks/backend/gaze/past_the_field`).
 
   Where connections answer for what is passed, what the entry's lines met of that lamp without a turn is
   left out. A lamp is **near** a piece when its region touches it, is closer to it than the piece is wide, or
@@ -412,6 +424,21 @@ Of a source with a field form two parts reach an entry, and they are taken by tw
 - **its turned light**, by a mirror, glass or a narrow lobe that the line met BEFORE it entered the lamp's cell:
   what the lines of section 5 meet after such a turn. For a face that was not asked it is unknown. A lamp whose own
   cell turns light has no part here: its own lines bring what is turned there (below).
+
+  A face has few such lines, and a ball shows it the lamp small: one that finds it lights a whole patch, and most find none. In a frame that
+  sends the lamps' light by turns from the lamps ([`read_halves.md`](read_halves.md) 3c), the solve takes that light from there too
+  (`gaze::add_turned`). A line of an entry keeps which way it came to the lamp and what turned it last (`EmissionMet::way`, `turned_by`), the
+  same words by which a line of the read is told what to leave out. What it met so waits (`GazeCounts::turned_later`) until the pairs of a lamp and a cell are
+  known. For the pairs that are brought it is dropped; that of the others is added as ever. The light of the pairs is laid where the line of
+  each tile landed, as that of a source without extent is (below), in the cells of the solve alone, and kept as `TURNED` (11). Nothing has to be
+  known earlier for it: the sources begin while the region is still being found, the pairs are chosen by the demand of the whole region, and
+  the light is driven after both. A lamp by its own lines is left out, for these bring all of its light.
+
+  *What it does.* `blog_spheres`, 16 streams, the light on the patches over the streams: the two patches of the ceiling over the mirroring ball have between
+  .035 and .161 by the lines of the faces, between .038 and .049 so (.044 is the middle of 24 frames with fifty times the lines). The spread of a
+  patch falls from 37 to 17 % on the ceiling, from 75 to 20 % on the floor and from 20 to 2 % on the red wall; with the light by one lobe too
+  (`turnedlobes`) it falls from 15 to 2 % on the green wall by the gold ball. Held against the lamp unfolded in a mirror
+  (`checks/backend/gaze/turned_solve`): .3 % off.
 
 So a line keeps what it met apart, by source cell and by whether it was turned on the way. The emission of a
 cell that a line meets is the emitter itself and what the cell's own surfaces scatter of it: at an end on a
@@ -581,6 +608,11 @@ seen. A finer picture of this light is bought with more lines (`line_price`). On
 is kept in the cells where a line of the measurement has a broad event and nowhere else: a line of the read that goes
 on takes the whole solved light at its end, this light in it.
 
+**The lamps' light by sharp turns** comes from the lamps too, in the frame of the gaze and its read (12):
+[`read_halves.md`](read_halves.md) 3c. The solve gives it the number of the tiles, and takes the light where their lines
+landed (above, "its turned light"). Its keys are `turnedpoints` (0: the lines of the events find this light), `turnedmost`, `turnedmoves`, `turnedspeck`, `turnedfound`,
+`turnedsmallest`, `turnedlevels`, `turnedlobes` (1: the light by one lobe with a width too), `turnedbare` (1: of points, spots and suns as well, for the picture alone) and `turnedsolve` (0: it goes to the picture alone).
+
 **The lamps' maps.** The reads take the light that comes straight from a lamp by what the lamp sees: a map for each
 piece of it, made by raster from the piece's middle, in which the edge of a blocker is widened to the penumbra of the
 piece ([`implementation.md`](implementation.md) 7.2). They are made once a frame, after the sources, for the lamps
@@ -656,20 +688,18 @@ A result is compared with truths that do not come from this code:
 
 ## 10. Files
 
-| file | holds |
+The public headers are the twelve of `include/bolt/backend/gaze/`. The sources lie in folders by what they do:
+
+| folder or file | holds |
 |---|---|
 | `types.hpp` | the names of entries, demands, relations; the counts |
-| `world` | the three things of section 1: the cells and their assets, the index of space, the index of the sources; the entries of a cell made from it and the cells that touch it; the shares and sums of section 2 |
-| `look` | sections 4 and 5: the look of an entry, what comes through |
+| `world/` | the three things of section 1: the cells and their assets, the index of space, the index of the sources; the entries of a cell made from it and the cells that touch it; the shares and sums of section 2 |
+| `look/` | sections 4 and 5: the look of an entry, what comes through, and the row it makes |
+| `demand/` | section 6, and of section 13 all that goes with the waves: `telling_apart` (what the world does when a node opens), `waves_apart` (the waves between blocks, which are divided while they go), `operator_levels` (the trees of blocks, the operator between every two of their nodes, and what of it stands in a cut), `lamp_nodes` (what closing a node with lamps costs those who see it in part), `entry_groups` (the groups of a face, and the shares by which light and demand pass between a group and its entries) |
+| `sources/` | the first half of section 7: connections, the lines of sources without extent; `lit_region`, the region and its sources, the second beginning before the first has ended |
+| `drive/` | the second half of section 7; `drive_blocks`, its links and sources brought to the blocks that stand, and the light brought back |
+| `hand_over/` | section 8: the light in the form the read takes, and what the solve found of lamps, sky and bright pieces |
 | `instrument` | section 3 |
-| `demand` | section 6 |
-| `sources` | the first half of section 7 |
-| `lit_region` | the region and its sources, the second beginning before the first has ended |
-| `drive` | the second half of section 7 |
-| `telling_apart`, `waves_apart` | section 13: what the world does when a node opens; the waves of demand between blocks, which are divided while they go |
-| `operator_levels` | section 13: the trees of blocks, the operator between every two of their nodes, and what of it stands in a cut |
-| `drive_blocks` | section 13: the links and the sources of section 7 brought to the blocks that stand, and the light brought back |
-| `entry_groups` | section 13: the groups of a face, and the shares by which light and demand pass between a group and its entries |
 | `gaze` | the frame: sections 3 to 7 in order, and section 8's product |
 
 The back end's rule holds here: no file includes anything of `frontend/`, `scene/`, `material/` or
@@ -766,7 +796,7 @@ as wide as a pixel so far and has one line.
 | 1 | the beams land: the walk of `front::World::land`, with the read's own lines and keys | [`read_halves.md`](read_halves.md) 4a |
 | 2 | the beams ask (section 3): what the cells wrote for them is the instrument's row `c` | below; `measure` is not called |
 | 3 | the region grows (sections 4 to 6) | unchanged |
-| 4 | the sources lay their light on it (section 7), the lamps' maps are made (section 8), and the records are served: the lamps' light at each, and its continued lines to the places where they will read the solution (`front::World::serve`) | after the region, for only then is it known which cells are solved, which lamps their faces saw, and where the light comes from that no line finds |
+| 4 | the sources lay their light on it (section 7), the lamps' maps are made and their light by sharp turns is sent (section 8), and the records are served: the lamps' light at each, and its continued lines to the places where they will read the solution (`front::World::serve`) | after the region, for only then is it known which cells are solved, which lamps their faces saw, and where the light comes from that no line finds |
 | 5 | the light is driven (section 7) | unchanged; the records take no part |
 | 6 | the records get the light of the sky (`front::World::sky`) and are read on the light that was driven (`front::Light`). Of the cells only those that a record names are made ready (`hand_light`) | below |
 | 7 | the back half: the answers become pixels | `weigh_pixels` |
@@ -846,18 +876,51 @@ places of a surface inside), which holds one number for all of them. With
 
 The smaller price of a cell that is small in the picture (`s_c`, section 4) has no place beside this rule and is 1.
 
-**The tree** (`ScaleTree`, made with the scene) is laid over the cells without a source. A node is a cell like any, a closed group
-([`cells.md`](cells.md)), and its lines are sent when it is first asked. No other cell may touch its box, with twice the reach by which faces are
-taken to share a part: so no cell outside has other entries when it opens. Cells are parted by planes that cut none of them, the most even
-first; a node is about half as long as the one it lies in, or shorter. A lamp is in no node, so a box with a lamp in it is none.
+**The tree** (`ScaleTree`, made with the scene) is laid over all cells with a region. A node is a cell like any, a closed group
+([`cells.md`](cells.md)), and its lines are sent when it is first asked, by whoever asks and all threads that have nothing left to do there. No other cell may reach into its box; it may stand against it, and boxes
+may share a face. Cells are parted by planes that cut none of them, the most even
+first. Where no plane does (a road, awnings and lamps that lie across each other), at most 128 cells are joined from below: two parts at a time,
+those with the smallest box about both that no other part reaches into. A node falls into its largest parts until four stand, a few more where a
+part cannot be a node or has fewer than four cells.
+
+*Groups of few.* What stands is one, and for each open node its children less one. Most of these are not wanted: they come out because a brother is. In a
+street of 19,263 cells, with nodes that were half as long as the one they lie in, 5,900 of the 7,391 cells that stood were in no solve and 3,091
+nobody had looked at; with groups of few 4,644 stand for the same solve. There is no promise of a logarithm in this: what stands is measured, and the report
+says for each level why its nodes are open and what became of their children.
+
+**Lamps in a node.** A closed node with lamps is one lamp with an extent for whoever asks: its light `e`, by place and direction of its box, is what
+the lamps inside send to where it leaves the box having met nothing, and what met something first comes out by the coarse table of the group
+([`cells.md`](cells.md)). Looks see it like the emission of any cell, lines meet it where they enter the box, and a connection goes to a
+place of the box. The node states the radiance of its brightest lamp (`SourceBounds::radiance`): without it no branch of the index above it had a bound, and a lamp in one
+of them was passed over in the lists of the events and drawn with a chance far below what it gives. The index of the lamps is that of what stands: the lamps inside are not in it, and when the node opens it goes and they come, so no light
+is there twice. Whether such a box, or a branch of the index with one in it, is hidden is asked by the wide tile of events (32 x 32 pixels) and not again by its narrower ones, which seldom know more (one question in twenty). The light that was scattered inside is C of section 11, what leaves unhindered D. Whether the reads *draw* among the lamps is decided once, by
+the world where the beams landed: what a line gave up of a lamp there has to be asked for in the same way later.
+
+*Who can tell its inside apart* (`lamp_nodes`). For whoever sees such a node whole, or not at all, moving the lamps about in it changes nothing. Who sees
+the share `f` of it may be wrong by `f (1 - f)` of its light at most, for the light may stand all in the part that is seen or all in the other. And who
+stands nearer to the box than it is wide tells the places of the fine lattice apart, which counts as `f = 1/2`. So a closed node costs
+
+    sum over the receivers r of   w_r  (b_rN / sum_k b_rk)  f (1 - f)
+
+beams, `w_r` the weight of the receiver in the picture, `b_rk` the bound of the lamp `k` there (`SourceIndex`), the lamps in the world where the beams landed.
+Every part is a share, so neither the size of the world nor the strength of its lamps matters. The receivers are the first events, those of 64 pixels by
+one of them; for one node 128 are drawn by what it may cost them, and `f` is counted from 8 lines to places of the box. This is added to what the node's indirect
+demand is compared with, and to what counts as held; so a strong lamp that is seen in part opens its node, one that is hidden or seen whole costs nothing. When a
+node opens, the nodes with lamps inside are priced as soon as they stand, and opened in the same wave where that is over the price.
+
+**Boxes that touch.** Contacts cut the faces of a cell into pieces, so what a cell's entries are must not follow what is open. Every cell keeps the
+entries that it has when all nodes are open, by the contacts of that world, whatever stands now; some pieces are then finer than they
+need be, which is right as well. A node's own faces are cut by nothing. A closed node stands in the place of the cells inside it: a piece
+that is shared with one of them looks out as an open piece does and meets the box at the distance 0, and what looks out of the box
+lands the same way on a piece of the cell outside, so that a contact is handed over once from either side.
 
 **What stands.** A cell stands when all nodes it lies in are open, and, if it is a node, it is closed. Only what stands has a region; every cell
 keeps its number (`World::open`). The beams land on a world where every node is open that spans more than a pixel; what they did not come to is
-closed again. A pixel that meets closed nodes is an area ([`read_halves.md`](read_halves.md) 4c).
+closed again. A pixel that meets closed nodes is a bundle of lines ([`read_halves.md`](read_halves.md) 4c).
 
 **While the waves go.** A node whose demand comes over the price does not join: it is opened in that wave, and what it held is taken back. The
 looks that ended on it go on: every point from its place on the box, along its direction, to what it meets first; nothing else is looked at
-again, and the lines of these entries are drawn anew. A block whose demand comes over the price is divided in that wave and its parts look out.
+again, and the lines of these entries are drawn anew. A block whose demand comes over the price is divided and its parts look out, but not before its cell has nearly come to rest: when a wave brings the cell less than a tenth of what it holds. Until then it passes on by the rows it has, for it would be divided again by the next waves. A cell at rest is compared with the price less the share that the last wave brought, so that a block does not creep over the price long after; the waves do not end while a cell waits.
 
 *What was told apart is taken back, not begun again.* The waves are linear in the demand. A row that goes had passed on `P`, and `-P` is passed
 on once more by it, as an increment of this wave like any other; the rows in its place pass on all that they hold. The receivers pass the
@@ -867,8 +930,9 @@ of the blocks that stayed pass on what is new to them. A cell that joined, or a 
 stays: that costs a little and is not wrong. Increments can so be negative. Section 6 compares their sizes: a wave of sizes is at most `A^T`
 of the sizes before it. After something was told apart the comparison starts again, as when a face is asked.
 
-A closed node that a beam came to stands in the records of the picture and is not opened by demand. The sources wait for the end of
-the waves, for until then what stands may change.
+A closed node that a beam came to stands in the records of the picture and is not opened by demand. The sources begin beside the
+waves, as section 7 has it, when some waves in a row have told nothing apart. The pieces whose block was divided after that are laid again with
+those that were asked since; where a node opened after that all are, for the world is another.
 
 ### Blocks
 
@@ -877,10 +941,11 @@ together inside it and belong to one part of the face (`CellEntries::neighbours`
 a border, and two direction squares are never one. A face begins whole and is divided block by block, so blocks of several levels lie on it.
 
 **A group looks out once**, when the first of its entries has demand. Let `nu_G` be the sum of the measures of its entries. Its look has
-the `s x s` directions of section 4 and `q x q` points, as many as an entry's: on a lattice of the merged spacing where the group fills
-its block, by its own area elsewhere. A point carries `nu_G / (s^2 q^2)`, so (B1) holds for the group by counting, `sum_j mu_Gj + sky_G +
+the `s x s` directions of section 4 and `Q x Q` points, `Q = 2 q`, twice an entry's a side: on a lattice of the merged spacing where the group fills
+its block, by its own area elsewhere. A point carries `nu_G / (s^2 Q^2)`, so (B1) holds for the group by counting, `sum_j mu_Gj + sky_G +
 lost_G = nu_G`. So light that is even stays even across a border of coarse and fine: none is made or lost there. The lines of section 5 are
-the group's, `N` by its whole demand.
+the group's, `N` by its whole demand. (With `q` points a small bright spot that one of them met by chance was laid on all places of the group: a soft
+glow of up to 40 % on a patch of the picture, in every third or fourth one. Entries that look by themselves err as much, but each by itself.)
 
 **The row belongs to the group**, and stands under its first entry. With `X_G` the flux it brings, for the entries `i` of `G`
 
@@ -908,14 +973,15 @@ is curved, only places whose normals lie within a direction square of each other
 stays by unknown. Direction squares are never merged. In-entries and out-entries have the tree of the pieces each, and are divided each by
 itself.
 
-For every block of the operator and every pair of nodes `G` (out) and `H` (in) the asset keeps, once, when a frame first asks for it,
+For every block of the operator and every pair of nodes `G` (out) and `H` (in) of two levels that stand together in some cell's cut the asset
+keeps, once, when a cut first asks for that pair of levels,
 
     R(G, H) = sum_{i in G} sum_{j in H} R_ij (m_j / m_H)                      light: X_G = sum_H R(G, H) X_H      (LEVELS)
 
 with `m` the measure (`nu`; of a private unknown what it holds under radiance 1), so light is dealt by (DEAL) and summed, and the same numbers
 transposed are (GATHER): `W_H = sum_G R(G, H) W_G`. The transpose is so the transpose by making. All pairs together take `(4/3)^2` of the
-finest where the table is full; where it is sparse its values hardly fall together in the larger blocks, and it is up to the number of pairs of
-levels (measured: 9.3 GB for 2114 cells whose operators as they are hold 1.9 GB). What stands of a cell is a **cut** of its trees (`CellCut`), of several levels side by side, and each pair of blocks is served once, at the
+finest where the table is full; where it is sparse its values hardly fall together in the larger blocks and every pair of levels holds nearly as
+much as the finest, so that only those are made that are used. What stands of a cell is a **cut** of its trees (`CellCut`), of several levels side by side, and each pair of blocks is served once, at the
 levels the two have. The rounds of the rings are in the blocks before they are summed; what sources lay on private unknowns takes them by unknown first.
 
 **Where blocks save nothing.** The multiply-adds of a cut and those of the cell's operator as it is are both counts. Where the cut has more than

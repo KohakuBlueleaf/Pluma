@@ -180,9 +180,24 @@ namespace bolt {
         // The valid triangles of a run of the lent ones, and by tile the places among them of those that reach it.
         struct Portion {
             std::vector<TriangleSetup> setups;
+            // By triangle a distance from the origin that no point of it is nearer than.
+            std::vector<Real> nearest;
             std::vector<int> begin, list;
         };
         constexpr std::size_t PORTION = 2048;
+        // After so many triangles of a tile it is asked anew how far its points see (a structural count).
+        constexpr std::size_t LOOK_AGAIN = 16;
+
+        // The distance to the box about the triangle, less what rounding may add to a distance.
+        Real nearest_of(Vec3 o, const std::array<Vec3, 3>& p) {
+            Real square = 0;
+            for (int a = 0; a < 3; ++a) {
+                const Real lo = std::min({p[0][a], p[1][a], p[2][a]}), hi = std::max({p[0][a], p[1][a], p[2][a]});
+                const Real out = std::max({lo - o[a], o[a] - hi, Real(0)});
+                square += out * out;
+            }
+            return std::sqrt(square) * (1 - numerics().pencil_distance_round);
+        }
 
         // Makes the lent triangles of the cells ready for the view, in portions whose order is that of the cells and of
         // their triangles.
@@ -212,7 +227,8 @@ namespace bolt {
                         continue;
                     }
                     const LentTriangle& triangle = lent.triangles(c)[static_cast<std::size_t>(t)];
-                    TriangleSetup s = make_setup(v, in_world(lent.carrier().cell(c).placement, triangle));
+                    const std::array<Vec3, 3> corners = in_world(lent.carrier().cell(c).placement, triangle);
+                    TriangleSetup s = make_setup(v, corners);
                     if (!s.valid) {
                         continue;
                     }
@@ -224,6 +240,7 @@ namespace bolt {
                     s.comp = seen.component(c, t);
                     s.cut = seen.cut(c, t);
                     to.setups.push_back(s);
+                    to.nearest.push_back(nearest_of(v.origin, corners));
                 }
                 valid += static_cast<long>(to.setups.size());
                 const auto count = static_cast<std::size_t>(tiles.count());
@@ -248,7 +265,7 @@ namespace bolt {
         }
 
         // Draws the triangles of the cells into the view, a tile a thread. In a tile they come in the order of the
-        // portions, so nothing depends on the threads.
+        // portions, so nothing depends on the threads. Without `cells` only what is met first is kept.
         void rasterise_view(const PencilView& v, const LentCells& lent, const SeenSurfaces& seen,
                             const std::vector<int>& lending, std::vector<PencilHit>* hits, PencilCells* cells,
                             PencilCounts* counts) {
@@ -260,8 +277,8 @@ namespace bolt {
             for (int band = 0; band < tiles.bands(); ++band) {
                 const auto first = static_cast<std::size_t>(band * tiles.across()),
                            last = first + static_cast<std::size_t>(tiles.across());
-                if (std::any_of(portions.begin(), portions.end(),
-                                [&](const Portion& p) { return p.begin[first] < p.begin[last]; })) {
+                if (cells != nullptr && std::any_of(portions.begin(), portions.end(),
+                                                    [&](const Portion& p) { return p.begin[first] < p.begin[last]; })) {
                     cells->allocate(band);
                 }
             }
@@ -298,13 +315,16 @@ namespace bolt {
                             bool overlaps = true, covers = true;
                             for (int k = 0; k < 3; ++k) {
                                 e[k] = s.e0[k] + a * s.ex[k] + b * s.ey[k];
+                                if (cells == nullptr) {
+                                    continue;
+                                }
                                 reach[k] = std::abs(s.ex[k]) * half_a + std::abs(s.ey[k]) * half_b;
                                 slack[k] = round * (std::abs(s.e0[k]) + std::abs(s.ex[k]) + std::abs(s.ey[k]));
                                 overlaps = overlaps && s.sign * e[k] + reach[k] + slack[k] >= 0.0;
                                 covers = covers && s.sign * e[k] - reach[k] > slack[k];
                             }
                             PencilCell::Group* group = nullptr;
-                            if (overlaps) {
+                            if (overlaps && cells != nullptr) {
                                 PencilCell& cell = cells->make(i, j);
                                 put_in_cell(&cell, s, covers, round);
                                 group = group_for(&cell, s.comp);
@@ -370,6 +390,37 @@ namespace bolt {
                     }
                 };
                 const auto at = static_cast<std::size_t>(tile);
+                if (cells == nullptr && perspective) {
+                    // The nearest first: what lies behind all that the tile's points have met is not drawn.
+                    std::vector<std::pair<Real, const TriangleSetup*>> order;
+                    for (const Portion& portion : portions) {
+                        for (int k = portion.begin[at]; k < portion.begin[at + 1]; ++k) {
+                            const auto n = static_cast<std::size_t>(portion.list[static_cast<std::size_t>(k)]);
+                            order.push_back({portion.nearest[n], &portion.setups[n]});
+                        }
+                    }
+                    std::stable_sort(order.begin(), order.end(),
+                                     [](const auto& p, const auto& q) { return p.first < q.first; });
+                    Real farthest = std::numeric_limits<Real>::infinity();
+                    std::size_t drawn = 0;
+                    for (const auto& [nearest, s] : order) {
+                        if (nearest > farthest) {
+                            break;
+                        }
+                        draw(*s);
+                        if (++drawn % LOOK_AGAIN == 0) {
+                            farthest = 0;
+                            for (int j = row_lo; j <= row_hi; ++j) {
+                                const PencilHit* const row =
+                                    hits->data() + static_cast<std::size_t>(j) * static_cast<std::size_t>(v.width);
+                                for (int i = column_lo; i <= column_hi; ++i) {
+                                    farthest = std::max(farthest, row[i].distance);
+                                }
+                            }
+                        }
+                    }
+                    continue;
+                }
                 for (const Portion& portion : portions) {
                     for (int k = portion.begin[at]; k < portion.begin[at + 1]; ++k) {
                         draw(portion.setups[static_cast<std::size_t>(portion.list[static_cast<std::size_t>(k)])]);
@@ -423,8 +474,11 @@ namespace bolt {
             const PencilView& v = pencil.views[w];
             map.origin_cell.push_back(v.kind == PencilKind::PERSPECTIVE ? carrier.inside(v.origin) : -1);
             map.hits.emplace_back(static_cast<std::size_t>(v.width) * static_cast<std::size_t>(v.height));
-            map.cells.emplace_back();
-            map.cells.back().init(v.width, v.height);
+            const bool groups = camera == nullptr || camera->groups;
+            if (groups) {
+                map.cells.emplace_back();
+                map.cells.back().init(v.width, v.height);
+            }
             // Of a cell whose region the view does not meet nothing is touched.
             std::vector<int> met, lending;
             for (int c = 0; c < carrier.count(); ++c) {
@@ -443,8 +497,8 @@ namespace bolt {
                 total.components += seen->count(c);
             }
             map.components.push_back(seen->numbers());
-            rasterise_view(v, *lent, *seen, lending, &map.hits[w], &map.cells[w], &total);
-            if (lamp_end) {
+            rasterise_view(v, *lent, *seen, lending, &map.hits[w], groups ? &map.cells[w] : nullptr, &total);
+            if (lamp_end && camera == nullptr) {
                 map.crossings.push_back(cross_faces(carrier, v, met, &total));
             }
 
@@ -455,6 +509,15 @@ namespace bolt {
             if (camera) {
                 map.unlent_cells = unlent;
                 raster_regions(carrier, v, met, *camera, map.hits[w], total);
+                // Where a line enters is asked of the cell that it meets, and of no other.
+                std::vector<char> first(static_cast<std::size_t>(carrier.count()));
+                for (const PencilHit& hit : map.hits[w]) {
+                    if (hit.kind != PencilHit::Kind::NONE && hit.cell >= 0) {
+                        first[static_cast<std::size_t>(hit.cell)] = 1;
+                    }
+                }
+                std::erase_if(met, [&](int c) { return first[static_cast<std::size_t>(c)] == 0; });
+                map.crossings.push_back(cross_faces(carrier, v, met, &total));
                 continue;
             }
             if (unlent.empty()) {
@@ -505,8 +568,8 @@ namespace bolt {
     }
 
     PencilMap raster_camera(const Carrier& carrier, const CarryCamera& camera, PencilCounts* counts,
-                            std::vector<RegionEntry>* entries) {
-        CameraRegions regions{camera, *entries};
+                            std::vector<RegionEntry>* entries, bool groups) {
+        CameraRegions regions{camera, *entries, groups};
         return map_by_raster(carrier, camera_pencil(camera), counts, true, nullptr, nullptr, &regions);
     }
 

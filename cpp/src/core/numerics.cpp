@@ -198,6 +198,7 @@ namespace bolt {
         // single precision is made (what each guards: numerics.hpp).
         const Entry ENTRIES[] = {
             {"walk_cut_weight", &Numerics::walk_cut_weight, 1e-9, Single::same},
+            {"uncovered_in_a_row", &Numerics::uncovered_in_a_row, 5000, Single::same},
             {"builder_cut_weight", &Numerics::builder_cut_weight, 1e-4, Single::same},
             {"sharp_chain_cut_weight", &Numerics::sharp_chain_cut_weight, 1e-9, Single::same},
             {"rough_alpha_min", &Numerics::rough_alpha_min, 1e-4, Single::same},
@@ -226,6 +227,7 @@ namespace bolt {
             {"plane_group_distance", &Numerics::plane_group_distance, 1e-12, Single::plane_distance},
             {"plane_group_normal", &Numerics::plane_group_normal, 1e-12, Single::parallel_normals},
             {"plane_group_grid", &Numerics::plane_group_grid, 1e-4, Single::grid},
+            {"cube_edge", &Numerics::cube_edge, 1e-12, Single::root},
             {"surface_twice_overlap", &Numerics::surface_twice_overlap, 1e-12, Single::root},
             {"owned_sliver", &Numerics::owned_sliver, 1e-14, Single::multiple},
             {"check_squares_round", &Numerics::check_squares_round, 1e-12, Single::root},
@@ -361,6 +363,7 @@ namespace bolt {
             {"unfound_flat", &Numerics::unfound_flat, 0.25, Single::same},
             {"unfound_points", &Numerics::unfound_points, 1.0, Single::same},
             {"unfound_near", &Numerics::unfound_near, 0.25, Single::same},
+            {"place_turn", &Numerics::place_turn, 1e-3, Single::same},
         };
 
         Numerics& in_force() {

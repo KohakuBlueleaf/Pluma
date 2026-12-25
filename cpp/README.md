@@ -392,7 +392,7 @@ key with no effect in the chosen read (`read=lines` or `read=lookup`) are refuse
 | `tag` | (empty) | added to the file names |
 | `read` | `lookup` | lookup \| lines: the read |
 | `solve` | `standard` | standard \| compressed: field iteration |
-| `reader` | `flight` (`rank` with `read=lines`) | flight \| hybrid \| ray \| field: observations of one solution (read=lookup); rank \| direct: legacy readers |
+| `reader` | `flight` (`rank` with `read=lines`) | flight \| hybrid \| ray \| field: observations of one solution (read=lookup); quill: render_gaze by=fused alone; rank \| direct: legacy readers |
 | `chart` | `1` | surface reconstruction of the readers field and hybrid: 1 enabled, 0 raw; flight takes 1 only |
 | `spatial` | `1` | reader=field only: 1 spatial reconstruction, 0 raw event row |
 | `arrival` | `map` | map \| connect: how a pushed event takes the sources (read=lookup) |
@@ -408,6 +408,7 @@ key with no effect in the chosen read (`read=lines` or `read=lookup`) are refuse
 | `dform` | `ramp` | point \| ramp \| share \| march \| lines: the form of an area lamp's direct term at a pushed event (point: each bin by its centre's map; ramp: the edge ramp; share: the bin's exposed share by the edge's position; march: the edge between the bins' centres; lines: a cut bin sends dm x dm lines) (read=lookup) |
 | `dm` | `2` | the lines a side of a cut bin of an area lamp (dform=lines, and the undecided bins of the other forms) |
 | `dq` | `1` | the draws of a bin of an area lamp that a near blocker clips and no certificate holds, each one pair of points and one visibility query (their mean is the bin's term; 1: one) |
+| `me` | `0` | the most events a path of the read has, from the camera's event (0: none of its own, the scene's bound `events`); the solve is not touched |
 | `gk` | `4` | the lattice of directions: N x N nodes on each face of the direction cube (96 nodes at 4) |
 | `gr` | `0` | the raster's cells a side (0: the footprint of the median pixel, 64 to 256) |
 | `leaves` | `0` | split or angular: projected support budget, 0 disables projection |
@@ -421,10 +422,10 @@ key with no effect in the chosen read (`read=lines` or `read=lookup`) are refuse
 | `arrangement` | `0` | 1: SCENE is a hand-written arrangement (room_product, room_field_only, ...) |
 | `compare` | `0` | 1: also the camera's map by lines and the identity against it (read=lookup) |
 | `e` | `0.02` | the lines read's boundary rule (0: never reads the field: with read=lines, path tracing by the cells; as a reference with `me=0`) |
+| `preset` | (empty) | P1 to P9 \| R1 to R8: sets g, gd, gs, dq, lobes and skyn where they are not given (P found for reader=flight, R for reader=ray, from the cheapest up; docs/read_presets.md) |
 | `g` | `2` (`4` with `read=lines`) | the lattice side at an event or a shared site |
-| `gd` | `1` (`4` with `read=lines`) | the lattice of points a source; of a sky with a sun, the sun's (the sky has `skyn`) |
+| `gd` | `1` (`4` with `read=lines`) | the lattice of points a source; of a sky with a sun, the sun's |
 | `gs` | `1` | the lattice of points a surface source takes at a line that goes on: gs x gs (1: one point) |
-| `me` | `8` | the most events a path of the read has, from the camera's event; the last is read as any other and what it would have spawned is lost (0: no cap of its own, the scene's bound `events`); the solve's walks are not touched |
 | `samples` | `16` | samples a pixel (read=lines) |
 | `kind` | `formula` | formula \| lines: the kind of the regions' cells (lines: the line-built kind for every region) |
 | `share` | `needed` | needed \| field \| rays: the ray share of the lines at an exit (rays with read=lines and e=0 is path tracing by the cells) |
@@ -437,23 +438,30 @@ key with no effect in the chosen read (`read=lines` or `read=lookup`) are refuse
 | `unfoundmost` | `16` | the most such places a camera event takes of its patch, drawn by strength where there are more; 0: all |
 | `lampdraws` | `0` | 0: an event takes every lamp of the world; N: it spends N connections on lamps at most: every lamp once where the world has no more, else the near ones, and the rest as draws by place among the others |
 | `lampnear` | `0.25` | with lampdraws: the share of the hemisphere a lamp must span to be taken for itself |
+| `shortcuts` | `1` | 0: every key that leaves out a shortcut which a cell offers beyond its place, its geometry and its operator is 0 where it is not given: lamptile, skyside, mirrorimages, lobelamps (and of by=fused lobeless, privateblocks, passinpart); and cammap is lines |
 | `lamptile` | `8` | the pixels a side of the tiles whose events share which lamps are seen whole and which not at all; 0: none is shared |
 | `skyside` | `16` | the rows of the grid of the sky's parts, twice as many columns, of which those tiles are told what they see of it; 0: they are not |
-| `skyd` | `0` | the sky's lattice of parallel pencils: 2 D^2 directions (8: 128 pencils, to compare with; 0: no pencils, the sky is sampled at the receiver, `skyn` draws an event) |
-| `skyn` | `16` | the draws of the sky at an event, beside the sun's own (`gd`), used with `skyd=0` (the default) and `push` 1 or more, else refused: a power of two from 4 to 256, independent of `g` (the draws are a rank-one lattice, `docs/implementation.md` 4, "broad part") |
+| `mirrorimages` | `1` | 1: those tiles are told which lamps they see in flat mirrors, and an event asks for these as for lamps; 0: their light is found as by any other sharp turn |
+| `lobelamps` | `1` | 1: a lamp seen through a narrow lobe is asked by a connection too, where all cells allow it; 0: the lobe's line alone finds it |
+| `skyn` | `16` | the draws of the sky at an event (skyd=0), beside a sun's own: a power of two from 4 to 256, independent of g |
+| `partdraws` | `16` | the draws of a sun's disc or of a lamp at an event on the edge of its shadow, for which the tiles (lamptile) try by a few lines; 1: as elsewhere, and none tries |
+| `skylook` | `8` | the draws of the sky for which a tile (lamptile, skyside) sends one line of its own to find the openings that light comes through, where most draws then go; 0: none |
+| `skyd` | `0` | the sky's lattice of parallel pencils: 2 D^2 directions (0: its lines) |
 | `lp` | `1` | the builder's and the formula kind's regular lines a side |
 | `ld` | `1` | the builder's and the formula kind's directions a side |
-| `lu` | `4` | the formula kind's law's lattice |
+| `lu` | `4` | the formula kind's law's lattice (not given: K, so that the law's draws fill the direction squares) |
 | `ep` | `4` | the kind's emitters are P x P cone pencils a piece (0: lines) |
 | `breport` | `0` | 1: each formula cell prints the measurement of its tables (row sums, furnace, pair gap, refused part) |
 | `bsweeps` | `1024` | the most sweeps of the formula kind's balance of its tables |
+| `bloss` | `0.001` | an element of a formula cell of which the balance refuses more than this share gets more lines |
+| `bmore` | `1` | so often at the most: twice the places a side, then twice the directions, and so on (0: never) |
 | `certify` | `1` | 1: a formula cell certifies its plain diffuse surface points (Ability::DIFFUSE_SURFACE_POINT); 0: no certificate, the cell as it was |
 | `bfine` | `0` | with breport: the points along the polar angle of the fine quadrature of the law's integral printed beside each lobe's budget (0: none; 512: about a second an arrival) |
 | `order` | `2` | correction order (direct=0, otherwise 2); give a shared order in read_bench when defaults differ |
 | `tent` | `1` | 1: the direction tent of the formula kind |
 | `handon` | `none` | none \| bound \| point: what the exits' hand-on weight is multiplied by, in the builder and the solve (none: no hand-on term; bound: the derived bound 1; point: a point reader's geometry, no propagation law) |
 | `deposit` | `footprint` | footprint \| hit \| weights: how the formula kind spreads a line's light over the patches (footprint: by the overlap area of the line's beam with the patches of the same surface; hit: all to the patch it hits; weights: the reconstruction's weights, a second basis kept for comparison) |
-| `sources` | `split` | split \| rays: the lamp is the solve's initial value, each source carried as it declares (split); rays: the comparison setting, every source as rays (the sky as drawn lines, which leave low-frequency blotches, or with `skyd=8` as its lattice of pencils, the emitter points refined by their pilot) |
+| `sources` | `split` | split \| rays: the lamp is the solve's initial value, each source carried as it declares (split); rays: the comparison setting, every source as rays (the sky's lattice as pencils, the emitter points refined by their pilot) |
 | `n` | `8` | position bins: the cut's lattice of the regions' faces, n along the longest side |
 | `K` | `4` | direction bins: K x K directions at every position bin |
 | `nk` | `0` | 1: the position and direction counts of each box region from the geometry, with n and K as ceilings (read=lookup, a scene; n goes down to 8 at the least, K to 1; it changes the discrete solve and is not a bound on the picture's error) |

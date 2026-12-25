@@ -53,25 +53,27 @@ namespace bolt {
 
             thread_local int fine_points = 0;
 
-            std::vector<Colour> stored_weights(const std::vector<LineDraw>& draws, const LobeBudgetFn* lobe,
-                                               const Handle& handle, int line, int lattice, Vec2 shift,
-                                               LobeAccount* account) {
-                const std::size_t count = draws.size();
+            // The lattice of draws of one line of an event, each made once, and the weights it is stored with.
+            std::vector<Colour> lattice_draws(const RayPart& rays, const LobeBudgetFn* lobe, const Handle& handle,
+                                              int line, int lattice, Vec2 shift, std::vector<LineDraw>* made,
+                                              LobeAccount* account) {
+                const std::size_t count = static_cast<std::size_t>(lattice) * static_cast<std::size_t>(lattice);
+                std::vector<LineDraw>& draws = *made;
+                std::vector<Vec2> numbers(count);
+                for (std::size_t k = 0; k < count; ++k) {
+                    numbers[k] = lattice_numbers(static_cast<int>(k), lattice, shift);
+                }
                 std::vector<Colour> stored(count, Colour{});
                 Colour budget{}, total{};
                 bool known = false;
                 std::vector<Colour> raw;
                 if (lobe != nullptr && *lobe) {
-                    std::vector<Vec2> numbers(count);
-                    for (std::size_t k = 0; k < count; ++k) {
-                        numbers[k] = lattice_numbers(static_cast<int>(k), lattice, shift);
-                    }
-                    // The budget and the raw weights of the whole lattice in one call: the budget depends
+                    // The budget, the draws and the raw weights of the whole lattice in one call: the budget depends
                     // on the material and the arrival only.
                     Colour reference{};
-                    known = (*lobe)(handle, line, numbers, &budget, &raw, fine_points > 0 ? &reference : nullptr,
-                                    fine_points) &&
-                            raw.size() == count;
+                    known = (*lobe)(handle, line, numbers, &budget, &draws, &raw,
+                                    fine_points > 0 ? &reference : nullptr, fine_points) &&
+                            raw.size() == count && draws.size() == count;
                     if (known && fine_points > 0 && reference.x >= 0.0 && reference.y >= 0.0 && reference.z >= 0.0) {
                         account->reference = reference;
                         account->has_reference = true;
@@ -83,6 +85,10 @@ namespace bolt {
                     }
                 }
                 if (!known) {
+                    draws.resize(count);
+                    for (std::size_t k = 0; k < count; ++k) {
+                        draws[k] = rays.line(handle, line, numbers[k]);
+                    }
                     const Real each = 1.0 / static_cast<Real>(count);
                     for (std::size_t k = 0; k < count; ++k) {
                         stored[k] = each * draws[k].weight;
@@ -204,13 +210,9 @@ namespace bolt {
             std::vector<LineDraw> draws(static_cast<std::size_t>(lattice) * lattice);
             for (const int i : split.density) {
                 const bool is_narrow = i < 32 && ((narrow >> i) & 1u) != 0;
-                for (int k = 0; k < lattice * lattice; ++k) {
-                    draws[static_cast<std::size_t>(k)] =
-                        rays.line(handle, i, lattice_numbers(k, lattice, NUMBER_SHIFT));
-                }
                 LobeAccount account;
                 const std::vector<Colour> stored =
-                    stored_weights(draws, lobe, handle, i, lattice, NUMBER_SHIFT, &account);
+                    lattice_draws(rays, lobe, handle, i, lattice, NUMBER_SHIFT, &draws, &account);
                 if (account.known) {
                     r.budget = r.budget + account.budget;
                     r.loss = r.loss + account.loss;
@@ -253,17 +255,15 @@ namespace bolt {
             int count = 0;
             std::vector<LineDraw> draws(static_cast<std::size_t>(lattice) * lattice);
             for (const int i : split.density) {
-                for (int k = 0; k < lattice * lattice; ++k) {
-                    draws[static_cast<std::size_t>(k)] = rays.line(handle, i, lattice_numbers(k, lattice, shift));
-                }
+                LobeAccount account;
+                const std::vector<Colour> stored =
+                    lattice_draws(rays, lobe, handle, i, lattice, shift, &draws, &account);
                 const Real projected = lobe_projected_angle(draws, axis);
                 const bool is_narrow = projected > 0.0 && projected < square && i < 32;
                 if (is_narrow) {
                     mask |= std::uint32_t(1) << i;
                     ++count;
                 }
-                LobeAccount account;
-                const std::vector<Colour> stored = stored_weights(draws, lobe, handle, i, lattice, shift, &account);
                 if (account.known) {
                     r.budget = r.budget + account.budget;
                     r.loss = r.loss + account.loss;
@@ -290,13 +290,13 @@ namespace bolt {
             return r;
         }
 
-        LineDraw lattice_line(const RayPart& rays, const LobeBudgetFn* lobe, const Handle& handle, int line,
-                              int lattice, Vec2 shift, int k) {
+        LineDraw lattice_line(const RayPart& rays, std::uint64_t serial, const LobeBudgetFn* lobe, const Handle& handle,
+                              int line, int lattice, Vec2 shift, int k) {
             // The whole lattice of one (event, line) is made once: the draws and the stored weights are
             // kept for the thread's last event and looked up for each of its draws.
             struct Cache {
                 bool valid = false;
-                const RayPart* owner = nullptr;
+                std::uint64_t serial = 0;
                 std::array<std::uint64_t, 4> words{};
                 int line = -1, lattice = 0;
                 Vec2 shift{};
@@ -304,16 +304,11 @@ namespace bolt {
                 std::vector<Colour> stored;
             };
             static thread_local Cache cache;
-            if (!(cache.valid && cache.owner == &rays && cache.words == handle.word && cache.line == line &&
+            if (!(cache.valid && cache.serial == serial && cache.words == handle.word && cache.line == line &&
                   cache.lattice == lattice && cache.shift.x == shift.x && cache.shift.y == shift.y)) {
-                cache.draws.assign(static_cast<std::size_t>(lattice) * lattice, LineDraw{});
-                for (int j = 0; j < lattice * lattice; ++j) {
-                    cache.draws[static_cast<std::size_t>(j)] =
-                        rays.line(handle, line, lattice_numbers(j, lattice, shift));
-                }
                 LobeAccount account;
-                cache.stored = stored_weights(cache.draws, lobe, handle, line, lattice, shift, &account);
-                cache.owner = &rays;
+                cache.stored = lattice_draws(rays, lobe, handle, line, lattice, shift, &cache.draws, &account);
+                cache.serial = serial;
                 cache.words = handle.word;
                 cache.line = line;
                 cache.lattice = lattice;

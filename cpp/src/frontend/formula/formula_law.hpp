@@ -96,8 +96,9 @@ namespace bolt {
         // weight it is STORED with (the budget's share above, or the old estimate's 1 / lattice^2
         // share): what the cell sends for a narrow lobe, the same total as the table saw whatever the
         // shift (a different shift changes the direction distribution only).
-        LineDraw lattice_line(const RayPart& rays, const LobeBudgetFn* lobe, const Handle& handle, int line,
-                              int lattice, Vec2 shift, int k);
+        // `serial`: a number that is this ray part's alone in the process, by which the thread's last lattice is known.
+        LineDraw lattice_line(const RayPart& rays, std::uint64_t serial, const LobeBudgetFn* lobe, const Handle& handle,
+                              int line, int lattice, Vec2 shift, int k);
 
         // The same response with the split by scale decided from its own draws (no draw twice):
         // the lines of the response are classed by `narrow_lines`' rule and `*narrow` takes the

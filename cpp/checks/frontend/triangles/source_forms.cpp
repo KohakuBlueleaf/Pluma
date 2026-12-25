@@ -352,6 +352,8 @@ namespace {
         KindChoice kind;
         kind.formula = formula;
         kind.lattice.l_p = kind.lattice.l_d = lattice;
+        // The coarse tables are to be coarse: no element gets more lines.
+        kind.lattice.loss_rounds = 0;
         return unified_scene(s, 4, 4, {}, kind).cells;
     }
 

@@ -1,6 +1,7 @@
 # backend/gaze: the solve that starts from the measurement (docs/gaze.md).
 bolt_module(backend/gaze bolt_backend_carry bolt_backend_assembly bolt_backend_empty bolt_backend_interface
             bolt_backend_solve bolt_unified)
+bolt_folders(backend/gaze world look demand sources drive hand_over)
 
 bolt_check(backend/gaze lamps_with_maps bolt_backend_gaze bolt_backend_lamp bolt_backend_read bolt_backend_pencil
            bolt_backend_carry bolt_backend_assembly bolt_frontend_triangles bolt_scene)
@@ -22,13 +23,18 @@ bolt_check(backend/gaze history bolt_backend_gaze bolt_frontend_handmade bolt_fr
            bolt_scene)
 bolt_check(backend/gaze flight_record bolt_backend_gaze bolt_frontend_triangles bolt_scene)
 bolt_check(backend/gaze gaze_unfound bolt_backend_gaze bolt_frontend_triangles bolt_scene)
+bolt_check_single(backend/gaze turned_solve bolt_backend_gaze bolt_backend_lamp bolt_backend_carry
+                  bolt_backend_assembly bolt_frontend_triangles bolt_scene)
 bolt_check(backend/gaze own_lines bolt_backend_gaze bolt_frontend_triangles bolt_scene)
 bolt_check(backend/gaze connections bolt_backend_gaze bolt_frontend_handmade)
+bolt_check(backend/gaze past_the_field bolt_backend_gaze bolt_frontend_handmade)
 bolt_check(backend/gaze gaze_sources bolt_backend_gaze bolt_frontend_handmade bolt_frontend_empty)
 bolt_check(backend/gaze laid_anew bolt_backend_gaze bolt_frontend_handmade bolt_frontend_empty)
 bolt_check(backend/gaze asset_description bolt_backend_gaze bolt_frontend_triangles bolt_scene)
 bolt_check(backend/gaze clear_glass bolt_backend_gaze bolt_frontend_triangles bolt_scene)
 bolt_check(backend/gaze shut_in bolt_backend_gaze bolt_frontend_handmade)
+bolt_check(backend/gaze lamp_nodes bolt_backend_gaze bolt_backend_assembly bolt_frontend_group bolt_frontend_handmade bolt_frontend_empty
+           bolt_frontend_triangles bolt_scene)
 bolt_check(backend/gaze coarse_faces bolt_backend_gaze bolt_backend_assembly bolt_frontend_group bolt_frontend_handmade bolt_frontend_empty
            bolt_frontend_triangles bolt_scene)
 

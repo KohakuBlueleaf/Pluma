@@ -5,7 +5,13 @@
 // mean is that of the sky's own law with every line, whatever a group was told; and no draw's light is negative, where a
 // gloss peaks at the middle of a square too. (d) A sun over the board: a group is told
 // that it is whole, hidden or neither, as the board's shadow has it, and the light goes with it. (e) A thousand times as
-// large the claims are the same.
+// large the claims are the same. (f) By a trial of a few lines
+// the tiles on the edge of the board's shadow are told apart from the others in part. There an event has the sun's light
+// by the part of its disc that the board leaves, a segment of a circle, and its scatter is a fraction of that of one draw,
+// which is all or nothing. A thin edge at the border of a tile may be missed: that costs scatter and not the mean. The
+// others in part, and all of a sun without a disc, send one line. (g) Through a roof of many
+// planes, of which nothing is proven, the sky shows by one hole, far for the size of a tile: the lines of the tiles find it, the draws go there, with
+// the same mean and as many lines, and their scatter is a fraction of what it is without.
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -16,8 +22,8 @@
 
 #include "bolt/backend/carry/carrier.hpp"
 #include "bolt/backend/carry/source_index.hpp"
-#include "bolt/backend/read/front/known_lamps.hpp"
-#include "bolt/backend/read/front/lamps.hpp"
+#include "bolt/backend/read/front/lamps/known_lamps.hpp"
+#include "bolt/backend/read/front/lamps/lamps.hpp"
 #include "bolt/backend/read/reader.hpp"
 #include "bolt/core/keyed.hpp"
 #include "bolt/core/numerics.hpp"
@@ -29,7 +35,7 @@ namespace {
     using namespace bolt;
     using Sun = front::SkyOfGroup::Sun;
 
-    constexpr int SIDE = 64, TILE = 8, STREAMS = 600, DRAWS = 16, ROWS = 16, WIDTH = 64, HEIGHT = 32, POINTS = 200000;
+    constexpr int ROOF = 40, SIDE = 64, TILE = 8, STREAMS = 600, DRAWS = 16, ROWS = 16, WIDTH = 64, HEIGHT = 32, POINTS = 200000;
     constexpr Real ALBEDO = 0.5, EVEN = 3, STANDARD_ERRORS = 5, GLOW = 20, HALF_ANGLE = 0.05;
     int failures = 0;
 
@@ -53,8 +59,12 @@ namespace {
 
     struct Case {
         bool board = false, spot = false, sun = false, rough = false;
+        // Over all of it a roof of ROOF x ROOF shingles, no two beside each other in one plane, so that nothing is proven to
+        // be hidden; one is left out. How high it is, 0: there is none.
+        Real roof = 0;
         Real rise = 0, size = 1;  // of the floor towards x
         Real angle = HALF_ANGLE;  // of the sun
+        Real lean = 0;            // how far it stands from the zenith, towards -x, as a tangent
         Real roughness = 1;       // of a rough floor
         // Its lobe is part of the event's response, as where it is wide to the cell's squares, and it is seen along the
         // mirror image of the middle of a large square of the sky.
@@ -86,9 +96,23 @@ namespace {
                 region(scene.get(), "board", {-8 * s, Real(0.9) * s, -8 * s}, {0, Real(1.1) * s, 8 * s});
                 quad(scene.get(), {-8 * s, s, -8 * s}, {8 * s, 0, 0}, {0, 0, 16 * s}, 1);
             }
+            if (c.roof > 0) {
+                // (Overlapping but towards the hole, and as wide for its height as the board.)
+                const Real h = c.roof * s, side = 16 * h / ROOF, over = Real(0.3) * side;
+                region(scene.get(), "roof", {-8 * h, Real(0.9) * h, -8 * h}, {8 * h, Real(1.1) * h, 8 * h});
+                const auto free = [](int a, int b) { return a == ROOF / 2 && b == ROOF / 2; };
+                for (int k = 0; k < ROOF * ROOF; ++k) {
+                    const int i = k % ROOF, j = k / ROOF;
+                    if (!free(i, j)) {
+                        const Real x0 = i > 0 && !free(i - 1, j) ? over : Real(0), z0 = j > 0 && !free(i, j - 1) ? over : Real(0);
+                        quad(scene.get(), {-8 * h + i * side - x0, h * (1 + Real(0.002) * ((i + 2 * j) % 5)), -8 * h + j * side - z0},
+                             {side + x0, 0, 0}, {0, 0, side + z0}, 1);
+                    }
+                }
+            }
             if (c.sun) {
                 DirectionalLamp sun{};
-                sun.direction = {0, -1, 0};
+                sun.direction = normalize(Vec3{c.lean, -1, 0});
                 sun.irradiance = {EVEN, EVEN, EVEN};
                 sun.half_angle = c.angle;
                 scene->directionals.push_back(sun);
@@ -171,12 +195,13 @@ namespace {
     Claims hold_case(const char* name, const Case& c) {
         std::printf("%s\n", name);
         World world(c);
-        front::KnownLamps known(*world.carrier, nullptr, TILE, DRAWS, ROWS, DRAWS);
-        known.learn(world.landings, SIDE, 1, SIDE * SIDE, nullptr);
         ReadOptions options;
+        front::KnownLamps known(*world.carrier, nullptr, TILE, DRAWS, ROWS, DRAWS, true, front::GroupTrials{1, false, options.sky_look});
+        known.learn(world.landings, SIDE, 1, SIDE * SIDE, nullptr);
         options.arrival = ArrivalMode::CONNECT;
         options.g_direct = 1;
         options.sky_draws = DRAWS;
+        options.part_draws = 1;
         const LightMaps maps(*world.carrier, {});
         const front::Lamps taken(*world.carrier, maps, options, nullptr);
         ReadStats told, law;
@@ -234,6 +259,98 @@ namespace {
             hold("what the groups are told of the sun", wrong == 0, text);
         }
         return claims;
+    }
+
+    // `thin`: the half shadow is so narrow that a tile may miss it.
+    void half_shadow(Real angle, bool thin) {
+        std::printf(angle == 0 ? "the same of a sun without a disc\n" : thin ? "a thin edge\n" : "the edge of a shadow in the sun\n");
+        // (A sharp edge is moved from the border of two tiles into one.)
+        const Real lean = angle > 0 ? Real(0) : Real(0.1);
+        World world({.board = true, .sun = true, .angle = angle, .lean = lean});
+        ReadOptions options;
+        options.arrival = ArrivalMode::CONNECT;
+        options.g_direct = 1;
+        front::KnownLamps known(*world.carrier, nullptr, TILE, DRAWS, ROWS, DRAWS, true, front::GroupTrials{options.part_draws, false, 0});
+        known.learn(world.landings, SIDE, 1, SIDE * SIDE, nullptr);
+        const LightMaps maps(*world.carrier, {});
+        const front::Lamps lamps(*world.carrier, maps, options, nullptr);
+        const Real wide = std::tan(angle);
+        Real apart = 0, scatter = 0, of_one = 0;
+        long part = 0, soft = 0, missed = 0, lines = 0, expected = 0;
+        const std::vector<front::Landed>& events = world.landings[0].events;
+        for (std::size_t k = 0; k < events.size(); k += 5) {
+            const front::Landed& at = events[k];
+            const front::SkyOfGroup& sky = at.group->sky;
+            const bool in_part = sky.sun == Sun::PART, edge = front::on_edge(sky.sun_trial);
+            ReadStats stats;
+            const Light l = light_of(lamps, at, at.group, &stats);
+            lines += stats.connections;
+            expected += (in_part ? STREAMS : 0) * (edge ? options.part_draws : 1);
+            part += in_part ? 1 : 0;
+            // The board hides the directions that lean over x < 0 by more than the point is away from its edge.
+            const Real x = angle > 0 ? std::clamp(at.point.x / wide, Real(-1), Real(1)) : at.point.x > lean ? Real(1) : Real(-1);
+            const Real seen = Real(0.5) + (x * std::sqrt(1 - x * x) + std::asin(x)) / PI, full = ALBEDO / PI * EVEN / std::sqrt(1 + lean * lean);
+            // (The cosine toward the edge of the disc.)
+            const Real slant = full * (1 - std::cos(angle));
+            apart = std::max(apart, (std::fabs(l.mean - seen * full) - slant) / (l.error + numerics().check_legal_round));
+            if (seen > 0 && seen < 1) {
+                ++soft;
+                missed += edge ? 0 : 1;
+                scatter += l.error * l.error * STREAMS;
+                of_one += seen * (1 - seen) * full * full;
+            }
+        }
+        char text[200];
+        std::snprintf(text, sizeof text, "at most %.2f standard errors; %ld events in part, %ld soft", double(apart), part, soft);
+        hold("the light of the part of the disc that is seen", apart <= STANDARD_ERRORS && part > 0 && (soft > 0) == (angle > 0), text);
+        if (angle > 0) {
+            std::snprintf(text, sizeof text, "%ld of %ld", missed, soft);
+            hold("soft events whose tile found no edge, nor one beside it", thin || missed == 0, text);
+            std::snprintf(text, sizeof text, "%.3f of that of one draw", double(std::sqrt(scatter / of_one)));
+            // (Drawn evenly, better than 16 draws at random.)
+            hold("the scatter on the edge", thin ? scatter < of_one : scatter * options.part_draws < of_one, text);
+        }
+        std::snprintf(text, sizeof text, "%.2f an event in part", double(lines) / double(part * STREAMS));
+        hold("the lines, sixteen on an edge and else one", lines == expected && (angle > 0 || lines == part * STREAMS), text);
+    }
+
+    // `at_most`: the scatter, of that without the tiles' lines.
+    void through_a_hole(const char* name, const Case& c, Real at_most) {
+        std::printf("%s\n", name);
+        ReadOptions options;
+        options.arrival = ArrivalMode::CONNECT;
+        options.g_direct = 1;
+        options.sky_draws = DRAWS;
+        World looked(c), plain(c);
+        front::KnownLamps with(*looked.carrier, nullptr, TILE, DRAWS, ROWS, DRAWS, true, front::GroupTrials{1, false, options.sky_look});
+        with.learn(looked.landings, SIDE, 1, SIDE * SIDE, nullptr);
+        front::KnownLamps without(*plain.carrier, nullptr, TILE, DRAWS, ROWS, DRAWS);
+        without.learn(plain.landings, SIDE, 1, SIDE * SIDE, nullptr);
+        const LightMaps maps(*looked.carrier, {}), plain_maps(*plain.carrier, {});
+        const front::Lamps lamps(*looked.carrier, maps, options, nullptr), plain_lamps(*plain.carrier, plain_maps, options, nullptr);
+        ReadStats stats, plain_stats;
+        Real apart = 0, sum = 0, plain_sum = 0, squares = 0, scatter = 0, plain_scatter = 0;
+        long found = 0, events = 0;
+        for (std::size_t k = 0; k < looked.landings[0].events.size(); k += 37) {
+            const front::Landed &at = looked.landings[0].events[k], &as = plain.landings[0].events[k];
+            const Light l = light_of(lamps, at, at.group, &stats), p = light_of(plain_lamps, as, as.group, &plain_stats);
+            const Real error = std::sqrt(l.error * l.error + p.error * p.error);
+            apart = std::max(apart, std::fabs(l.mean - p.mean) / (error + numerics().check_legal_round));
+            sum += l.mean;
+            plain_sum += p.mean;
+            squares += error * error;
+            scatter += l.error * l.error;
+            plain_scatter += p.error * p.error;
+            found += at.group->sky.found.empty() ? 0 : 1;
+            ++events;
+        }
+        char text[200];
+        std::snprintf(text, sizeof text, "%ld of %ld", found, events);
+        hold("events whose tiles found the hole", found == events, text);
+        std::snprintf(text, sizeof text, "at most %.2f standard errors, all together %.2f", double(apart), double(std::fabs(sum - plain_sum) / std::sqrt(squares)));
+        hold("the mean", apart <= STANDARD_ERRORS && std::fabs(sum - plain_sum) <= STANDARD_ERRORS * std::sqrt(squares), text);
+        std::snprintf(text, sizeof text, "%.3f of that without, by %.3f of its lines", double(std::sqrt(scatter / plain_scatter)), double(stats.connections) / double(plain_stats.connections));
+        hold("the scatter", scatter < at_most * at_most * plain_scatter && stats.connections <= plain_stats.connections, text);
     }
 
     void squares() {
@@ -301,6 +418,12 @@ int main() {
     hold("the same claims", one == large, "");
     const Claims large_sun = hold_case("the sun, a thousand times as large", {.board = true, .sun = true, .size = 1000});
     hold("the same claims", sun == large_sun, "");
+    // (A third of the draws of a rough floor go along its own law, and a tilted one sees more of the sky past the roof.)
+    through_a_hole("an even sky through a hole in a roof", {.roof = 8}, 0.5);
+    through_a_hole("the same, a tilted rough floor", {.rough = true, .roof = 8, .rise = 0.25}, 1);
+    half_shadow(4 * HALF_ANGLE, false);
+    half_shadow(HALF_ANGLE, true);
+    half_shadow(0, false);
     std::printf("%s\n", failures == 0 ? "all hold" : "NOT GOOD");
     return failures;
 }

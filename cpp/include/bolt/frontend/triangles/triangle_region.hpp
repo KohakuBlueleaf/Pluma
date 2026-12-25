@@ -72,6 +72,8 @@ namespace bolt {
         // The continuous response of an event's ray line toward a direction (lobe_kernel.hpp): what the formula kind
         // reads to answer `line_kernel`; false for a medium's collision and for the lines that are no lobe.
         LobeKernelFn lobe_kernel_of() const;
+        // The same for several lines and many directions at once, the kernel's part with them.
+        LobeKernelsFn lobe_kernels_of() const;
         // A bound of that density over every direction (lobe_bound.hpp): what the formula kind reads to answer
         // `line_density_bound`; false for a medium's collision and for every line that is not the metallic-roughness
         // law's whole lobe.

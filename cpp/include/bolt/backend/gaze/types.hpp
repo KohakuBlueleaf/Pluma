@@ -7,6 +7,7 @@
 #include <utility>
 #include <vector>
 
+#include "bolt/backend/read/front/way.hpp"
 #include "bolt/core/colour.hpp"
 #include "bolt/core/vec.hpp"
 #include "bolt/unified/field_part.hpp"
@@ -65,6 +66,10 @@ namespace bolt::gaze {
         Colour flux{};
         // Whether the source's own cell turned it before it left (only a lamp by its own lines may have that).
         bool turned_at_home = false;
+        // Which way the line had come since it left the asking entry (read/front/way.hpp), the flat mirrors that a cell
+        // names told apart, and the cell of the last event it left or of the last passage that turned it.
+        front::Way way = front::Way::STRAIGHT;
+        int turned_by = -1;
     };
 
     // The right-hand side of (LOOK) for one asked in-entry, or for a group of them (section 13), whose first `in` is.
@@ -127,6 +132,9 @@ namespace bolt::gaze {
         int still_waves = 0;
         // The most waves of demand, and of light.
         int max_waves = 0;
+        // Whether the light of lamps that the lines of the entries met after a turn is left for add_turned, which knows
+        // for which lamps that light comes from their own side (section 7).
+        bool turned_later = false;
         // Whether the light is kept apart by its history (section 11).
         bool history = false;
         // The light that no line of a read finds is given apart (gaze::unfound_light): how finely the places it comes

@@ -15,6 +15,9 @@ namespace bolt::gaze {
         Vec2 st;
         Colour weight{1, 1, 1};
         std::uint64_t key = 0;
+        // The way it has come before (EmissionMet::way).
+        front::Way way = front::Way::STRAIGHT;
+        int turned_by = -1;
     };
 
     // The weight that was not followed, by what ended it.

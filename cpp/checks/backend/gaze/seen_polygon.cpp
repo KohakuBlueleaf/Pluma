@@ -1,6 +1,6 @@
 // A face as a point sees it (docs/gaze.md 7): its solid angle against the closed form of a rectangle, near and far, and
 // points drawn evenly by it: every part of the face gets the share of the points that its own solid angle is.
-#include "../../../src/backend/gaze/seen_polygon.hpp"
+#include "../../../src/backend/gaze/sources/seen_polygon.hpp"
 
 #include <algorithm>
 #include <cmath>

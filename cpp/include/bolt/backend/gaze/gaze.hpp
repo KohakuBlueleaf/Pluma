@@ -13,7 +13,8 @@
 #include "bolt/backend/gaze/lit_region.hpp"
 #include "bolt/backend/lamp/piece_scale.hpp"
 #include "bolt/backend/read/front/complement.hpp"
-#include "bolt/backend/read/front/sky_seen.hpp"
+#include "bolt/backend/read/front/places/places.hpp"
+#include "bolt/backend/read/front/lamps/sky_seen.hpp"
 #include "bolt/backend/solve/solution.hpp"
 
 namespace bolt::gaze {
@@ -81,7 +82,8 @@ namespace bolt::gaze {
     // (products, `unanswered`, the scattered light) of those that `wanted` says (by cell; null: all). The solution is
     // by cell (FieldSolution::by_cell) and asks the frame and the world's assets, which must outlive it.
     Handed hand_cells(World& world, const Region& region);
-    void hand_light(World& world, const Frame& frame, const std::vector<char>* wanted, Handed* handed);
+    void hand_light(World& world, const Frame& frame, const std::vector<char>* wanted, Handed* handed,
+                    const std::vector<char>* apart = nullptr);
     // Of the record of scattered light in it (Handed::complement), what the region alone says, before any light: by the
     // same formula.
     front::ScatteredBefore scattered_before(World& world, const Region& region);
@@ -92,6 +94,13 @@ namespace bolt::gaze {
     std::unique_ptr<Unfound> unfound_light(const Carrier& carrier, const Handed& handed, const Frame& frame);
     // The same as it was laid, in the numbering of the cells handed; it needs no solution.
     UnfoundDeposits unfound_deposits(const Carrier& carrier, const Handed& handed, const Frame& frame);
+
+    // By cell in the solve that sends light on as lines: the lines that the demand on its in-entries asks for, one for
+    // `line_price` of it (docs/gaze.md 7); and by the share that leaves as lines, sharp ones and those of lobes.
+    struct LinesToTurn {
+        Real all = 0, by_rays = 0;
+    };
+    std::map<int, LinesToTurn> lines_to_turn(World& world, const Region& region, Real line_price);
 
     // By cell in the solve: the cells of the lamps that its asked entries saw, first in a look or by a line that was
     // not turned, ascending. A lamp that is missing may be seen all the same.
@@ -119,6 +128,12 @@ namespace bolt::gaze {
     // other. The carrier is the read's.
     std::unique_ptr<const front::SkySeen> seen_sky(const World& world, const Carrier& carrier, const Handed& handed,
                                                    const Region& region, const GazeCounts& counts);
+
+    // The pieces of the cells in the solve that send scattered light, their own reflection and the glow of a shade, for
+    // the Quill read. The world and the frame must outlive it.
+    // `turned`: the light that a cell only turns counts for a place too, so those that send none of their own are among
+    // them.
+    front::NamedPieces bright_pieces(World& world, const Frame& frame, bool turned);
 
     // The counters of section 9, as text, one a line.
     std::string report(World& world, const Frame& frame);

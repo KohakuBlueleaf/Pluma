@@ -18,6 +18,7 @@
 // stopped). The lamps' maps (arrival=map, as in read_scene) are made once a frame, after the sources, for the lamps the
 // read takes each for itself, as many as their use in the picture pays (`mapside`, `mapprice`).
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <filesystem>
 #include <map>
@@ -32,7 +33,7 @@
 #include "bolt/backend/fused/fused_read.hpp"
 #include "bolt/backend/fused/lamp_maps.hpp"
 #include "bolt/backend/gaze/gaze.hpp"
-#include "bolt/backend/read/front/lamp_index.hpp"
+#include "bolt/backend/read/front/lamps/lamp_index.hpp"
 #include "bolt/backend/read/camera_read.hpp"
 #include "bolt/backend/read/reader.hpp"
 #include "bolt/core/numerics.hpp"
@@ -51,9 +52,27 @@ namespace {
         std::map<std::string, std::string> counts;
     };
     const std::vector<Quality> QUALITIES = {
-        {"fast", {{"held", "0.03"}, {"price", "10"}, {"lineprice", "0.1"}, {"mapside", "1"}}},
-        {"normal", {{"held", "0.01"}, {"price", "10"}, {"lineprice", "0.1"}, {"mapside", "2"}}},
-        {"fine", {{"held", "0.003"}, {"price", "10"}, {"lineprice", "0.01"}, {"mapside", "4"}}},
+        {"fast",
+         {{"held", "0.03"},
+          {"price", "10"},
+          {"lineprice", "0.1"},
+          {"mapside", "1"},
+          {"quillside", "12"},
+          {"quillparts", "4"}}},
+        {"normal",
+         {{"held", "0.01"},
+          {"price", "10"},
+          {"lineprice", "0.1"},
+          {"mapside", "2"},
+          {"quillside", "16"},
+          {"quillparts", "4"}}},
+        {"fine",
+         {{"held", "0.003"},
+          {"price", "10"},
+          {"lineprice", "0.01"},
+          {"mapside", "4"},
+          {"quillside", "16"},
+          {"quillparts", "1"}}},
     };
 
     // The gaze's own keys: `quality`, and the counts of gaze::GazeCounts.
@@ -66,10 +85,15 @@ namespace {
             {"groupK", 'i', "4", "groups: the direction squares a side of a group's table"},
             {"tauplaces", 'i', "8", "groups: the places a side of what goes straight through a group"},
             {"taudirs", 'i', "8", "groups: the direction squares a side of the same"},
-            {"grouplines", 'i', "64", "groups: the lines that each number of it is counted from"},
+            {"grouplines", 'i', "16", "groups: the lines that each number of it is counted from"},
+            {"groupgoeson", 'i', "8",
+             "apart=rule: of the lines that met something in a group one in so many goes on and stands for as many (of "
+             "the "
+             "groups of a set all go on, and their tables give and take exactly)"},
             {"groupevents", 'i', "1024", "groups: the most events of a line inside a group"},
             {"quality", 'w', "normal",
-             "fast | normal | fine: sets held, price, lineprice and mapside where they are not given"},
+             "fast | normal | fine: sets held, price, lineprice, mapside, quillside and quillparts where they are not "
+             "given"},
             {"held", 'r', "quality", "the most demand held in the end, as a share of what the measurement reads"},
             {"price", 'r', "quality", "the price of asking a face, in beams, where it starts"},
             {"lineprice", 'r', "quality", "the demand one line of a look stands for"},
@@ -87,6 +111,34 @@ namespace {
              "the lines a side of a beam (by=fused: the beams of view ask, and beam is their unit)"},
             {"look", 'i', "4", "the directions a side of an entry's square in a look"},
             {"points", 'i', "2", "the points a side of a grid cell that look along a direction"},
+            {"quillside", 'i', "quality", "reader=quill: a place looks along quillside x quillside directions"},
+            {"quillparts", 'i', "quality",
+             "reader=quill: 1, 2 or 4: a place of the fine levels takes one of so many parts of its directions"},
+            {"reach", 'r', "0.4", "reader=quill: the share of its mean distance that a place is read within"},
+            {"named", 'r', "2",
+             "reader=quill: the step, in percent of its mean, that a direction of a place may print before the piece "
+             "is named"},
+            {"quillshift", 'i', "1",
+             "reader=quill: which shift the lattice of the directions has, for the whole picture"},
+            {"lobeless", 'i', "1",
+             "reader=quill: 1: a response that a cell gives by few functions of the cosine is read by sums that the "
+             "places keep; 0 (and with shortcuts=0, where it is not given): by the answers toward all directions"},
+            {"privateblocks", 'i', "1",
+             "apart=rule: 1: the private unknowns of a cell that says where they lie are taken in blocks; 0 (and with "
+             "shortcuts=0, where it is not given): each by itself"},
+            {"passinpart", 'i', "1",
+             "1: a group says that light passes it in part: a pixel before it is a bundle of lines, and its lamps are "
+             "drawn among the others; 0 (and with shortcuts=0, where it is not given): a line meets it as any cell"},
+            {"turnedplaces", 'i', "0",
+             "reader=quill: 1: the places bring the turned light and no event sends lines for it (with turnedpoints "
+             "above 0, for a small image of a lamp is nothing for a place)"},
+            {"skyplaces", 'i', "1",
+             "reader=quill: 1: the places bring the light of the sky, but for a sun, where those near them met enough "
+             "of it; an event asks for what its places do not bring. 0: every event asks for the sky itself"},
+            {"namedlines", 'i', "64", "reader=quill: the lines of a place to all the pieces it names"},
+            {"leastreach", 'r', "4",
+             "reader=quill: the pixels that a place is read far at the least, however near its surroundings are"},
+            {"facing", 'r', "0.9", "reader=quill: the least cosine between the normals of an event and of its place"},
             {"sourceprice", 'r', "1e-2", "the demand one connection to a source stands for"},
             {"lampshare", 'r', "0.25", "the share of the hemisphere a lamp must span to be taken from the look"},
             {"linesteps", 'i', "256", "the most answers of a line"},
@@ -97,8 +149,33 @@ namespace {
              "arrival=map: the most maps a side of a lamp's piece (P x P points of it); halved until the use pays"},
             {"mapprice", 'r', "4",
              "arrival=map: the most lattice points of a lamp's maps a line they take the place of"},
+            {"turnedpoints", 'i', "2",
+             "by=fused: the lamps' light by sharp turns from their side, at least so many points a side "
+             "of a lamp's piece where it has two; 0: the lines of the events find it"},
+            {"turnedmost", 'i', "8", "the same: at most so many points"},
+            {"turnedmoves", 'r', "0.5",
+             "the same: how far a point's part of the lamp may move the light, over what a quarter of the cell that "
+             "turns it lands with"},
+            {"turnedspeck", 'r', "0.5",
+             "the same: a lamp and a cell are taken where one line of an event that finds the lamp so brings more than "
+             "this share of the light there"},
+            {"turnedfound", 'r', "0.000005",
+             "the same: and where the lines of the events would find it in more than this share of the pixels"},
+            {"turnedsmallest", 'r', "0.5", "the same: the share of a line that the smallest tile stands for"},
+            {"turnedlevels", 'i', "8", "the same: how often a tile is divided at most"},
+            {"turnedlobes", 'i', "1",
+             "1: with turnedpoints, the lamps' light by one lobe with a width comes from their side too; 0: the lines "
+             "of the events find it"},
+            {"turnedbare", 'i', "1",
+             "1: with turnedlobes, that of points, spots and suns too, for the picture (the solve has it by their own "
+             "lines); 0: the events connect their lobes to them"},
+            {"turnedsolve", 'i', "1",
+             "1: with turnedpoints, that light goes to the solve too, in the place of what the lines of the faces' "
+             "entries met of it; 0: to the picture alone"},
             {"frames", 'i', "2", "the frames made one after another, each from nothing but the cells' assets"},
             {"keep", 'i', "8", "the frames an asset or a cut is kept that none of them asked for"},
+            {"assetcost", 'i', "0",
+             "1: prints the assets a frame made, by the times it asked for some: their cells, costs and seconds"},
         };
     }
 
@@ -113,16 +190,29 @@ namespace {
     // Takes the gaze's keys out of `keys`; false, with the reason said, where a value is none.
     bool take_gaze_keys(std::map<std::string, std::string>* keys, GazeKeys* out) {
         const Quality* quality = nullptr;
+        const auto shortcuts = keys->find("shortcuts");
+        const bool no_shortcut = shortcuts != keys->end() && shortcuts->second == "0";
         for (const KeyInfo& k : gaze_keys()) {
             const auto given = keys->find(k.name);
             const bool by_hand = given != keys->end();
             const bool of_quality = quality && quality->counts.count(k.name);
-            const std::string text = by_hand ? given->second : of_quality ? quality->counts.at(k.name) : k.value;
+            const std::string text =
+                by_hand ? given->second
+                : no_shortcut && (k.name == "lobeless" || k.name == "privateblocks" || k.name == "passinpart") ? "0"
+                : of_quality ? quality->counts.at(k.name)
+                             : k.value;
             long whole = 0;
             Real real = 0;
             bool good = false;
             if (k.type == 'i') {
-                good = parse_integer(text, &whole) && whole >= (k.name == "still" ? 0 : 1);
+                good =
+                    parse_integer(text, &whole) &&
+                    whole >= (k.name == "still" || k.name == "turnedpoints" || k.name == "turnedlevels" ||
+                                      k.name == "turnedlobes" || k.name == "turnedsolve" || k.name == "lobeless" ||
+                                      k.name == "assetcost" || k.name == "turnedplaces" || k.name == "privateblocks" ||
+                                      k.name == "passinpart" || k.name == "skyplaces" || k.name == "turnedbare"
+                                  ? 0
+                                  : 1);
             } else if (k.type == 'r') {
                 good = parse_real(text, &real) && real >= 0;
             } else if (k.name == "quality") {
@@ -179,6 +269,15 @@ namespace {
                 rf.stream};
     }
 
+    // With passinpart=0 no group says that light passes it in part.
+    void leave_out_passes(const GazeKeys& g, std::vector<UnifiedCell>* cells) {
+        for (UnifiedCell& cell : *cells) {
+            if (g.whole("passinpart") == 0) {
+                cell.abilities.clear(Ability::PASSES_IN_PART);
+            }
+        }
+    }
+
     // Closes the groups that `groups` names, and prints what they are and what they cost.
     void close_named_groups(const GazeKeys& g, ReadFrame* rf) {
         const std::string set = g.value.at("groups");
@@ -228,6 +327,17 @@ namespace {
         std::unique_ptr<fused::LampMaps> maps;
     };
 
+    void print_assets_made(const gaze::World& world) {
+        for (const gaze::World::AssetsMade& call : world.assets_made()) {
+            std::printf("assets: %zu made at once, %.3f s, processors %.3f s\n", call.assets.size(),
+                        static_cast<double>(call.seconds), static_cast<double>(call.processor_seconds));
+            for (const auto& made : call.assets) {
+                std::printf("asset of cell %d: cost %.0f, %.3f s\n", made.cell, static_cast<double>(made.cost),
+                            static_cast<double>(made.seconds));
+            }
+        }
+    }
+
     std::vector<const UnifiedCell*> cells_of(const ReadFrame& rf) {
         std::vector<const UnifiedCell*> cells;
         for (const UnifiedCell& c : rf.cells) {
@@ -243,6 +353,7 @@ namespace {
         builder.max_events = rf.events;
         builder.stream = rf.stream;
         builder.further_lines = g.whole("further");
+        builder.private_places = g.whole("privateblocks") != 0;
         return builder;
     }
 
@@ -253,15 +364,18 @@ namespace {
     // The gaze and the read in one frame.
     LookupPicture run_fused(ReadFrame& rf, const ReadKeys& rk, const GazeKeys& g, gaze::AssetStore& store) {
         const bool flight = rk.word("reader") == "flight";
-        if (!flight && rk.word("reader") != "ray") {
-            throw std::invalid_argument("by=fused is for reader=ray and reader=flight");
+        if (!flight && rk.word("reader") != "ray" && rk.word("reader") != "quill") {
+            throw std::invalid_argument("by=fused is for reader=ray, reader=flight and reader=quill");
         }
         const FieldBuildCounts builder = builder_of(rf, rk, g);
         const bool rule = g.value.at("apart") == "rule";
         ScaleTree tree;
         if (rule) {
             const auto start = Clock::now();
-            tree = add_nodes(group_counts_of(g, rf), &rf.cells);
+            GroupCounts of_nodes = group_counts_of(g, rf);
+            of_nodes.one_in = g.whole("groupgoeson");
+            tree = add_nodes(of_nodes, &rf.cells);
+            leave_out_passes(g, &rf.cells);
             std::printf("tree: %td nodes over %zu cells, %.3f s; %td cells lie in none\n",
                         std::count(tree.node.begin(), tree.node.end(), 1),
                         rf.cells.size() - static_cast<std::size_t>(std::count(tree.node.begin(), tree.node.end(), 1)),
@@ -271,13 +385,23 @@ namespace {
         const std::unique_ptr<const Carrier> carrier = rule ? nullptr : std::make_unique<const Carrier>(cells_of(rf));
         fused::ReadCounts read;
         read.options = make_read_options(rf, rk);
+        read.options.turned_by_places = g.whole("turnedplaces") != 0;
+        read.options.sky_by_places = g.whole("skyplaces") != 0;
         read.lattice = static_cast<int>(rk.key("lat"));
         read.reps = static_cast<int>(rk.key("reps"));
         read.edge = rk.key("edge") != 0;
         read.patch_split = static_cast<int>(rk.key("patch"));
+        read.raster = rk.word("cammap") != "lines";
         read.maps = map_counts_of(rk, g, rf.stream);
+        read.turned = {g.whole("turnedpoints"), g.whole("turnedmost"),       g.real("turnedmoves"),
+                       g.real("turnedspeck"),   g.real("turnedfound"),       g.real("turnedsmallest"),
+                       g.whole("turnedlevels"), g.whole("turnedlobes") != 0, g.whole("turnedbare") != 0};
+        read.places = {g.whole("quillside"),  g.whole("quillparts"),     g.real("reach"),
+                       g.real("facing"),      g.real("leastreach"),      g.real("named"),
+                       g.whole("namedlines"), g.whole("quillshift") - 1, g.whole("lobeless") != 0};
         gaze::GazeCounts counts = counts_of(g, rf.stream);
-        counts.history = flight;
+        counts.history = rk.word("reader") != "ray";
+        counts.turned_later = read.turned.least > 0 && g.whole("turnedsolve") != 0;
         counts.unfound_directions = static_cast<int>(rk.key("unfounddirs"));
         LookupPicture picture;
         for (int k = 0; k < g.whole("frames"); ++k) {
@@ -289,12 +413,21 @@ namespace {
             const Real index = seconds_since(t0);
             fused::FusedRead made = fused::solve_and_read(world, rf.camera, counts, read);
             store.let_go(g.whole("keep"));
-            std::printf("frame %d: %.3f s and the index of space %.3f, %ld assets made\n", k + 1,
-                        static_cast<double>(made.seconds.whole()), static_cast<double>(index), world.counts().assets);
+            std::printf("frame %d: %.3f s and the index of space %.3f, %ld assets made, %.1f s of processors\n", k + 1,
+                        static_cast<double>(made.seconds.whole()), static_cast<double>(index), world.counts().assets,
+                        static_cast<double>(made.processors.whole()));
+            if (g.whole("assetcost") != 0) {
+                print_assets_made(world);
+            }
             if (k + 1 == g.whole("frames")) {
                 std::printf("%s%s", gaze::report(world, made.frame).c_str(), made.report().c_str());
             }
             picture = std::move(made.picture);
+            if (k + 1 == g.whole("frames") && !made.place_list.empty()) {
+                std::filesystem::create_directories(rk.word("out"));
+                write_npy(rk.word("out") + "/places" + (rk.word("tag").empty() ? "" : "_" + rk.word("tag")) + ".npy",
+                          made.place_list, {made.place_list.size() / 6, std::size_t(6)});
+            }
         }
         return picture;
     }
@@ -325,6 +458,9 @@ namespace {
                         static_cast<double>(frame.seconds.measure + frame.seconds.region + frame.seconds.sources +
                                             frame.seconds.light),
                         run->world->counts().assets);
+            if (g.whole("assetcost") != 0) {
+                print_assets_made(*run->world);
+            }
             std::fflush(stdout);
         }
         std::printf("%s", gaze::report(*run->world, frame).c_str());
@@ -395,6 +531,10 @@ namespace {
     LookupPicture solved_and_read(const std::string& name, int w, int h, const ReadKeys& rk, const GazeKeys& g,
                                   gaze::AssetStore& store) {
         const std::string by = g.value.at("by");
+        if (rk.word("reader") == "quill" && by != "fused") {
+            throw std::invalid_argument(
+                "reader=quill is for by=fused alone: its places look out in the frame of the gaze");
+        }
         ReadFrame rf;
         GazeRun run;
         ReadInputs inputs;
@@ -408,6 +548,7 @@ namespace {
         } else {
             cut_cells(rf, name, w, h, rk);
             close_named_groups(g, &rf);
+            leave_out_passes(g, &rf.cells);
             if (by == "fused") {
                 return run_fused(rf, rk, g, store);
             }
@@ -446,16 +587,21 @@ namespace {
         return picture;
     }
 
-    // Light is never negative; a pixel that is shows an estimate that takes more away than it gave.
-    void print_negative(const std::vector<Real>& picture) {
-        long count = 0;
+    // Light is never negative; a pixel that is shows an estimate that takes more away than it gave. And it is a number.
+    void print_faults(const std::vector<Real>& picture) {
+        long negative = 0, none = 0;
         Real worst = 0;
         for (std::size_t k = 0; k + 2 < picture.size(); k += 3) {
+            if (!std::isfinite(picture[k]) || !std::isfinite(picture[k + 1]) || !std::isfinite(picture[k + 2])) {
+                ++none;
+                continue;
+            }
             const Real least = std::min({picture[k], picture[k + 1], picture[k + 2]});
-            count += least < 0 ? 1 : 0;
+            negative += least < 0 ? 1 : 0;
             worst = std::min(worst, least);
         }
-        std::printf("pixels with a negative channel: %ld, the worst %.4g\n", count, static_cast<double>(worst));
+        std::printf("pixels with a negative channel: %ld, the worst %.4g; pixels that are no number: %ld\n", negative,
+                    static_cast<double>(worst), none);
     }
 
     // One view: the picture and its files (`suffix` in their names).
@@ -485,7 +631,7 @@ namespace {
         std::printf("means: picture %.6g %.6g %.6g; weight unknown %.4g %.4g %.4g\n", static_cast<double>(mean.x),
                     static_cast<double>(mean.y), static_cast<double>(mean.z), static_cast<double>(unknown.x),
                     static_cast<double>(unknown.y), static_cast<double>(unknown.z));
-        print_negative(picture.mean);
+        print_faults(picture.mean);
         const std::string dir = rk.word("out");
         std::filesystem::create_directories(dir);
         const std::string tag = rk.word("tag");

@@ -16,6 +16,13 @@ namespace bolt::gaze {
         Vec3 place{};  // in the world
     };
 
+    // Some first events beside each other, by one of them: its cell, place and normal, and the weight of all.
+    struct Receivers {
+        int cell = -1;
+        Vec3 point{}, normal{};  // in the world
+        Real weight = 0;
+    };
+
     struct Measurement {
         int beams = 0;
         // In the order of the beams, their lines and a line's events.
@@ -26,6 +33,11 @@ namespace bolt::gaze {
         // The weight not followed, in beams, summed over them; and the largest of one beam.
         NotFollowed cut;
         Real largest_cut = 0;
+        // Who takes light of lamps at the first events, for a world whose nodes hold lamps (docs/gaze.md 13); empty:
+        // not given. They landed in the world of this carrier with these lamps, both of which outlive the frame.
+        std::vector<Receivers> receivers;
+        const Carrier* landed_in = nullptr;
+        const SourceIndex* lamps_there = nullptr;
     };
 
     // The pixels of the camera are not read: only its place, its axes, its field of view and the

@@ -89,34 +89,11 @@ namespace bolt::front {
     }
 
     bool World::FlightService::in_doubt(const Landed& at) const {
-        if (kept_ != nullptr) {
-            return kept_->in_doubt;
-        }
-        const ScatteredBefore& of = *w_.in_.scattered;
-        if (of.open[static_cast<std::size_t>(at.cell)].empty()) {
-            return false;
-        }
-        const int arriving = w_.arriving_set_[static_cast<std::size_t>(at.cell)];
-        const auto row = landing_.path.weights.begin() + at.first_weight;
-        return std::any_of(row, row + at.weight_count, [&](const Weight& w) {
-            const Unknown u = w.unknown();
-            return u.set.kind == SetKind::PRODUCT && u.set.index == arriving &&
-                   of.may_be_open(at.cell, static_cast<std::size_t>(u.index));
-        });
+        return kept_ != nullptr ? kept_->in_doubt : names_open(at);
     }
 
     void World::FlightService::reads_scattered(const Landed& at, bool doubt) {
-        const Record& path = landing_.path;
-        ScatteredRead read = path.scattered[static_cast<std::size_t>(at.scattered)];
-        const auto term = path.terms.begin() + read.first_term;
-        const auto weight = path.weights.begin() + read.first;
-        read.first_term = static_cast<std::uint32_t>(out_.terms.size());
-        read.first = static_cast<std::uint32_t>(out_.weights.size());
-        read.in_doubt = doubt;
-        out_.terms.insert(out_.terms.end(), term, term + read.term_count);
-        out_.weights.insert(out_.weights.end(), weight, weight + read.count);
-        step(Step::Kind::SCATTERED, out_.scattered.size());
-        out_.scattered.push_back(read);
+        step(Step::Kind::SCATTERED, keep_scattered(at, doubt));
     }
 
     void World::FlightService::light_of(const Landed& at) {
@@ -221,7 +198,7 @@ namespace bolt::front {
         const Event e{p.cell, a, cell(p.cell).placement.to_world(a.point), stream_, sample_, p.key};
         own_light(p, a, Part::NONE);
         const std::size_t written = out_.weights.size() - row_first;
-        light(p.weight * w_.lamps_.through_slots(e, st_));
+        light(p.weight * w_.lamps_.through_slots(e, st_, brought_by_lobe(p)));
         branch(p, line, a, e);
         if (written > 0) {
             row(p.cell, row_first, written, Row::Kind::EVENT, a.point);

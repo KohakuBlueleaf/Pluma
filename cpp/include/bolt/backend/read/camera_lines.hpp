@@ -29,15 +29,25 @@ namespace bolt {
 
     public:
         // `lattice` x `lattice` lines a pixel. Makes the camera's `map` by `mode`; it and the carrier must
-        // outlive the lines.
+        // outlive the lines. `proves_sky`: prove_sky will be called, which asks the map for more.
         CameraLines(const Carrier& carrier, const CarryCamera& camera, int lattice, PencilMode mode, PencilMap& map,
-                    PencilCounts& counts);
+                    PencilCounts& counts, bool proves_sky = true);
 
         // Proves the sky's beams in bulk for the lines' first events (7.3); once, before the lines are read.
         void prove_sky(const Reader& reader, ReadStats* stats);
 
         // Of line q = row x width + column of the lattice of all lines.
         FirstMeeting first_meeting(int q, const CellAsked& asked = {}) const;
+        // The same without the pixel's cut among cells that light passes in part.
+        FirstMeeting uncut_meeting(int q, const CellAsked& asked = {}) const;
+
+        // The lines whose pixel such cells stand near, and the cut of one of them, kept for first_meeting: a pixel with
+        // many costs as much as thousands without, so whoever asks for all lines cuts these first, each as a task.
+        // (`cuts` is sized by make_cuts, and each line's place is its own.)
+        std::vector<int> make_cuts();
+        void cut(int q, const CellAsked& asked) {
+            cuts[static_cast<std::size_t>(q)] = cutter.cut(q % fine.width, q / fine.width, asked);
+        }
 
         // The camera at `lattice` times the pixels: its pixel centres are the lines.
         CarryCamera fine;
@@ -47,6 +57,8 @@ namespace bolt {
         Reader::SkyFirstEvents sky;
         // What cuts a line's pixel.
         PixelCutter cutter;
+        // By line, once they are made; empty: each is cut when it is asked for.
+        std::vector<std::shared_ptr<const PixelCut>> cuts;
     };
 
 }  // namespace bolt

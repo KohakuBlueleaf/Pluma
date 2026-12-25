@@ -14,7 +14,8 @@ namespace bolt {
 
     struct ReadStats {
         // (`projection_mac` holds what making a cell's projection took too: the event that asks first makes it.)
-        OpCount projected = 0, projection_mac = 0, projection_response = 0;
+        // (`projection_unfaced`: events refused because no patch about them faces a direction of their law.)
+        OpCount projected = 0, projection_mac = 0, projection_response = 0, projection_unfaced = 0;
         // Flight: the first events it reads the scattered light at, and those behind a turn; those that go by the Ray
         // rule for want of it; those whose lines keep what that rule needs, for it is not known before the light which
         // they are; those that took the calibrating line's estimate for it; the lines that collect what was turned.
@@ -113,10 +114,9 @@ namespace bolt {
         // (a medium's in-scatter along a segment) taken, row items whose product the solution does not
         // hold, camera or reader lines that reached a cell with no ray part at a point no out-entry holds,
         // and fragments whose run did not return an event at their own surface (never followed on).
-        // Camera lines whose pixel was cut into areas (docs/read_halves.md 4c), the regions, the most of one, the cells
-        // asked for one of them, and the farthest that a pixel's areas were from its own.
-        long cut_pixels = 0, cut_regions = 0, cut_most = 0, cut_answers = 0;
-        Real cut_apart = 0.0;
+        // Pixels that asked cells which light passes in part by a bundle of lines (docs/read_halves.md 4c), the cells
+        // they asked, the most by one pixel, and the answers.
+        long cut_pixels = 0, cut_cells = 0, cut_most = 0, cut_answers = 0;
         long segment_rows = 0, row_item_missing = 0, face_unheld = 0, gather_missed = 0;
         // Rows of camera events read on the light their lines cannot find (ReadInputs::unfound).
         long unfound_rows = 0;
@@ -186,6 +186,7 @@ namespace bolt {
         void add(const ReadStats& o) {
             projected += o.projected;
             projection_mac += o.projection_mac;
+            projection_unfaced += o.projection_unfaced;
             projection_response += o.projection_response;
             flight_hits += o.flight_hits;
             flight_refused += o.flight_refused;
@@ -260,10 +261,9 @@ namespace bolt {
             row_entries += o.row_entries;
             arrival_map += o.arrival_map;
             cut_pixels += o.cut_pixels;
-            cut_regions += o.cut_regions;
+            cut_cells += o.cut_cells;
             cut_most = std::max(cut_most, o.cut_most);
             cut_answers += o.cut_answers;
-            cut_apart = std::max(cut_apart, o.cut_apart);
             segment_rows += o.segment_rows;
             row_item_missing += o.row_item_missing;
             face_unheld += o.face_unheld;

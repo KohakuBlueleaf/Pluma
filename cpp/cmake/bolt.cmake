@@ -35,6 +35,17 @@ function(bolt_module path)
     endif()
 endfunction()
 
+# The sources of a module that lie in folders of their own: src/<PATH>/<FOLDER>/*.cpp for each folder named.
+function(bolt_folders path)
+    string(REPLACE "/" "_" id ${path})
+    foreach(folder ${ARGN})
+        file(GLOB sources CONFIGURE_DEPENDS ${BOLT_ROOT}/src/${path}/${folder}/*.cpp)
+        foreach(T ${BOLT_TYPES})
+            target_sources(bolt_${id}_${T} PRIVATE ${sources})
+        endforeach()
+    endforeach()
+endfunction()
+
 # A check is one program (checks/<PATH>/<name>.cpp, executable check_<name>, test <name>)
 # that returns 0 when its identity holds (an implementation check: the material laws, registered in CTest).
 # A check is a double-precision program: it exists only with BOLT_RESEARCH_FP64=ON.

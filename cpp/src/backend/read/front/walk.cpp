@@ -11,6 +11,14 @@
 
 namespace bolt::front {
 
+    namespace {
+
+        // The lines of the narrow lobes of a camera event that go on where the lobes are over half of its response in a
+        // channel (a structural count).
+        constexpr int LOBE_LINES = 8;
+
+    }  // namespace
+
     void World::Walk::run() {
         while (!stack_.empty()) {
             const Packet next = stack_.back();
@@ -105,6 +113,7 @@ namespace bolt::front {
             }
             RowNotes notes(line.rows ? &out_.weights : nullptr, question_);
             const Answer a = c.rays.answer(line, notes);
+            p.travelled += a.distance;
             random_ = random_ || a.drawn;
             st_.rows_written += out_.weights.size() > row_first ? 1 : 0;
             wrote(p, a, row_first);
@@ -119,6 +128,9 @@ namespace bolt::front {
             // The light a medium scatters into the segment crossed, whatever ended it.
             row(i, row_first, out_.weights.size() - row_first, Row::Kind::SEGMENT, a.point);
             if (a.kind == Answer::Kind::PASS) {
+                if (largest(a.radiance) > 0 && counts_light(p, i)) {
+                    light(hit_share(p, i) * a.radiance);
+                }
                 pass(p, line, a);
                 if (p.at == Packet::At::ENTER || !continues_straight(line, a.direction)) {
                     view_index = -1;
@@ -126,9 +138,7 @@ namespace bolt::front {
                 continue;
             }
             if (a.kind == Answer::Kind::EMIT) {
-                if (counts_light(p, i)) {
-                    light(hit_share(p, i) * a.radiance);
-                }
+                emitted(p, i, hit_share(p, i) * a.radiance);
             } else if (a.unresolved.x > 0.0 || a.unresolved.y > 0.0 || a.unresolved.z > 0.0) {
                 // Ended by the cell's work budget (a line trapped in glass): counted, with the weight it still carried.
                 ++st_.unresolved_lines;
@@ -157,6 +167,7 @@ namespace bolt::front {
         }
         if (found) {
             p.at = Packet::At::ENTER;
+            p.travelled += length(h.point - p.point);
             p.cell = h.cell;
             p.face = h.face;
             p.st = h.st;
@@ -164,6 +175,7 @@ namespace bolt::front {
             return true;
         }
         // The line has left every region: it is the empty space's, whose ray part gives the environment.
+        leaves(p);
         const int e = w_.empty_;
         if (e >= 0 && cell(e).rays.present()) {
             const UnifiedCell& empty = cell(e);
@@ -177,7 +189,11 @@ namespace bolt::front {
             RowNotes none(nullptr);
             const Answer a = empty.rays.answer(line, none);
             if (a.kind == Answer::Kind::EMIT && counts_light(p, e)) {
+                const std::size_t at = out_.light.size();
                 light(a.radiance);
+                if (p.through_lobe_of >= 0 && out_.light.size() > at) {
+                    brought_sky(at, p.through_lobe_of);
+                }
             }
         }
         return false;
@@ -208,6 +224,9 @@ namespace bolt::front {
             p.past_cut = false;
             p.hit_share = 1;
             p.hit_density = -1;
+            p.way = after(p.way, Turn::SHARP);
+            p.through_lobe_of = -1;
+            p.last_event = p.cell;
             p.direction = c.placement.to_world_direction(a.direction);
         }
         p.weight = a.weight;
@@ -247,49 +266,136 @@ namespace bolt::front {
 
     void World::Walk::own_light(const Packet& p, const Answer& a, Part part) {
         // What a medium emits no connection has taken.
-        if (a.value && (a.handle.collision || counts_light(p, p.cell))) {
+        if (a.value && a.handle.collision) {
             light(hit_share(p, p.cell) * *a.value, part);
+        } else if (a.value) {
+            emitted(p, p.cell, hit_share(p, p.cell) * *a.value, part);
         }
     }
 
+    int World::Walk::lobe_lines(const Packet& p, const Answer& a, int first, int count) const {
+        const RayPart& rays = cell(p.cell).rays;
+        Colour lobes{}, others{};
+        for (int i = 0; i < first + count; ++i) {
+            Colour& part = i < first ? others : lobes;
+            part = part + drawn(p, a, i).weight;
+        }
+        // The broad part by a few lines of the event's law.
+        constexpr int SIDE = 2;
+        for (int k = 0; k < SIDE * SIDE; ++k) {
+            const Vec2 u{(static_cast<Real>(k % SIDE) + Real(0.5)) / SIDE,
+                         (static_cast<Real>(k / SIDE) + Real(0.5)) / SIDE};
+            others = others + (Real(1) / (SIDE * SIDE)) * rays.line(a.handle, a.lines, u).weight;
+        }
+        return lobes.x > others.x || lobes.y > others.y || lobes.z > others.z ? LOBE_LINES : 1;
+    }
+
     Real World::Walk::branch(const Packet& p, const Line& line, const Answer& a, const Event& e) {
-        const UnifiedCell& c = cell(p.cell);
-        const int lobes = w_.options_.lobes, count = a.handle.lattice;
+        const int lines = cell(p.cell).rays.line ? a.lines : 0, count = std::clamp(a.handle.lattice, 0, lines),
+                  lobes = w_.options_.lobes, first = lines - count;
         Real floor = -1;
-        // A lobe's lattice goes on whole the first time the path meets one; after that one line of it.
-        for (GoesOn g :
-             lines_that_go_on(c.rays.line ? a.lines : 0, count, p.lattice_spent, uniform(p, PURPOSE_LATTICE_PICK))) {
-            // Of a lattice larger than `lobes` one line a stratum goes on, with the stratum's multiplicity.
-            if (g.of_lattice && !p.lattice_spent && lobes > 0 && count > lobes) {
-                const int j = g.index - (a.lines - count);
-                const auto groups = static_cast<std::int64_t>(lobes);
-                const auto group = ((static_cast<std::int64_t>(j) + 1) * groups - 1) / count;
-                const int begin = static_cast<int>(group * count / groups);
-                const int size = static_cast<int>((group + 1) * count / groups) - begin;
-                if (j - begin != static_cast<int>(mix64(p.key ^ mix64(KEY_LATTICE + group)) % size)) {
-                    continue;
-                }
-                g.factor = static_cast<Real>(size);
-            }
+        const std::size_t stacked = stack_.size();
+        const auto send = [&](const GoesOn& g, bool asks) {
             ++st_.chain_lines;
             random_ = true;
-            Packet child = slot(p, line, a, e, g, floor);
-            if (!sharp_split(a.lines, count, g.index) || survives(child)) {
+            Packet child = slot(p, line, a, e, g, asks, floor);
+            if (!sharp_split(lines, count, g.index) || survives(child)) {
                 stack_.push_back(child);
             }
+        };
+        for (int i = 0; i < first; ++i) {
+            send({i, 1.0, false}, true);
+        }
+        // A lobe's lattice goes on whole, or of a larger one than `lobes` one line a stratum, the first time the path
+        // meets one; after that one line of it. Where the narrow lobes are most of what a camera event answers to, one
+        // line would decide the pixel, and several go on.
+        const int groups = p.lattice_spent ? std::min(count, 1) : lobes > 0 ? std::min(count, lobes) : count;
+        for (int group = 0; group < groups; ++group) {
+            const auto from = [&](int k) {
+                return first + static_cast<int>(static_cast<std::int64_t>(k) * count / groups);
+            };
+            const int begin = from(group), size = from(group + 1) - begin;
+            if (size == 1) {
+                send({begin, 1.0, true}, true);
+                continue;
+            }
+            const std::uint64_t key = mix64(p.key ^ mix64(KEY_LATTICE + static_cast<std::uint64_t>(group)));
+            const auto number = [&](std::uint64_t purpose) { return keyed_uniform(stream_, sample_, key, purpose); };
+            const int several = groups == 1 && !p.lattice_spent && !p.continued ? lobe_lines(p, a, first, count) : 1;
+            by_weight(
+                begin, size, several, number(PURPOSE_LATTICE_PICK),
+                [&](int k) { return largest(p.weight * drawn(p, a, k).weight); },
+                [&](const GoesOn& g) {
+                    const std::size_t before = stack_.size();
+                    send(g, false);
+                    if (stack_.size() > before) {
+                        stack_.back().beside = several;
+                    }
+                });
+            // The lamps are asked as often, through lines spread evenly.
+            for (int k = 0; k < several; ++k) {
+                const Real at = (static_cast<Real>(k) + number(PURPOSE_LATTICE_LAMPS)) / static_cast<Real>(several);
+                const int even = std::min(size - 1, static_cast<int>(at * static_cast<Real>(size)));
+                ask_lamps(p, a, e, {begin + even, static_cast<Real>(size) / static_cast<Real>(several), true}, floor);
+            }
+        }
+        if (p.parted && one_goes_on_) {
+            one_of(p, stacked);
+        }
+        for (std::size_t k = stacked; stack_.size() > stacked + 1 && k < stack_.size(); ++k) {
+            stack_[k].parted = true;
         }
         return floor;
     }
 
+    LineDraw World::Walk::drawn(const Packet& p, const Answer& a, int index) const {
+        const std::uint64_t purpose = PURPOSE_LINE + 2 * static_cast<std::uint64_t>(index);
+        return cell(p.cell).rays.line(a.handle, index, {uniform(p, purpose), uniform(p, purpose + 1)});
+    }
+
+    void World::Walk::ask_lamps(const Packet& p, const Answer& a, const Event& e, const GoesOn& g, Real& floor) {
+        if (asks_lamps_ && w_.lamps_.line_share(cell(p.cell), e, g, drawn(p, a, g.index).direction, floor).taken) {
+            random_ = true;
+            open_slot(p, e, g, key_of(p, g.index), floor);
+        }
+    }
+
+    void World::Walk::one_of(const Packet& p, std::size_t first) {
+        if (stack_.size() < first + 2) {
+            return;
+        }
+        const auto part_of = [this](std::size_t k) { return largest(stack_[k].weight) / stack_[k].divisor; };
+        Real whole = 0;
+        std::size_t k = first;  // the last of any weight up to where the number falls
+        for (std::size_t j = first; j < stack_.size(); ++j) {
+            whole += part_of(j);
+        }
+        const Real at = uniform(p, PURPOSE_BRANCH_PICK) * whole;
+        Real before = 0;
+        for (std::size_t j = first; j < stack_.size() && (before <= at || !(part_of(k) > 0)); ++j) {
+            k = part_of(j) > 0 ? j : k;
+            before += part_of(j);
+        }
+        const Real part = part_of(k);
+        Packet one = stack_[k];
+        stack_.resize(first);
+        if (part > 0) {
+            const Real chance = part / whole;
+            one.divisor *= chance;
+            one.share /= chance;
+            one.branch_gain /= chance;
+            random_ = true;
+            stack_.push_back(one);
+        }
+    }
+
     World::Packet World::Walk::slot(const Packet& p, const Line& line, const Answer& a, const Event& e, const GoesOn& g,
-                                    Real& floor) {
+                                    bool asks, Real& floor) {
         const UnifiedCell& c = cell(p.cell);
-        const std::uint64_t purpose = PURPOSE_LINE + 2 * g.index;
-        const Vec2 u{uniform(p, purpose), uniform(p, purpose + 1)};
         if (auto* q = query_counts()) {
             ++q->slots;
         }
-        const LineDraw d = c.rays.line(a.handle, g.index, u);
+        const LineDraw d = drawn(p, a, g.index);
         // A straight slot inherits what the last event took of the sources; any turn starts anew.
         const bool straight = continues_straight(line, d.direction);
         Packet child = p;
@@ -299,17 +405,33 @@ namespace bolt::front {
         child.point = c.placement.to_world(d.origin);
         child.direction = straight ? p.direction : c.placement.to_world_direction(d.direction);
         child.handle = a.handle;
+        child.last_event = p.cell;
         child.weight = g.factor * (p.weight * d.weight);
         child.lattice_spent = p.lattice_spent || g.of_lattice;
         child.connected = straight && p.connected;
         child.past_cut = straight && p.past_cut;
+        child.through_lobe_of = straight                        ? p.through_lobe_of
+                                : g.of_lattice && c.rays.kernel ? looks_through_lobes()
+                                                                : -1;
         child.mapped_taken = straight && p.mapped_taken;
-        child.key = mix64(p.key ^ (KEY_LINE * (g.index + 1)));
-        const Lamps::SlotShare share = w_.lamps_.line_share(c, e, g, d.direction, floor);
+        child.key = key_of(p, g.index);
+        if (w_.in_.lamps_turn || p.images != nullptr) {
+            const Turn turn = w_.turns_.at(c, p.cell, a, g.index, d.direction);
+            if (turn == Turn::LOBE && !p.continued) {
+                // The lobe of a camera event answers to the light no line finds as all of its response does.
+                child.lobe_after_lobe = p.given && p.way == Way::STRAIGHT;
+                child.given = true;
+                child.way = Way::STRAIGHT;
+            } else if (turn == Turn::LOBE || !straight) {
+                child.way = after(p.way, turn);
+            }
+        }
+        const Lamps::SlotShare share =
+            asks_lamps_ ? w_.lamps_.line_share(c, e, g, d.direction, floor) : Lamps::SlotShare{};
         child.hit_share = share.taken ? share.hit_share : straight ? p.hit_share : Real(1);
         child.hit_density = share.taken ? share.density : straight ? p.hit_density : Real(-1);
         child.hit_from = share.density >= 0 ? e.point : p.hit_from;
-        if (share.taken) {
+        if (share.taken && asks) {
             open_slot(p, e, g, child.key, floor);
         }
         return child;

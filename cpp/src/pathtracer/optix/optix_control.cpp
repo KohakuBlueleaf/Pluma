@@ -587,6 +587,7 @@ namespace bolt {
         cam.width = scene.camera.width;
         cam.height = scene.camera.height;
         im.params.sharp_cut = tracer.sharp_cut();
+        im.params.uncovered_most = static_cast<int>(numerics().uncovered_in_a_row);
         im.params.roulette_from = ROULETTE_FROM_DEFAULT;
         im.params.max_events = EVENTS_DEFAULT;
         im.params.rough_alpha_min = static_cast<Real>(numerics().rough_alpha_min);

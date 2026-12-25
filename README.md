@@ -200,10 +200,16 @@ Little is asked in vain. Neighbouring pixels on one surface settle together whic
 see whole, which are hidden from them, and which stand behind an edge. What is seen whole is computed by a formula and has
 no noise, what is hidden is not asked, and only the rest is sampled.
 
+**Quill** (`reader=quill`) is a reader that only the gaze has. Shadows and the light turned by mirrors and glass come as in
+Flight. For everything else no pixel sends a line: places on the visible surfaces look out once, along 256 directions, on
+the solved light, and each pixel takes the smooth mean of the places near it. Walls come out without grain and the light in
+corners is finer than the bins. It costs about as much as Flight, 2.2 to 7.5 seconds a frame in the five rooms below against
+2.0 to 6.8.
+
 Of many small things the gaze starts from the coarse (`apart=rule`): a group of cells, or of squares of a face, answers as
 one until a pixel can tell its inside apart or its light weighs on the picture. An open square with 4,096 small things
 takes 21 s instead of 60 from near and 0.5 s instead of 1.7 from far. In rooms nothing is won by it, and it is off by
-default.
+default; [`docs/limits.md`](docs/limits.md) says what still speaks against it.
 
 | | | |
 | --- | --- | --- |
@@ -219,8 +225,8 @@ cmake --build cpp/out/build --target render_gaze -j 8
 cpp/out/build/render_gaze workshop 960 540 by=fused reader=flight quality=normal
 ```
 
-`quality=fast|normal|fine` says how much of the light is solved, `preset=P1` to `P9` (Flight) and `R1` to `R8` (Ray) how
-finely it is read ([`read_presets.md`](docs/read_presets.md)). The idea from the beginning, with figures to play with, is on
+`reader=flight|ray|quill` picks the reader, `quality=fast|normal|fine` says how much of the light is solved, `preset=P1` to
+`P9` (Flight) and `R1` to `R8` (Ray) how finely it is read ([`read_presets.md`](docs/read_presets.md)). The idea from the beginning, with figures to play with, is on
 [its own page](https://kblueleaf-pluma-gaze.htmlshare.site/) (Traditional Chinese); the specification is
 [`docs/gaze.md`](docs/gaze.md).
 
@@ -310,6 +316,8 @@ Settings follow the size as `key=value`, for example `read_scene blog_spheres 96
 - **The bins have a size.** Light that changes within a bin is averaged. The scene `slit`, a narrow opening between two
   rooms, is the clearest case: its picture is about 5 % too bright.
 - **Light focused by glass and mirrors starts as bright dots** at the lowest cost. Raise `g` and `reps`.
+- **A moving camera flickers.** The gaze keeps no light from frame to frame, and the small error it leaves is drawn anew in
+  each: whole areas change by a few of 255 levels, most of all with Quill and in the dark.
 - **You choose the cells.** A scene comes with its regions; Pluma does not cut up a found scene by itself.
 
 [`docs/limits.md`](docs/limits.md) has the full list.

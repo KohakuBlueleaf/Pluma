@@ -1,6 +1,8 @@
 #include "bolt/frontend/group/group_cell.hpp"
 
 #include <algorithm>
+#include <array>
+#include <cmath>
 #include <cstring>
 #include <functional>
 #include <iterator>
@@ -12,9 +14,9 @@
 #include <utility>
 
 #include "bolt/core/keyed.hpp"
+#include "bolt/core/numerics.hpp"
 #include "bolt/core/squares.hpp"
 #include "bolt/frontend/common/region_cell.hpp"
-#include "bolt/geometry/polygon.hpp"
 #include "bolt/scene/types.hpp"
 #include "group_lines.hpp"
 
@@ -27,17 +29,29 @@ namespace bolt {
         // What a number of an answer decides, with the line's key.
         enum Purpose : std::uint64_t { PURPOSE_STRAIGHT = 1, PURPOSE_OUT, PURPOSE_PLACE_S, PURPOSE_PLACE_T };
 
+        // From so many widths of the box on one direction stands for all places of a face.
+        constexpr Real FAR = 4;
+
         struct Group {
             CellGeometry geometry;
             std::vector<Frame> frames;
             EntryLattice coarse, fine;
+            // By face the middles of the places of the fine lattice.
+            std::vector<std::vector<Vec3>> middles;
             // By out-entry of the table, as a private unknown: its measure.
             std::vector<Real> measure;
 
             Group(CellGeometry g, const GroupCounts& c)
                 : geometry(std::move(g)), coarse(geometry, 1, 1), fine(geometry, c.places / c.n, c.directions / c.K) {
-                for (const FaceGeometry& f : geometry.faces) {
-                    frames.push_back(f.frame());
+                for (std::size_t f = 0; f < geometry.faces.size(); ++f) {
+                    frames.push_back(geometry.faces[f].frame());
+                    const EntryLattice::Face& lattice = fine.faces[f];
+                    std::vector<Vec3>& of = middles.emplace_back();
+                    for (int p = 0; p < lattice.nu * lattice.nv; ++p) {
+                        of.push_back(geometry.faces[f].point(
+                            {(static_cast<Real>(p % lattice.nu) + Real(0.5)) / static_cast<Real>(lattice.nu),
+                             (static_cast<Real>(p / lattice.nu) + Real(0.5)) / static_cast<Real>(lattice.nv)}));
+                    }
                 }
                 for (int o = 0; o < coarse.count; ++o) {
                     measure.push_back(coarse.measure(geometry, o));
@@ -47,9 +61,22 @@ namespace bolt {
             std::size_t size() const { return measure.size(); }
             // What the lines found: they are sent when it is first asked for. Who comes meanwhile waits.
             std::function<Counted()> count;
+            // The one alike whose lines stand for this one's; empty: its own.
+            std::shared_ptr<const Group> first;
             const Counted& counted() const {
-                std::call_once(once_, [this] { counted_ = count(); });
+                if (first) {
+                    return first->counted();
+                }
+                std::call_once(once_, [this] {
+                    counted_ = count();
+                    sum_places();
+                });
                 return counted_;
+            }
+            // By face and square the largest channel of `shines`, summed up over the places in turn.
+            const Real* shines_up_to(std::size_t face, int square) const {
+                const EntryLattice::Face& f = fine.faces[face];
+                return (first ? first->up_to_ : up_to_).data() + f.first + square * f.nu * f.nv;
             }
             Colour scattered(int out, int in) const {
                 return counted().scattered[static_cast<std::size_t>(out) * size() + static_cast<std::size_t>(in)];
@@ -61,6 +88,23 @@ namespace bolt {
                 return counted()
                     .tau[static_cast<std::size_t>(fine.at(face, st, frames[static_cast<std::size_t>(face)], w))];
             }
+            // The radiance of the lamps inside that leaves there along w having met nothing.
+            Colour shines(int face, Vec2 st, Vec3 w) const {
+                return counted()
+                    .shines[static_cast<std::size_t>(fine.at(face, st, frames[static_cast<std::size_t>(face)], w))];
+            }
+            bool lit = false;  // whether it has lamps
+            // Whether x stands so far beside the box that one direction serves a face.
+            bool is_far(Vec3 x) const {
+                Real square = 0, side = 0;
+                for (int a = 0; a < 3; ++a) {
+                    const Real beside = std::max(std::abs(x[a]) - half[a], Real(0));
+                    square += beside * beside;
+                    side = std::max(side, 2 * half[a]);
+                }
+                return square >= FAR * FAR * side * side;
+            }
+            Vec3 half{};
             // What scatters of a line there, over what scatters of its entry on the mean.
             Real scatters(Real tau, int in) const {
                 const Real mean = 1 - counted().straight[static_cast<std::size_t>(in)];
@@ -68,8 +112,28 @@ namespace bolt {
             }
 
         private:
+            void sum_places() const {
+                if (counted_.shines.empty()) {
+                    return;
+                }
+                up_to_.resize(counted_.shines.size());
+                const int squares = fine.K * fine.K;
+                for (const EntryLattice::Face& f : fine.faces) {
+                    const int places = f.nu * f.nv;
+                    for (int q = 0; q < squares; ++q) {
+                        Real sum = 0;
+                        for (int p = 0; p < places; ++p) {
+                            const Colour e = counted_.shines[static_cast<std::size_t>(f.first + p * squares + q)];
+                            sum += std::max({e.x, e.y, e.z});
+                            up_to_[static_cast<std::size_t>(f.first + q * places + p)] = sum;
+                        }
+                    }
+                }
+            }
+
             mutable std::once_flag once_;
             mutable Counted counted_;
+            mutable std::vector<Real> up_to_;
         };
 
         std::uint64_t bits(Real r) {
@@ -78,14 +142,19 @@ namespace bolt {
             return w;
         }
 
+        std::uint64_t counts_of(const GroupCounts& c) {
+            std::uint64_t h = mix64(0x67726f7570ULL ^ c.stream);
+            for (const int n : {c.n, c.K, c.places, c.directions, c.lines, c.max_events, c.one_in}) {
+                h = mix64(h ^ mix64(static_cast<std::uint64_t>(n)));
+            }
+            return h;
+        }
+
         // Equal for groups of equal members in equal places; 0 where a member is its own.
         std::uint64_t content_of(const std::vector<const UnifiedCell*>& members, Vec3 centre, Vec3 half,
                                  const GroupCounts& c) {
-            std::uint64_t h = mix64(0x67726f7570ULL ^ c.stream);
+            std::uint64_t h = counts_of(c);
             const auto word = [&h](std::uint64_t w) { h = mix64(h ^ mix64(w)); };
-            for (const int n : {c.n, c.K, c.places, c.directions, c.lines, c.max_events}) {
-                word(static_cast<std::uint64_t>(n));
-            }
             const auto vector = [&](Vec3 v) {
                 word(bits(v.x));
                 word(bits(v.y));
@@ -104,6 +173,59 @@ namespace bolt {
                 }
             }
             return h;
+        }
+
+        // Members that stand still, about the middle of their box.
+        struct Standing {
+            std::vector<const UnifiedCell*> members;
+            Vec3 centre{}, half{};
+        };
+
+        bool within(Vec3 a, Vec3 b, Real by) {
+            return std::max({std::abs(a.x - b.x), std::abs(a.y - b.y), std::abs(a.z - b.z)}) <= by;
+        }
+
+        // The content of a member but for what a move of it rounds; 0 where it is its own.
+        std::uint64_t form_of(const UnifiedCell& m) {
+            return m.declaration.form != 0 ? m.declaration.form : m.declaration.content;
+        }
+
+        // Whether one is the other moved, but for the rounding of the move (as with the assets of cells): equal members
+        // in equal places, in the same order.
+        bool are_alike(const Standing& a, const Standing& b) {
+            if (a.members.size() != b.members.size()) {
+                return false;
+            }
+            Real reach = 0;
+            for (const Standing* const s : {&a, &b}) {
+                for (const Vec3 v : {s->centre, s->half}) {
+                    reach = std::max({reach, std::abs(v.x), std::abs(v.y), std::abs(v.z)});
+                }
+            }
+            const Real by = numerics().moved_length * reach;
+            if (!within(a.half, b.half, by)) {
+                return false;
+            }
+            for (std::size_t i = 0; i < a.members.size(); ++i) {
+                const UnifiedCell &m = *a.members[i], &n = *b.members[i];
+                const std::vector<Real>&p = m.declaration.lengths, &q = n.declaration.lengths;
+                if (form_of(m) == 0 || form_of(m) != form_of(n) || p.size() != q.size() ||
+                    !within(m.placement.origin - a.centre, n.placement.origin - b.centre, by)) {
+                    return false;
+                }
+                for (std::size_t k = 0; k < 3; ++k) {
+                    const Vec3 u = m.placement.axis[k], v = n.placement.axis[k];
+                    if (u.x != v.x || u.y != v.y || u.z != v.z) {
+                        return false;
+                    }
+                }
+                if (m.declaration.content != n.declaration.content &&
+                    !std::equal(p.begin(), p.end(), q.begin(),
+                                [by](Real x, Real y) { return std::abs(x - y) <= by; })) {
+                    return false;
+                }
+            }
+            return true;
         }
 
         Answer ended() {
@@ -125,6 +247,10 @@ namespace bolt {
                 return ended();
             }
             const int in = g.coarse_at(line.face, line.st, line.direction);
+            // What the lamps inside send back along the line, whichever way it goes on.
+            const Colour shines = g.lit && line.carries == Line::Carries::RADIANCE
+                                      ? line.weight * g.shines(line.face, line.st, Real(-1) * line.direction)
+                                      : Colour{};
             const Real tau = g.tau(line.face, line.st, line.direction), scatters = g.scatters(tau, in);
             Answer a;
             if (!line.rows && !(keyed_uniform(line.key, 0, 0, PURPOSE_STRAIGHT) < tau)) {
@@ -134,6 +260,9 @@ namespace bolt {
                 a.handle.word[0] = static_cast<std::uint64_t>(in);
                 a.handle.carried = 1 / (1 - g.counted().straight[static_cast<std::size_t>(in)]);
                 a.visibility.point = o;
+                if (std::max({shines.x, shines.y, shines.z}) > 0) {
+                    a.value = shines;
+                }
                 return a;
             }
             if (line.rows && scatters > 0) {
@@ -157,77 +286,8 @@ namespace bolt {
             a.point = exit.point;
             a.direction = line.direction;
             a.weight = line.rows ? tau * line.weight : line.weight;
+            a.radiance = shines;
             return a;
-        }
-
-        // All lines of an area at once: the polygon is divided by the places of tau, and every part has the squares of
-        // its middle line; its share is its area on the picture.
-        Colour answer_area(const Group& g, const AreaLines& lines, Receiver& row) {
-            const FaceGeometry& face = g.geometry.faces[static_cast<std::size_t>(lines.face)];
-            const EntryLattice::Face& lattice = g.fine.faces[static_cast<std::size_t>(lines.face)];
-            const Polygon whole(lines.polygon.begin(), lines.polygon.end());
-            const auto on_picture = [&](const Polygon& p) {
-                Vec3 sum{};
-                std::vector<Vec3> at;
-                for (const Vec2 st : p) {
-                    const Vec3 d = face.point(st) - lines.eye;
-                    at.push_back((1 / dot(d, lines.forward)) * d);
-                }
-                for (std::size_t k = 1; k + 1 < at.size(); ++k) {
-                    sum = sum + cross(at[k] - at[0], at[k + 1] - at[0]);
-                }
-                return length(sum) / 2;
-            };
-            Real tau = 0, all = 0;
-            std::map<int, Real> scatters;
-            const auto take = [&](const Polygon& part) {
-                Vec2 middle{};
-                for (const Vec2 st : part) {
-                    middle = middle + (Real(1) / static_cast<Real>(part.size())) * st;
-                }
-                const Real area = on_picture(part);
-                const Vec3 d = normalize(face.point(middle) - lines.eye);
-                const int in = g.coarse_at(lines.face, middle, d);
-                const Real passes = g.tau(lines.face, middle, d);
-                all += area;
-                tau += area * passes;
-                scatters[g.coarse.reversed(in)] += area * g.scatters(passes, in);
-            };
-            Vec2 lo = whole.front(), hi = lo;
-            for (const Vec2 st : whole) {
-                lo = {std::min(lo.x, st.x), std::min(lo.y, st.y)};
-                hi = {std::max(hi.x, st.x), std::max(hi.y, st.y)};
-            }
-            const int s0 = interval_of(lo.x, lattice.nu), s1 = interval_of(hi.x, lattice.nu),
-                      t0 = interval_of(lo.y, lattice.nv), t1 = interval_of(hi.y, lattice.nv);
-            for (int t = t0; t <= t1; ++t) {
-                for (int s = s0; s <= s1; ++s) {
-                    if (s0 == s1 && t0 == t1) {
-                        take(whole);
-                        break;
-                    }
-                    const auto side = [](int k, int n) { return static_cast<Real>(k) / static_cast<Real>(n); };
-                    // (Those at the border hold what rounding put past it.)
-                    const Vec2 a{s == s0 ? lo.x : side(s, lattice.nu), t == t0 ? lo.y : side(t, lattice.nv)},
-                        b{s == s1 ? hi.x : side(s + 1, lattice.nu), t == t1 ? hi.y : side(t + 1, lattice.nv)};
-                    const Polygon part =
-                        clip_by_convex(counter_clockwise(whole), {{a.x, a.y}, {b.x, a.y}, {b.x, b.y}, {a.x, b.y}});
-                    if (part.size() >= 3 && on_picture(part) > 0) {
-                        take(part);
-                    }
-                }
-            }
-            if (!(all > 0)) {
-                take(whole);
-                all = all > 0 ? all : Real(1);
-            }
-            for (const auto& [out, share] : scatters) {
-                if (share > 0) {
-                    row.add({{SetKind::PRIVATE, 0}, out},
-                            (share / (all * g.measure[static_cast<std::size_t>(out)])) * lines.weight);
-                }
-            }
-            return (tau / all) * lines.weight;
         }
 
         // The one line of a scattered event: an out-entry by what the column sends there, a point of it and a
@@ -298,6 +358,155 @@ namespace bolt {
             const Vec3 at = s.origin + first * s.direction;
             const Real tau = g.tau(face, g.geometry.faces[static_cast<std::size_t>(face)].coords(at), s.direction);
             return {tau, tau, tau};
+        }
+
+        // The light of the lamps inside on given entries: what leaves having met nothing by the fine numbers, on the
+        // out-entries; the rest on the private unknown.
+        std::vector<SourceVector> express_lamps(const Group& g, const CellEntries& e) {
+            const Counted& counted = g.counted();
+            std::vector<SourceVector> out;
+            if (counted.shines.empty()) {
+                return out;
+            }
+            // By entry of the coarse lattice its flux and the measure of the cell's entries that hold it.
+            std::vector<Colour> flux(g.size());
+            const int n = g.fine.faces.front().nu / g.coarse.faces.front().nu, k = g.fine.K / g.coarse.K;
+            for (std::size_t f = 0; f < g.fine.faces.size(); ++f) {
+                const EntryLattice::Face &fine = g.fine.faces[f], &coarse = g.coarse.faces[f];
+                const int K = g.fine.K;
+                for (int o = fine.first; o < fine.first + fine.nu * fine.nv * K * K; ++o) {
+                    const int square = (o - fine.first) % (K * K), place = (o - fine.first) / (K * K);
+                    const int to = coarse.first +
+                                   (place % fine.nu / n + coarse.nu * (place / fine.nu / n)) * g.coarse.K * g.coarse.K +
+                                   square % K / k + g.coarse.K * (square / K / k);
+                    Colour& sum = flux[static_cast<std::size_t>(to)];
+                    sum = sum + g.fine.measure(g.geometry, o) * counted.shines[static_cast<std::size_t>(o)];
+                }
+            }
+            const int squares = g.coarse.K * g.coarse.K;
+            SourceVector straight, scattered;
+            straight.set = {SetKind::OUT, 0};
+            for (int o = 0; o < e.out_count(); ++o) {
+                const EntryRef& ref = e.out_ref[static_cast<std::size_t>(o)];
+                const EntryPiece& p = e.pieces[static_cast<std::size_t>(ref.piece)];
+                const EntryLattice::Face& f = g.coarse.faces[static_cast<std::size_t>(p.face)];
+                const auto own = static_cast<std::size_t>(f.first + (p.iu + f.nu * p.iv) * squares + ref.square);
+                straight.values.push_back((e.out_measure[static_cast<std::size_t>(o)] / g.measure[own]) * flux[own]);
+            }
+            scattered.set = {SetKind::PRIVATE, 0};
+            scattered.values = counted.shines_scattered;
+            scattered.scattered = true;
+            out.push_back(std::move(straight));
+            out.push_back(std::move(scattered));
+            return out;
+        }
+
+        // A place of the box and its light toward a point: the places of the fine lattice that face the point are drawn
+        // by what they send there, but for a share drawn evenly, so that none has the chance 0.
+        constexpr Real EVENLY = 0.125;
+        SourceToward toward(const Group& g, Vec3 x, Vec2 u) {
+            SourceToward out;
+            out.reachable = true;
+            out.measure = DensityMeasure::AREA;
+            const std::vector<Colour>& shines = g.counted().shines;
+            const int squares = g.fine.K * g.fine.K;
+            // Of the faces that x is in front of: what each place sends there, summed up over the places in turn.
+            struct Turned {
+                std::size_t face = 0;
+                int places = 0;
+                const Real* up_to = nullptr;
+                Real times = 1;  // what the sums are to be multiplied by
+                Real area = 0;   // of a place
+                Real sends(int p) const { return times * up_to[p]; }
+            };
+            std::array<Turned, 6> faces;
+            thread_local std::vector<Real> sums;
+            sums.resize(static_cast<std::size_t>(g.fine.count / squares));
+            Real sent = 0, faces_it = 0;
+            std::size_t count = 0, used = 0;
+            for (std::size_t f = 0; f < g.fine.faces.size(); ++f) {
+                const FaceGeometry& face = g.geometry.faces[f];
+                const Vec3 normal = face.normal();
+                if (!(dot(x - face.origin, normal) > 0)) {
+                    continue;
+                }
+                const EntryLattice::Face& lattice = g.fine.faces[f];
+                Turned& t = faces[count++];
+                t.face = f;
+                t.places = lattice.nu * lattice.nv;
+                t.area = face.scale() / static_cast<Real>(t.places);
+                faces_it += face.scale();
+                // (No nearer than its own size, for its middle stands for all of it.)
+                const auto toward_x = [&](Vec3 from, Vec3* w) {
+                    const Vec3 to = x - from;
+                    const Real r2 = dot(to, to);
+                    *w = (1 / std::sqrt(r2)) * to;
+                    return dot(*w, normal) * t.area / std::max(r2, t.area);
+                };
+                Vec3 w;
+                if (g.is_far(x)) {
+                    t.times = toward_x(face.point({Real(0.5), Real(0.5)}), &w);
+                    t.up_to = g.shines_up_to(f, face_square_of(g.frames[f], w, g.fine.K));
+                } else {
+                    Real sum = 0;
+                    t.up_to = sums.data() + used;
+                    for (int p = 0; p < t.places; ++p) {
+                        const Real by = toward_x(g.middles[f][static_cast<std::size_t>(p)], &w);
+                        const Colour e = shines[static_cast<std::size_t>(lattice.first + p * squares +
+                                                                         face_square_of(g.frames[f], w, g.fine.K))];
+                        sum += std::max({e.x, e.y, e.z}) * by;
+                        sums[used++] = sum;
+                    }
+                }
+                sent += t.sends(t.places - 1);
+            }
+            if (count == 0) {
+                return out;
+            }
+            const Real even = sent > 0 ? EVENLY : Real(1);
+            // The chance of the first places of a face, p of them.
+            const auto chance_to = [&](const Turned& t, int p) {
+                const Real by_light = p > 0 && sent > 0 ? (1 - even) * t.sends(p - 1) / sent : Real(0);
+                return by_light + even * static_cast<Real>(p) * t.area / faces_it;
+            };
+            Real at = u.x;
+            std::size_t n = 0;
+            for (; n + 1 < count && !(at < chance_to(faces[n], faces[n].places)); ++n) {
+                at -= chance_to(faces[n], faces[n].places);
+            }
+            const Turned& of = faces[n];
+            int found = 0;
+            for (int end = of.places; end - found > 1;) {
+                const int middle = (found + end) / 2;
+                (at < chance_to(of, middle) ? end : found) = middle;
+            }
+            const Real before = chance_to(of, found), held = chance_to(of, found + 1) - before;
+            const EntryLattice::Face& lattice = g.fine.faces[of.face];
+            const FaceGeometry& face = g.geometry.faces[of.face];
+            const Real within = std::clamp((at - before) / held, Real(0), Real(1));
+            const Vec2 st{(static_cast<Real>(found % lattice.nu) + within) / static_cast<Real>(lattice.nu),
+                          (static_cast<Real>(found / lattice.nu) + u.y) / static_cast<Real>(lattice.nv)};
+            out.point = face.point(st);
+            out.normal = face.normal();
+            out.density = held / of.area;
+            const Vec3 to = x - out.point;
+            if (dot(to, to) > 0) {
+                out.radiance = g.shines(static_cast<int>(of.face), st, normalize(to));
+            }
+            return out;
+        }
+        // Of the solid angle from x: at least the even share, over all of the box that can face it, at the nearest it
+        // may be.
+        Real toward_density_lower(const Group& g, Vec3 x) {
+            Real area = 0, nearest = 0;
+            for (const FaceGeometry& face : g.geometry.faces) {
+                const Real before = dot(x - face.origin, face.normal());
+                if (before > 0) {
+                    area += face.scale();
+                    nearest = std::max(nearest, before);
+                }
+            }
+            return area > 0 ? EVENLY * nearest * nearest / area : Real(0);
         }
 
         // The operator on given entries: straight through (KEPT), scattered into the private unknown, and that one out.
@@ -406,17 +615,31 @@ namespace bolt {
 
     }  // namespace
 
+    struct AlikeGroups::State {
+        struct Known {
+            Standing standing;
+            std::shared_ptr<const Group> group;
+            std::uint64_t content = 0;
+        };
+        // By a number of the members' forms and the counts.
+        std::map<std::uint64_t, std::vector<Known>> known;
+    };
+
+    AlikeGroups::AlikeGroups() : state(std::make_unique<State>()) {
+    }
+    AlikeGroups::~AlikeGroups() = default;
+
     UnifiedCell group_when_asked(std::vector<const UnifiedCell*> members, Vec3 lo, Vec3 hi, const GroupCounts& counts,
-                                 std::function<GroupMade()>* made) {
+                                 std::function<GroupMade()>* made, AlikeGroups* alike) {
         const auto divides = [](int a, int b) { return a >= 1 && b >= a && b % a == 0; };
         if (!divides(counts.n, counts.places) || !divides(counts.K, counts.directions) || counts.lines < 1 ||
-            counts.max_events < 1) {
+            counts.max_events < 1 || counts.one_in < 1) {
             throw std::invalid_argument(
                 "group: n and K divide the counts of tau, and a line and an event at the least");
         }
         for (const UnifiedCell* const m : members) {
-            if (m->source.present()) {
-                throw std::invalid_argument("group: a cell with a source is not put into a group");
+            if (m->source.present() && !m->source.emit) {
+                throw std::invalid_argument("group: a member's source has to send lines");
             }
             if (!m->geometry.has_region() || !m->rays.present()) {
                 throw std::invalid_argument("group: a member needs a region and a ray part");
@@ -426,8 +649,43 @@ namespace bolt {
             "group", Real(0.5) * (lo + hi), {Vec3{1, 0, 0}, Vec3{0, 1, 0}, Vec3{0, 0, 1}}, Real(0.5) * (hi - lo)};
         RegionCell region = region_cell(box, counts.n, counts.K);
         auto group = std::make_shared<Group>(region.geometry, counts);
+        Colour power{};
+        // No light that leaves unhindered is brighter than the brightest lamp; stated where every lamp states its own.
+        Real radiance = 0;
+        bool stated = true;
+        int pieces = 0;
+        for (const UnifiedCell* const m : members) {
+            pieces += m->declaration.costs.pieces;
+            if (m->source.present()) {
+                power = power + m->source.bounds.power;
+                Real own = m->source.bounds.radiance;
+                for (const AnalyticEmitter& e : m->abilities.emitters) {
+                    own = std::max({own, e.radiance.x, e.radiance.y, e.radiance.z});
+                }
+                stated = stated && own > 0;
+                radiance = std::max(radiance, own);
+            }
+        }
+        group->half = box.half;
+        group->lit = std::max({power.x, power.y, power.z}) > 0;
         UnifiedCell cell;
         cell.declaration.content = content_of(members, box.centre, box.half, counts);
+        if (alike != nullptr && cell.declaration.content != 0) {
+            std::uint64_t number = counts_of(counts);
+            for (const UnifiedCell* const m : members) {
+                number = mix64(number ^ mix64(form_of(*m)));
+            }
+            std::vector<AlikeGroups::State::Known>& known = alike->state->known[number];
+            Standing own{members, box.centre, box.half};
+            const auto same =
+                std::find_if(known.begin(), known.end(), [&](const auto& k) { return are_alike(k.standing, own); });
+            if (same != known.end()) {
+                group->first = same->group;
+                cell.declaration.content = same->content;
+            } else {
+                known.push_back({std::move(own), group, cell.declaration.content});
+            }
+        }
         group->count = [members = std::move(members), self = group.get(), centre = box.centre, counts] {
             return count_lines(Carrier(members), self->geometry, centre, self->coarse, self->fine, counts);
         };
@@ -439,13 +697,25 @@ namespace bolt {
         cell.geometry = g->geometry;
         cell.abilities.set(Ability::PRIVATE_UNKNOWNS);
         cell.abilities.set(Ability::FIXED_TRANSMISSION);
+        cell.abilities.set(Ability::PASSES_IN_PART);
         cell.rays.answer = [g](const Line& line, Receiver& row) { return answer(*g, line, row); };
-        cell.rays.area = [g](const AreaLines& lines, Receiver& row) { return answer_area(*g, lines, row); };
         cell.rays.line = [g](const Handle& h, int, Vec2 u) { return scattered_line(*g, h, u); };
         cell.rays.transmit = [g](const LineSegment& s) { return transmit(*g, s); };
         cell.callbacks.express = [g](const CellEntries& e) { return express(*g, e); };
+        if (g->lit) {
+            cell.abilities.set(Ability::SOURCE_FIELD);
+            cell.callbacks.express_source = [g](const CellEntries& e) { return express_lamps(*g, e); };
+            cell.source.toward = [g](Vec3 x, Vec2 u) { return toward(*g, x, u); };
+            cell.source.toward_complete = true;
+            cell.source.toward_density_lower = [g](Vec3 x) { return toward_density_lower(*g, x); };
+            cell.source.bounds.box_lo = Real(-1) * box.half;
+            cell.source.bounds.box_hi = box.half;
+            cell.source.bounds.power = power;
+            cell.source.bounds.radiance = stated ? radiance : Real(0);
+        }
         cell.declaration.gives = Gives::BOTH;
         cell.declaration.costs.max_row_entries = g->coarse.count;
+        cell.declaration.costs.pieces = pieces;
         return cell;
     }
 
@@ -456,7 +726,7 @@ namespace bolt {
             pointers.push_back(&m);
         }
         std::function<GroupMade()> make;
-        UnifiedCell cell = group_when_asked(std::move(pointers), lo, hi, counts, &make);
+        UnifiedCell cell = group_when_asked(std::move(pointers), lo, hi, counts, &make, nullptr);
         const GroupMade done = make();
         if (made != nullptr) {
             *made = done;

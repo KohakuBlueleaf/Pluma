@@ -47,13 +47,16 @@ namespace bolt::front {
         path.clear();
         events.clear();
         slots.clear();
+        lobe_sky.clear();
+        undecided.clear();
         questions.clear();
         first_event.clear();
         first_question.clear();
     }
 
     std::size_t Landing::bytes() const {
-        return path.bytes() + held(events) + held(slots) + held(questions) + held(first_event) + held(first_question);
+        return path.bytes() + held(events) + held(slots) + held(lobe_sky) + held(undecided) + held(questions) +
+               held(first_event) + held(first_question);
     }
 
 }  // namespace bolt::front

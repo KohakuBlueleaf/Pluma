@@ -4,6 +4,7 @@
 #pragma once
 
 #include <unordered_map>
+#include <functional>
 #include <vector>
 
 #include "bolt/backend/carry/carrier.hpp"
@@ -40,6 +41,9 @@ namespace bolt {
         SourceDrawn chance(Vec3 x, Real reach, Vec3 n, int cell, long* tested) const;
         // The bound of a source with extent, by one test.
         Real bound_of_lamp(Vec3 x, Real reach, Vec3 n, int cell) const;
+        // The same of a cell that need not be in an index.
+        using LampBound = std::function<Real(Vec3 x, Real reach, Vec3 n)>;
+        static LampBound bound_of(const UnifiedCell& cell);
         SourceDrawn chance_of_lamp(Vec3 x, Real reach, Vec3 n, int cell, long* tested) const;
         long near(Vec3 lo, Vec3 hi, Vec3 n, Real span, std::vector<SourceItem>* sources) const;
         // The tree of the sources with extent, by branch: its box, and its two branches or, for one source, its cell.
@@ -83,6 +87,7 @@ namespace bolt {
         static Emitters joined(const Emitters& a, const Emitters& b);
         static int build(std::vector<Emitters>& leaves, int begin, int end, Tree* tree);
         static Real bound(const Emitters& e, Vec3 x, Real reach, Vec3 n);
+        static Emitters emitters_of(const UnifiedCell& cell, int c);
         // Whether a branch is near the box [lo, hi], or may hold one that is (`near`); `sine`: of the half angle it
         // spans.
         static bool within(const Emitters& e, Vec3 lo, Vec3 hi, Vec3 n, Real sine);

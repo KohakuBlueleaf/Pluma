@@ -9,6 +9,7 @@
 #include "../direction_view.hpp"
 #include "../line_keys.hpp"
 #include "bolt/backend/read/front/ask.hpp"
+#include "bolt/backend/read/front/way.hpp"
 
 namespace bolt::front {
 
@@ -26,6 +27,10 @@ namespace bolt::front {
         Colour weight{1.0, 1.0, 1.0};
         std::uint64_t key = 0;
         int events = 0, steps = 0;
+        // Whether an event on its way sent it on in more than one branch.
+        bool parted = false;
+        // The length of its way so far.
+        Real travelled = 0.0;
         // The run it branched from and what its share of that run is over.
         int from = -1;
         Real divisor = 1.0;
@@ -49,6 +54,22 @@ namespace bolt::front {
         int direction_sample = -1;
         // Its pixel is still to be cut (first of all), and it goes on beyond the cells that have answered for its area.
         bool to_cut = false, past_cut = false;
+        // It left an event that is given the light no line finds, and the way it has come since: what it meets of a
+        // lamp may come from the lamp's side (WorldInputs::lamps_turn).
+        bool given = false;
+        // It left that event by a lobe, and had come there straight from one of another such event: so to that other
+        // one it has come by the way ONE_LOBE where it is STRAIGHT to the last.
+        bool lobe_after_lobe = false;
+        // The cell of the last event it left, or of the last passage that turned it.
+        int last_event = -1;
+        // Of a continued line whose event has asked for the lamps in flat mirrors: those, else null; and the way it has
+        // come since.
+        const MirroredLamps* images = nullptr;
+        Way way = Way::STRAIGHT;
+        // So many lines of a camera event's lobes went on where it did.
+        int beside = 1;
+        // The camera event it left by a narrow lobe, without a turn since; -1: none.
+        int through_lobe_of = -1;
         // What its run is marked with (Run::marks).
         std::uint8_t marks = 0;
     };
@@ -108,6 +129,10 @@ namespace bolt::front {
         virtual bool event(Packet& p, const Line& line, const Answer& a, std::uint32_t row) = 0;
         // A cell has answered the line and written the weights from `first` on for it.
         virtual void wrote(const Packet&, const Answer&, std::uint32_t) {}
+        // The event in hand, where it may ask for the sky through its narrow lobes (Lamps::asks_sky); else -1.
+        virtual int looks_through_lobes() const { return -1; }
+        // The light at that place of the record comes from the sky, through a lobe of that event.
+        virtual void brought_sky(std::size_t /*light*/, int /*event*/) {}
         // Sees to the light of a slot that the line it sends does not keep.
         virtual void open_slot(const Packet& p, const Event& e, const GoesOn& g, std::uint64_t key, Real floor) = 0;
 
@@ -122,21 +147,63 @@ namespace bolt::front {
         bool cross_empty(Packet& p, int view_index);
         // Ends at the faces of a cell that is only its bins.
         virtual void end_on_face(const Packet& p, const Line& line);
+        // It has left every region.
+        virtual void leaves(const Packet&) {}
         // Through a cell to its face and what lies across it.
         void pass(Packet& p, const Line& line, const Answer& a);
         // The sharp branches that go on, pushed; the least density their slots were parted by is given back.
         Real branch(const Packet& p, const Line& line, const Answer& a, const Event& e);
-        Packet slot(const Packet& p, const Line& line, const Answer& a, const Event& e, const GoesOn& g, Real& floor);
+        // `asks`: what the line does not keep of the lamps it may hit is asked through its own slot.
+        Packet slot(const Packet& p, const Line& line, const Answer& a, const Event& e, const GoesOn& g, bool asks,
+                    Real& floor);
+        // How many lines of the narrow lobes' lattices (`count` lines from `first` on) go on at a camera event where
+        // one would: more than that where the lobes are over half of what it answers to in any one channel.
+        int lobe_lines(const Packet& p, const Answer& a, int first, int count) const;
+        // The same, through a slot of a lobe whose line does not go on.
+        void ask_lamps(const Packet& p, const Answer& a, const Event& e, const GoesOn& g, Real& floor);
+        LineDraw drawn(const Packet& p, const Answer& a, int index) const;
+        static std::uint64_t key_of(const Packet& p, int index) {
+            return mix64(p.key ^ (KEY_LINE * static_cast<std::uint64_t>(index + 1)));
+        }
         bool survives(Packet& child);
+        // Of the branches from `first` on the stack one is left, drawn by its weight, that stands for all.
+        void one_of(const Packet& p, std::size_t first);
         // The light an event itself sends to the line.
         void own_light(const Packet& p, const Answer& a, Part part);
 
         // Whether the light a cell gives the line is the line's to count (formulation 9.3.1): not where the event it
-        // left took that source's light itself.
+        // left took that source's light itself, straight or by its image in a flat mirror.
         bool counts_light(const Packet& p, int i) const {
-            return !(p.connected && static_cast<bool>(cell(i).source.toward)) &&
+            return !(p.images != nullptr && p.way == Way::ONE_FLAT_MIRROR && p.images->has(i)) &&
+                   !(p.connected && static_cast<bool>(cell(i).source.toward)) &&
                    !(p.mapped_taken && w_.lamps_.mapped(i));
         }
+
+        // At an event the line came to straight from one that is given the lamps' light: whose light by this event's
+        // lobes has come to that one the way ONE_LOBE.
+        const TurnedPairs* brought_by_lobe(const Packet& p) const {
+            return w_.in_.lamps_turn && p.given && p.way == Way::STRAIGHT ? w_.in_.pairs : nullptr;
+        }
+
+        // What the cell i emits toward the line, where it is the line's to count and does not come to the event it left
+        // from the lamp's side.
+        void emitted(const Packet& p, int i, Colour radiance, Part part = Part::NONE) {
+            if (!counts_light(p, i)) {
+                return;
+            }
+            const Way way = p.lobe_after_lobe && p.way == Way::STRAIGHT ? Way::ONE_LOBE : p.way;
+            if (w_.in_.lamps_turn && p.given && (way == Way::SHARP || way == Way::ONE_LOBE)) {
+                if (w_.in_.pairs != nullptr && w_.in_.pairs->has(i, p.last_event, way)) {
+                    return;
+                }
+                if (w_.in_.pairs == nullptr && !is_zero(radiance)) {
+                    undecided(i, p.last_event, way);
+                }
+            }
+            light(radiance, part);
+        }
+        // Who brings the light about to be noted is not known yet.
+        virtual void undecided(int /*lamp*/, int /*turned_by*/, Way /*way*/) {}
 
         // What the line keeps of a lamp it hits in cell i, where a connection took the rest at the event it left.
         Real hit_share(const Packet& p, int i) const {
@@ -184,6 +251,9 @@ namespace bolt::front {
         // The run in hand.
         int run_ = -1;
         bool random_ = false;
+        // Whether of the branches of an event one goes on for all, but for the first event that parts the line, and
+        // whether the lamps' light through a slot is wanted.
+        bool one_goes_on_ = false, asks_lamps_ = true;
         // Where the path last left a cell by a face into the empty space (-1: it did not).
         int left_by_ = -1;
         Vec2 left_at_{};

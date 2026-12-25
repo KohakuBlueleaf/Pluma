@@ -7,6 +7,8 @@ bolt_property(frontend/formula/properties patch_reconstruction bolt_frontend_for
 
 # The check of the direction tent (checks/frontend/formula/): where a patch has a square for a direction, the tent has weight one on it.
 bolt_check(frontend/formula direction_tent bolt_frontend_formula bolt_frontend_triangles bolt_backend_assembly bolt_scene)
+bolt_check(frontend/formula closed_loss bolt_frontend_formula bolt_frontend_triangles bolt_backend_assembly bolt_scene)
+bolt_check(frontend/formula patches_face bolt_frontend_formula bolt_frontend_triangles bolt_backend_gaze bolt_scene)
 bolt_check(frontend/formula open_directions bolt_frontend_formula bolt_frontend_triangles bolt_backend_assembly bolt_scene)
 bolt_check(frontend/formula lamp_sides bolt_frontend_formula bolt_frontend_triangles bolt_backend_assembly bolt_scene)
 

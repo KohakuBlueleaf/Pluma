@@ -116,6 +116,8 @@ namespace bolt {
     struct ProjectedRead {
         Colour arriving{}, leaving{};
         long products = 0, response_terms = 0;
+        // The law asks for a direction that no patch about the point faces: nothing is known of its light.
+        bool unfaced = false;
     };
     struct DirectionalProjection {
         using Query = std::function<bool(int, Vec3, Vec3, std::span<const WideTerm>, ProjectedRead&)>;
@@ -218,6 +220,9 @@ namespace bolt {
         // nothing: light may be taken from both sides (frosted glass, a collision).
         bool front_side_only = false;
 
+        // PASS through a cell that light passes in part and that shines by itself: the radiance it sends along the line
+        // (times the line's weight as it entered) beside what goes on.
+        //
         // EMIT (met an emitter): the radiance toward the line (already times the line's
         // weight), the point on the emitter (in `point`), the cosine of the emitter's
         // normal with the line, the density with which the source would have drawn the
@@ -395,13 +400,24 @@ namespace bolt {
         Real share = 1.0;
     };
 
-    // All lines from one point `eye` that enter by a face within the convex `polygon` (its coordinates), evenly over
-    // their area on a picture of the normal `forward`; the cell's frame. `weight`: what they carry together.
-    struct AreaLines {
-        int face = -1;
-        std::span<const Vec2> polygon;
-        Vec3 eye{}, forward{};
-        Colour weight{1.0, 1.0, 1.0};
+    // A function of the cosine alone, one of a family that a kind of cell has (`n` its number): what a sum over
+    // directions can be kept by. Two are the same where both members are.
+    struct CosineFunction {
+        Real (*at)(Real cosine, int n) = nullptr;
+        // Its derivative by the cosine.
+        Real (*slope)(Real cosine, int n) = nullptr;
+        int n = 0;
+        bool operator==(const CosineFunction&) const = default;
+    };
+    // The response of an event toward the directions w before a surface as a sum over few such functions:
+    // sum_k factor_k f_k(w . normal), 0 where w . normal <= 0. The normal may be a shading normal; then the response is
+    // also 0 under the face's own plane, which this leaves to the asker.
+    struct CosineResponse {
+        static constexpr std::size_t MOST = 5;
+        Vec3 normal{};
+        std::size_t count = 0;
+        std::array<CosineFunction, MOST> functions{};
+        std::array<Colour, MOST> factors{};
     };
 
     struct RayPart {
@@ -412,14 +428,17 @@ namespace bolt {
         // by the overlap of its beam (Line::beam_u and the rest) or the one hit; the shares sum to 1. Empty: the cell
         // numbers no patch.
         std::function<std::vector<PatchShare>(const Line&, const Answer&)> patches;
-        // The answer to all lines of an area at once, which carry RADIANCE: what goes straight through of their weight,
-        // and the row of the rest, both the mean over the area; no number is drawn. Given by a cell that light passes
-        // in part and that has no surface a line could end on. Empty: the cell answers line by line.
-        std::function<Colour(const AreaLines&, Receiver&)> area;
         // The i-th line from an event (u two numbers in [0, 1)).
         std::function<LineDraw(const Handle&, int i, Vec2 u)> line;
         // The response at an event toward a direction or a point.
         std::function<KernelValue(const Handle&, const Toward&)> kernel;
+        // The values of `kernel` toward many directions, the same numbers to the bit: values[k] is
+        // kernel(handle, {false, directions[k]}).value. Empty: `kernel_values` asks `kernel` in a loop. Whoever
+        // replaces `kernel` replaces this with it.
+        std::function<void(const Handle&, std::span<const Vec3> directions, std::span<Colour> values)> kernels;
+        // Optional, a shortcut: `kernel` toward directions as a sum of functions of the cosine, exact or false. Empty
+        // or false: the cell does not say, and it is asked its kernel. Whoever replaces `kernel` replaces this with it.
+        std::function<bool(const Handle&, CosineResponse*)> by_cosine;
         // The transmittance of a straight segment, a channel each: the segment is the
         // WHOLE connection (from the event to its target, in this cell's frame, with
         // where it leaves the cell), however far outside the cell it starts or ends,
@@ -468,5 +487,17 @@ namespace bolt {
         // A cell with no ray part is legal (it has no edges): `answer` is empty then.
         bool present() const { return static_cast<bool>(answer); }
     };
+
+    // The response of an event toward many directions of the cell's frame (RayPart::kernels, or `kernel` for each).
+    inline void kernel_values(const RayPart& rays, const Handle& handle, std::span<const Vec3> directions,
+                              std::span<Colour> values) {
+        if (rays.kernels) {
+            rays.kernels(handle, directions, values);
+            return;
+        }
+        for (std::size_t k = 0; k < directions.size(); ++k) {
+            values[k] = rays.kernel(handle, Toward{false, directions[k]}).value;
+        }
+    }
 
 }  // namespace bolt

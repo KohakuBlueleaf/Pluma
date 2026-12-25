@@ -22,13 +22,13 @@ namespace bolt {
     // steps. All first repetitions land; when they are served each line is followed by its others, which land and are
     // served one by one. `first_sky`, `other_sky`: the sky's light is left for later (front::World::serve), that of the
     // first repetitions and that of the others. `lamps`: what the groups of the first landings know, for the lines that
-    // land again.
+    // land again. `places`: they are served for Quill.
     void land_pixels(const front::World& world, const CameraLines& camera, int begin, int end, LookupPicture& out,
                      front::Landing& landed, RayCounts& counts);
     void serve_pixels(const front::World& world, const CameraLines& camera, int begin, int end,
                       const LookupPicture& out, const front::Landing& landed, front::Record& record, RayCounts& counts,
                       front::OpenSky* first_sky = nullptr, front::OpenSky* other_sky = nullptr,
-                      const front::KnownLamps* lamps = nullptr);
+                      const front::KnownLamps* lamps = nullptr, front::OpenPlaces* places = nullptr);
 
     // What the events of the landings know of the lamps together (front::KnownLamps), each named its group; null where
     // the options ask for none. `block`: the pixels of a landing.

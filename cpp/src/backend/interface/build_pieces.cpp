@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <cmath>
 #include <exception>
+#include <numeric>
 #include <stdexcept>
 #include <string>
 
@@ -343,12 +344,92 @@ namespace bolt::interface_build {
         }
     }
 
+    namespace {
+
+        // The pieces of one side of a shared part that are one piece on the other side are made one: `members`
+        // (ascending) go into the first, the others are left without polygons.
+        void make_one(Interface& itf, const std::vector<int>& members) {
+            if (members.size() == 1) {
+                return;
+            }
+            PositionPiece& one = itf.pieces[static_cast<std::size_t>(members.front())];
+            for (std::size_t k = 1; k < members.size(); ++k) {
+                PositionPiece& p = itf.pieces[static_cast<std::size_t>(members[k])];
+                if (p.iu != one.iu || p.iv != one.iv) {
+                    throw std::logic_error("common pieces: a piece of part " + std::to_string(one.part) +
+                                           " has two twins, of two grid cells");
+                }
+                one.polygons.insert(one.polygons.end(), p.polygons.begin(), p.polygons.end());
+                one.area += p.area;
+                p.polygons.clear();
+            }
+            one.polygons = canonical(one.polygons, numerics().piece_polygon_sliver * area(one.polygons));
+        }
+
+        // Whether the other side of a shared part cannot hold a piece, `there` in its coordinates: a clip there takes
+        // vertices for one that are nearer than `polygon_vertex_merge` of the polygon it cuts, which is at most the
+        // part's open support (`lo` to `hi`), and the piece is no wider than that.
+        bool too_thin(const ConvexSet& there, Vec2 lo, Vec2 hi) {
+            Vec2 a, b;
+            set_bounds(there, a, b);
+            const Real widest = numerics().polygon_vertex_merge * std::max(hi.x - lo.x, hi.y - lo.y);
+            return area(there) <= widest * std::max(b.x - a.x, b.y - a.y);
+        }
+
+        // Takes the pieces without polygons out of the interface; the others keep their order.
+        void leave_out_empty(Interface& itf) {
+            std::vector<int> now(itf.pieces.size(), -1);
+            std::vector<PositionPiece> kept;
+            kept.reserve(itf.pieces.size());
+            for (std::size_t i = 0; i < itf.pieces.size(); ++i) {
+                if (!itf.pieces[i].polygons.empty()) {
+                    now[i] = static_cast<int>(kept.size());
+                    kept.push_back(std::move(itf.pieces[i]));
+                }
+            }
+            itf.pieces = std::move(kept);
+            for (std::vector<std::vector<int>>& face : itf.grid) {
+                for (std::vector<int>& cell : face) {
+                    std::vector<int> left;
+                    for (const int i : cell) {
+                        if (now[static_cast<std::size_t>(i)] >= 0) {
+                            left.push_back(now[static_cast<std::size_t>(i)]);
+                        }
+                    }
+                    cell = std::move(left);
+                }
+            }
+            std::vector<int> twin(itf.pieces.size(), -1);
+            for (std::size_t i = 0; i < now.size(); ++i) {
+                if (now[i] >= 0 && itf.twin[i] >= 0) {
+                    twin[static_cast<std::size_t>(now[i])] = now[static_cast<std::size_t>(itf.twin[i])];
+                }
+            }
+            itf.twin = std::move(twin);
+        }
+
+    }  // namespace
+
     void twins(Interface& itf) {
         itf.twin.assign(itf.pieces.size(), -1);
         std::vector<std::vector<int>> by_part(itf.parts.size());
         for (int i = 0; i < static_cast<int>(itf.pieces.size()); ++i) {
             by_part[itf.pieces[i].part].push_back(i);
         }
+        bool fewer = false;
+        // A piece that its other side cannot hold is on neither side; its area is reported.
+        const auto leave_out = [&](int i, const ConvexSet& there, const ConvexSet& open) {
+            Vec2 lo, hi;
+            set_bounds(open, lo, hi);
+            PositionPiece& p = itf.pieces[static_cast<std::size_t>(i)];
+            if (!too_thin(there, lo, hi)) {
+                throw std::logic_error("common pieces: piece " + std::to_string(i) + " of part " +
+                                       std::to_string(p.part) + " has no twin");
+            }
+            itf.dropped.push_back({p.cell, p.face, p.part, p.iu, p.iv, p.area});
+            p.polygons.clear();
+            fewer = true;
+        };
         for (std::size_t pid = 0; pid < itf.parts.size(); ++pid) {
             const Part& p = itf.parts[pid];
             if (!p.shared) {
@@ -368,37 +449,68 @@ namespace bolt::interface_build {
                 blo.push_back(lo);
                 bhi.push_back(hi);
             }
-            for (const int i : side_a) {
+            // Whether two polygons touch is a matter of rounding, and the two sides round in coordinates of
+            // their own: across a slit one side may hold one piece where the other holds two. What either side
+            // finds connected is connected: the pieces joined by common area, in any number, are one piece.
+            std::vector<std::size_t> group_a(side_a.size()), group_b(side_b.size(), side_a.size());
+            std::iota(group_a.begin(), group_a.end(), 0);
+            bool several = false;
+            for (std::size_t ii = 0; ii < side_a.size(); ++ii) {
+                const PositionPiece& piece = itf.pieces[side_a[ii]];
                 Vec2 alo, ahi;
-                set_bounds(itf.pieces[i].polygons, alo, ahi);
+                set_bounds(piece.polygons, alo, ahi);
+                bool met = false;
                 for (std::size_t jj = 0; jj < side_b.size(); ++jj) {
                     if (!boxes_overlap(alo, ahi, blo[jj], bhi[jj])) {
                         continue;
                     }
-                    const int j = side_b[jj];
-                    const Real common = area(intersect(itf.pieces[i].polygons, b_in_a[jj])) * face_scale(pa);
+                    const Real common = area(intersect(piece.polygons, b_in_a[jj])) * face_scale(pa);
                     // Two pieces are the same piece or share no area (touching along an
                     // edge): half of the smaller one's area separates the two cases.
-                    if (common < TWIN_SHARE * std::min(itf.pieces[i].area, itf.pieces[j].area)) {
+                    if (common < TWIN_SHARE * std::min(piece.area, itf.pieces[side_b[jj]].area)) {
                         continue;
                     }
-                    if (itf.twin[i] >= 0 || itf.twin[j] >= 0) {
-                        throw std::logic_error("common pieces: a piece of part " + std::to_string(pid) +
-                                               " has two twins");
+                    several = several || met || group_b[jj] < side_a.size();
+                    met = true;
+                    const std::size_t before = group_b[jj], group = group_a[ii];
+                    if (before < side_a.size() && before != group) {
+                        std::replace(group_a.begin(), group_a.end(), before, group);
+                        std::replace(group_b.begin(), group_b.end(), before, group);
                     }
-                    itf.twin[i] = j;
-                    itf.twin[j] = i;
+                    group_b[jj] = group;
+                }
+                if (!met) {
+                    leave_out(side_a[ii], carry(piece.polygons, pa, pb), carry(p.open, pa, pb));
                 }
             }
-            for (const int i : by_part[pid]) {
-                if (itf.twin[i] < 0) {
-                    throw std::logic_error("common pieces: piece " + std::to_string(i) + " of part " +
-                                           std::to_string(pid) + " has no twin");
+            std::vector<std::vector<int>> of_a(side_a.size()), of_b(side_a.size());
+            for (std::size_t ii = 0; ii < side_a.size(); ++ii) {
+                of_a[group_a[ii]].push_back(side_a[ii]);
+            }
+            for (std::size_t jj = 0; jj < side_b.size(); ++jj) {
+                if (group_b[jj] == side_a.size()) {
+                    leave_out(side_b[jj], b_in_a[jj], p.open);
+                    continue;
                 }
+                of_b[group_b[jj]].push_back(side_b[jj]);
             }
-            for (const int i : side_a) {
-                itf.pieces[itf.twin[i]].area = itf.pieces[i].area;
+            for (std::size_t g = 0; g < of_a.size(); ++g) {
+                if (of_a[g].empty() || of_b[g].empty()) {
+                    continue;
+                }
+                if (several) {
+                    make_one(itf, of_a[g]);
+                    make_one(itf, of_b[g]);
+                }
+                const int i = of_a[g].front(), j = of_b[g].front();
+                itf.twin[i] = j;
+                itf.twin[j] = i;
+                itf.pieces[j].area = itf.pieces[i].area;
             }
+            fewer = fewer || several;
+        }
+        if (fewer) {
+            leave_out_empty(itf);
         }
     }
 
