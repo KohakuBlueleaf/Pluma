@@ -5,7 +5,7 @@
 #include <vector>
 
 #include "bolt/frontend/triangles/cell.hpp"
-#include "bolt/frontend/triangles/ownership.hpp"
+#include "bolt/frontend/triangles/pieces/ownership.hpp"
 
 namespace bolt {
 

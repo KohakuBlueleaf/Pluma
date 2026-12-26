@@ -1,4 +1,4 @@
-// What the gaze hands to the Flight read (docs/implementation.md 6, "What the solve hands to Flight"): a floor under a
+// What the gaze hands to the Flight read (docs/implementation/readers.md 7.1, "What the solve hands to Flight"): a floor under a
 // sun straight above, and a black wall beside it. The floor gets nothing but the sun's light, which the read measures itself; the wall nothing but
 // what the floor scatters, which the read takes whole. A patch of the wall that nothing asked for is open, also where the wall
 // was wanted and its face was not asked. What an open patch holds

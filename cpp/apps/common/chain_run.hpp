@@ -20,7 +20,7 @@
 #include "bolt/backend/frame/cost.hpp"
 #include "bolt/backend/frame/frame.hpp"
 #include "bolt/backend/lamp/lamp_side.hpp"
-#include "bolt/backend/read/compare.hpp"
+#include "bolt/backend/read/camera/compare.hpp"
 #include "bolt/backend/read/reader.hpp"
 #include "bolt/backend/solve/differences.hpp"
 #include "bolt/backend/solve/solve.hpp"

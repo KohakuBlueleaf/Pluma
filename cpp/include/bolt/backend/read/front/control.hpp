@@ -1,5 +1,6 @@
-// The control of a continued line (docs/implementation.md, "Shell control on split samples"): at its first crossing
-// the solved radiance there may stand for the rest of its path. The Ray read uses it; nothing else rests on it.
+// The control of a continued line (docs/implementation/read.md 7, "Shell control on split samples"): at its first
+// crossing the solved radiance there may stand for the rest of its path. The Ray read uses it; nothing else rests on
+// it.
 #pragma once
 
 #include <vector>

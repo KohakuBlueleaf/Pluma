@@ -1,5 +1,5 @@
 // Check: the light of a sun that a flat mirror turns onto a second flat mirror, and that this turns onto a floor,
-// reaches the floor (docs/implementation.md 7.2, the image of a mirror and the lattice cells whose lines turn). A sun
+// reaches the floor (docs/implementation/read.md 7.2, the image of a mirror and the lattice cells whose lines turn). A sun
 // (irradiance 3 across, 45 degrees), a first mirror on the ground (reflectance .9, facing up), a second mirror over
 // it (reflectance .9, facing down) that takes the sun's own light off the floor with its back, and a floor of albedo
 // .1 (facing up): each in a cell of its own. The lamp side's right-hand side on the floor is the closed form

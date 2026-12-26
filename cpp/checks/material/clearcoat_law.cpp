@@ -1,4 +1,4 @@
-// Check: the clear coat's law (docs/implementation.md 13.6) as pure functions, over a Lambert
+// Check: the clear coat's law (docs/implementation/materials.md 13.6) as pure functions, over a Lambert
 // base, a plastic (metallic 0) and a metal (metallic 1), each under coats of several factors
 // and roughnesses.
 // (1) Reciprocity: f(wo, wi) = f(wi, wo) at a lattice of pairs, to rounding.

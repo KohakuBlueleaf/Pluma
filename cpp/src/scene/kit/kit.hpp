@@ -68,7 +68,7 @@ namespace bolt {
                 scene.textures.push_back(std::move(t));
                 return static_cast<int>(scene.textures.size()) - 1;
             }
-            // A metallic-roughness surface (docs/implementation.md 13.1) of base colour c
+            // A metallic-roughness surface (docs/implementation/materials.md 13.1) of base colour c
             // (times the texture where texture >= 0). A channel of 1 is taken as 0.99: a
             // base colour below 1 is the repository's rule.
             int rough(Rgb c, Real metallic, Real roughness, int texture = -1) {
@@ -82,7 +82,7 @@ namespace bolt {
                 scene.materials.push_back(m);
                 return static_cast<int>(scene.materials.size()) - 1;
             }
-            // A smooth dielectric (docs/implementation.md 13.2) of base colour c (a channel
+            // A smooth dielectric (docs/implementation/materials.md 13.2) of base colour c (a channel
             // of 1 is taken as 0.99), index `ior`, volume attenuation sigma a channel.
             int glass(Rgb c, Real ior = 1.5, Colour attenuation = {}) {
                 auto below = [](Real v) { return v < 1.0 ? v : Real(0.99); };
@@ -210,7 +210,7 @@ namespace bolt {
 
             // The tessellated ball (96 x 192), a closed mesh. A ball is a smooth surface: every
             // corner carries the sphere's own normal there (the radial direction), so the law's
-            // frame turns continuously over it (docs/implementation.md 13.4) and a mirror ball
+            // frame turns continuously over it (docs/implementation/materials.md 13.4) and a mirror ball
             // shows one image, not one a facet.
             // With `textured`, the coordinates are the longitude (u, from the +x axis
             // towards +z) and the colatitude (v, 0 at the top).

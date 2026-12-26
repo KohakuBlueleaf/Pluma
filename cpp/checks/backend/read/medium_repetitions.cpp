@@ -1,4 +1,4 @@
-// Check: the repetitions of a camera line that crosses a medium by a draw (docs/implementation.md 5.1, Answer::drawn;
+// Check: the repetitions of a camera line that crosses a medium by a draw (docs/implementation/unified_cell.md 5.1, Answer::drawn;
 // 7.1). A slab of extinction s and thickness d is seen straight, with nothing random behind it: it emits e and
 // scatters nothing (the picture is e (1 - exp(-s d))), or it is black, not solved for, and stands before a sky of
 // radiance 1 (the picture is exp(-s d)). By Ray, Flight and Field, at 1, 4 and 64 repetitions: a line that flew through
@@ -9,7 +9,7 @@
 #include <vector>
 
 #include "bolt/backend/frame/frame.hpp"
-#include "bolt/backend/read/camera_read.hpp"
+#include "bolt/backend/read/camera/camera_read.hpp"
 #include "bolt/backend/read/front/complement_of.hpp"
 #include "bolt/backend/read/reader.hpp"
 #include "bolt/core/numerics.hpp"
@@ -95,7 +95,7 @@ namespace {
         for (const auto& [name, strategy] : readers) {
             inputs.complement = strategy == ReadStrategy::FLIGHT ? &complement : nullptr;
             Reader reader(frame.carrier(), inputs, options_of(strategy));
-            reader.build_gather(camera);
+            reader.prepare();
             for (const int reps : {1, 4, 64}) {
                 const LookupPicture p = lookup_render(reader, frame.carrier(), camera, 1, reps, PencilMode::RASTER);
                 Real sum = 0;

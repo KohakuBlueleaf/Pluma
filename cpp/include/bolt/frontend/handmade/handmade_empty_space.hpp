@@ -1,4 +1,4 @@
-// The empty space as a unified cell (docs/implementation.md 4, 4.1, 5.1): the cell that
+// The empty space as a unified cell (docs/implementation/empty_space.md 4, 4.1, unified_cell.md 5.1): the cell that
 // owns no region. Its operator is geometry alone (the table of section 4, the
 // assembly's), its sources have no geometry: an optional point light and an optional
 // constant environment.

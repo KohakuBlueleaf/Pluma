@@ -1,4 +1,4 @@
-// The reconstruction of the field a look-up reads through (docs/implementation.md 7.1, formulation
+// The reconstruction of the field a look-up reads through (docs/implementation/read.md 7.1, formulation
 // 9.3): the value at a line (a point of a face and a direction) is a convex combination of the
 // values of the entries around it, the weights not negative, summing to one, continuous across
 // the borders of pieces and of direction squares, and across the border of a part where the light is

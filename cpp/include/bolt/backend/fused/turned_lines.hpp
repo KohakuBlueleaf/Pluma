@@ -7,9 +7,9 @@
 #include <vector>
 
 #include "bolt/backend/carry/source_index.hpp"
-#include "bolt/backend/carry/turned_beams.hpp"
-#include "bolt/backend/carry/turned_light.hpp"
-#include "bolt/backend/carry/turned_pairs.hpp"
+#include "bolt/backend/carry/turned/turned_beams.hpp"
+#include "bolt/backend/carry/turned/turned_light.hpp"
+#include "bolt/backend/carry/turned/turned_pairs.hpp"
 #include "bolt/backend/gaze/gaze.hpp"
 
 namespace bolt::fused {

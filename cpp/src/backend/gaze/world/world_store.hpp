@@ -12,7 +12,7 @@
 
 #include "bolt/backend/gaze/world.hpp"
 #include "bolt/geometry/polygon.hpp"
-#include "world_entries.hpp"
+#include "asset/world_entries.hpp"
 
 namespace bolt::gaze {
 

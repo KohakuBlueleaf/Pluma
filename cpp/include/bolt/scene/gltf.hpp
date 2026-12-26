@@ -1,7 +1,7 @@
 // A scene read from a glTF 2.0 file (.gltf with its buffers, or .glb) and its regions
 // file. The file gives surfaces, materials and the camera; the regions file (the same
 // path with the extension .regions) gives the regions, which glTF has no word for
-// (docs/implementation.md 1: the scene file gives the regions), and may give a camera
+// (docs/implementation/scene.md 1: the scene file gives the regions), and may give a camera
 // and material overrides. What the ray end cannot hold yet is refused at load, naming
 // it; what is read and not used is named in the load report.
 #pragma once

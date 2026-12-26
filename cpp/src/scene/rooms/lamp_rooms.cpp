@@ -1,4 +1,4 @@
-// The second set of docs/implementation.md section 10: rooms of slab regions, every object a tight
+// The second set of docs/implementation/scenes.md section 10: rooms of slab regions, every object a tight
 // region of its own, every lamp a rectangle lying in the ceiling's inner face.
 #include "bolt/scene/scenes.hpp"
 #include "bolt/material/dielectric.hpp"

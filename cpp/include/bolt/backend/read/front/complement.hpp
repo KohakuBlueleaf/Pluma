@@ -1,5 +1,5 @@
 // C by patch: the solved light with at least one broad event behind it, in the form Flight reads
-// (docs/implementation.md 6, "What the solve hands to Flight"). D and T are left out as they were deposited.
+// (docs/implementation/readers.md 7.1, "What the solve hands to Flight"). D and T are left out as they were deposited.
 #pragma once
 
 #include <cstddef>

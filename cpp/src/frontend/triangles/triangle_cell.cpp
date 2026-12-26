@@ -5,8 +5,8 @@
 #include <limits>
 
 #include "bolt/frontend/triangles/guard.hpp"
-#include "bolt/frontend/triangles/primitive.hpp"
-#include "bolt/frontend/triangles/surface_law.hpp"
+#include "bolt/frontend/triangles/pieces/primitive.hpp"
+#include "bolt/frontend/triangles/surface/surface_law.hpp"
 #include "bolt/geometry/region.hpp"
 
 namespace bolt {
@@ -39,7 +39,7 @@ namespace bolt {
             }
             guard::touch();
             // The emitters next-event estimation draws: smoothing ones (a sharp
-            // surface's emission is met by lines only, docs/implementation.md 11).
+            // surface's emission is met by lines only, docs/implementation/sharp_events.md 11).
             const Material& mat = materials_[static_cast<std::size_t>(pc.material)];
             const Colour e = mat.emitted;
             if ((e.x > 0.0 || e.y > 0.0 || e.z > 0.0) && !is_sharp(mat)) {

@@ -331,25 +331,4 @@ namespace bolt {
         return stage;
     }
 
-    Stage particle_tally_stage(const TallyCounts& counts, const std::vector<std::vector<int>>& blocks) {
-        Stage stage;
-        stage.name = "particle tally";
-        stage.when = When::AFTER_LOOP;
-        stage.needs = {product::CARRIER, product::SCENE, product::CHANNELS};
-        stage.makes = {product::PARTICLE_TALLY};
-        stage.run = [counts, blocks, name = stage.name](StageContext& ctx, StageCost& cost) {
-            ParticleTally tally =
-                particle_tally(ctx.carrier, ctx.scene, counts, blocks, &ctx.products.get<Channels>(product::CHANNELS));
-            cost.channel = tally.ledger.channel;
-            cost.lines = tally.ledger.lines;
-            cost.dispatched = tally.ledger.dispatched;
-            cost.segments = tally.ledger.steps;
-            cost.events = tally.ledger.events;
-            cost.draws = tally.ledger.line_draws;
-            cost.note = text("%ld batches", tally.batches);
-            ctx.products.make(product::PARTICLE_TALLY, std::move(tally), name);
-        };
-        return stage;
-    }
-
 }  // namespace bolt

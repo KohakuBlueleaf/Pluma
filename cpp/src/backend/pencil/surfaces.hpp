@@ -1,5 +1,5 @@
-// The surfaces of the lent triangles (docs/implementation.md 7.2): the triangles that share an edge, inside a cell and
-// between two, and the connected same-facing components a pencil sees. What a cell decides alone is kept with its
+// The surfaces of the lent triangles (docs/implementation/read.md 7.2): the triangles that share an edge, inside a cell
+// and between two, and the connected same-facing components a pencil sees. What a cell decides alone is kept with its
 // triangles (unified/lent_triangles.hpp); here are the edges that two cells share, and what an origin decides.
 #pragma once
 

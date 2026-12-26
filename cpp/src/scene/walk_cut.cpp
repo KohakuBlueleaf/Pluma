@@ -1,4 +1,4 @@
-// The cut of a walk by the largest albedo (docs/implementation.md 5).
+// The cut of a walk by the largest albedo (docs/implementation/unified_cell.md 5).
 #include "bolt/scene/scenes.hpp"
 #include "bolt/material/dielectric.hpp"
 #include "bolt/material/gltf.hpp"
@@ -38,7 +38,7 @@ namespace bolt {
 
     Real largest_albedo(const Scene& scene) {
         // Each material a surface uses, once: rho's largest channel, or the rough law's
-        // largest directional albedo (docs/implementation.md 13.1).
+        // largest directional albedo (docs/implementation/materials.md 13.1).
         std::vector<char> used(scene.materials.size(), 0);
         for (const Triangle& t : scene.triangles) {
             used[static_cast<std::size_t>(t.material)] = 1;
@@ -49,7 +49,7 @@ namespace bolt {
                 rho = std::max(rho, albedo_bound(scene.materials[m]));
             }
         }
-        // A medium that can scatter (docs/implementation.md 13).
+        // A medium that can scatter (docs/implementation/materials.md 13).
         for (const Medium& m : scene.media) {
             if (m.extinction > 0.0) {
                 rho = std::max({rho, m.albedo.x, m.albedo.y, m.albedo.z});

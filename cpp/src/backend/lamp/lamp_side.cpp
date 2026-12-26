@@ -157,7 +157,7 @@ namespace bolt {
         }
 
 
-        // The sky's field form (Source::sky, docs/implementation.md 4.1, 6.6): the flux a sky of
+        // The sky's field form (Source::sky, docs/implementation/empty_space.md 4.1, solve.md 6.6): the flux a sky of
         // radiance L sends into the in-entry i of an exposed side, the integral over its piece and
         // its square of L V_inf cos, V_inf the line from the point against the direction reaching
         // infinity. The empty space's table holds it: the lines of the out-entry rev(i) (the same
@@ -313,7 +313,7 @@ namespace bolt {
             return lit > 0 ? static_cast<Real>(boundary) / static_cast<Real>(lit) : Real(0.0);
         }
 
-        // THE IMAGE PENCILS OF FLAT MIRRORS (docs/implementation.md 7.2). A pencil whose lattice
+        // THE IMAGE PENCILS OF FLAT MIRRORS (docs/implementation/read.md 7.2). A pencil whose lattice
         // meets a perfect flat mirror piece (an ability FLAT_MIRRORS piece, one reflected line with
         // no spread and the weight of its reflectance) has, beyond the mirror, the lines of the
         // IMAGE pencil: the pencil reflected across the plane (a point pencil's origin, a parallel
@@ -1362,22 +1362,6 @@ namespace bolt {
             }
         }
         return out;
-    }
-
-    SequenceSummary summarize(const LampSequences& sequences) {
-        SequenceSummary s;
-        s.sequences = static_cast<int>(sequences.sequences.size());
-        s.power.assign(sequences.sequences.size(), 0.0);
-        s.entries.assign(sequences.sequences.size(), 0);
-        for (const LampSequences::Landing& l : sequences.landings) {
-            const std::size_t k = static_cast<std::size_t>(l.sequence);
-            s.power[k] += (l.power.x + l.power.y + l.power.z) / 3.0;
-            s.entries[k] += 1;
-            s.total += (l.power.x + l.power.y + l.power.z) / 3.0;
-        }
-        s.landed = (sequences.landed.x + sequences.landed.y + sequences.landed.z) / 3.0;
-        s.share = s.landed > 0.0 ? s.total / s.landed : 0.0;
-        return s;
     }
 
     std::vector<LampSide::LightMap> read_light_maps(const Carrier& carrier, const AssembledScene& scene,

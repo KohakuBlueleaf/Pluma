@@ -1,4 +1,4 @@
-// The lamp side of the back end on unified cells (docs/implementation.md 6.5, 6.6): the
+// The lamp side of the back end on unified cells (docs/implementation/solve.md 6.5, 6.6): the
 // right-hand side of the field equation, b = s_F + M_FR (I - M_RR)^-1 s_R: the field form of the
 // sources that have one (an area lamp, the sky) laid on their own exits, and the lines of the
 // sources that are rays (a point, a spot, a directional light: one pencil each). It reads only
@@ -234,17 +234,6 @@ namespace bolt {
         std::vector<Landing> landings;
         Colour landed{};
     };
-
-    // How the sequences read: the number of sequences, for each its landed power (the
-    // channels' mean) and the number of in-entries it reaches, and the share of all
-    // landed power that came through at least one ray line or turning pass.
-    struct SequenceSummary {
-        int sequences = 0;
-        std::vector<Real> power;
-        std::vector<int> entries;
-        Real total = 0.0, landed = 0.0, share = 0.0;
-    };
-    SequenceSummary summarize(const LampSequences& sequences);
 
     // The carrier of a cell's source light (6.6): every light is in exactly one carrier, so none
     // is counted twice, and every stage that touches it (the lamp side, the read) uses the same

@@ -1,4 +1,4 @@
-// What an entry cannot hold of the solved light (docs/implementation.md 6.2, 6.4): the
+// What an entry cannot hold of the solved light (docs/implementation/solve.md 6.2, 6.4): the
 // first difference in position and the distance in direction of the lights an entry is
 // made of, by global entry, as radiances. A once-after-solve service on the solution, the
 // assembly's neighbours and transport, and the KEPT blocks of the cells' operators.

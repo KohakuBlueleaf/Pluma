@@ -74,7 +74,7 @@ namespace bolt {
         Scene tex_base(int w, int h) {
             Kit k("tex_base");
             // The kit's factor is 1 (the colour is the texel). The stages' validity check
-            // (cells/ownership.cpp refuse_invalid) still refuses a rho of 1 and does not
+            // (triangles/pieces/ownership.cpp refuse_invalid) still refuses a rho of 1 and does not
             // take the product with the texture's largest texel, so the factor here is
             // 0.99 until it does.
             const Rgb one{0.99, 0.99, 0.99};

@@ -1,4 +1,4 @@
-// Check: the light that a medium emits reaches a surface once (docs/implementation.md 5.2, "The medium's emission";
+// Check: the light that a medium emits reaches a surface once (docs/implementation/unified_cell.md 5.2, "The medium's emission";
 // 7.1). A floor of albedo r beside a box of a medium that emits e and scatters nothing: the radiance of each point is
 // r / pi x the integral over the hemisphere of cos x e (1 - exp(-s l)), l the way through the box, by quadrature; and
 // the same with a lamp inside the medium, in one cell with it, which the reads connect to: a line that ends on the
@@ -12,7 +12,7 @@
 #include <vector>
 
 #include "bolt/backend/frame/frame.hpp"
-#include "bolt/backend/read/camera_read.hpp"
+#include "bolt/backend/read/camera/camera_read.hpp"
 #include "bolt/backend/read/front/complement_of.hpp"
 #include "bolt/backend/read/reader.hpp"
 #include "bolt/core/numerics.hpp"
@@ -160,7 +160,7 @@ namespace {
         for (const auto& [name, strategy] : readers) {
             inputs.complement = strategy == ReadStrategy::FLIGHT ? &complement : nullptr;
             Reader reader(frame.carrier(), inputs, options_of(strategy));
-            reader.build_gather(camera);
+            reader.prepare();
             const LookupPicture p = lookup_render(reader, frame.carrier(), camera, 1, REPETITIONS, PencilMode::RASTER);
             Real sum = 0;
             for (const Real v : p.mean) {

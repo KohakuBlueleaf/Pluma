@@ -5,7 +5,6 @@
 // cells; the empty space is the kind under test.
 #pragma once
 
-#include <cmath>
 #include <string>
 #include <vector>
 
@@ -34,20 +33,6 @@ namespace empty_check {
     struct Screen {
         Real x0 = -0.8, x1 = 0.8, y0 = 0.0, y1 = 1.0, z = 0.45;
     };
-
-    // Whether the segment from p along d (to infinity when length is infinite) crosses
-    // the screen's rectangle.
-    inline bool screen_blocks(const Screen& s, Vec3 p, Vec3 d, Real length) {
-        if (d.z == 0.0) {
-            return false;
-        }
-        const Real t = (s.z - p.z) / d.z;
-        if (!(t > 0.0 && t < length)) {
-            return false;
-        }
-        const Vec3 q = p + t * d;
-        return q.x >= s.x0 && q.x <= s.x1 && q.y >= s.y0 && q.y <= s.y1;
-    }
 
     // The sources of the checks, by name.
     //   point, spot, directional, disc, constant, map: one source each (the map holds one

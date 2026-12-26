@@ -1,4 +1,4 @@
-// The deferred correction of the field (docs/implementation.md 6, formulation 9.2's first-moment
+// The deferred correction of the field (docs/implementation/solve.md 6, formulation 9.2's first-moment
 // form), once after the first solve: a cell may give, as named products of its AFTER_SOLVE
 // callback, a correction to the field its solved light implies,
 //   `correction_private`  by private unknown of its first private set,
@@ -33,7 +33,6 @@ namespace bolt {
     FieldSolution corrected_solution(const std::vector<UnifiedCell>& cells, const Operators& ops,
                                      const AssembledScene& scene, const std::vector<Colour>& S,
                                      const std::vector<Colour>& laid_in, const SolveOptions& options,
-                                     const EntryRelation* relation, FieldSolution first, int order, StageCost* cost,
-                                     OutSlopes* accepted_slopes = nullptr);
+                                     const EntryRelation* relation, FieldSolution first, int order, StageCost* cost);
 
 }  // namespace bolt

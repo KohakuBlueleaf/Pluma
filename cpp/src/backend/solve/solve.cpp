@@ -313,7 +313,7 @@ namespace bolt {
             fs.in_field[k] = fs.xu[k] + laid_in[k];
         }
         // A relation line on IN is an internal transfer, not a second lamp source.
-        // Publish only OUT and private values in fs.u (docs/field_in.md).
+        // Publish only OUT and private values in fs.u (docs/implementation/field_in.md).
         if (relation) {
             for (const auto& entries : num.in_global) {
                 for (const int e : entries) {

@@ -1,4 +1,4 @@
-// Check: the furnace (docs/implementation.md 8). Scene 1's room with every surface
+// Check: the furnace (docs/implementation/truth.md 8). Scene 1's room with every surface
 // emitting Le = 1 and of albedo rho = 0.5, no panel; walks cut after N = walk_cut(rho).
 // (1) By the walk's own form of the direct light every path is Le (1 - rho^N) /
 //     (1 - rho), with no variance: every pixel of the control and of the traced
@@ -15,7 +15,7 @@
 //     standard errors of their pixel no more than one in a thousand, plus one.
 // (3) (1) again on the scenes sphere_tight, prism and ramp (regions that are not boxes)
 //     with every surface emitting Le and of albedo rho.
-// (4) The mirror furnace (docs/implementation.md 11): the scenes mirror_wall,
+// (4) The mirror furnace (docs/implementation/sharp_events.md 11): the scenes mirror_wall,
 //     mirror_box and mirror_tilt with every surface, diffuse or mirror, emitting Le and
 //     returning rho: by the walk's own form every pixel lies between the series cut at
 //     N and the uncut series (a path may pass more than N events, its sharp ones
@@ -57,8 +57,8 @@ namespace {
         return ok;
     }
 
-    // The control's walk ends by the roulette (docs/implementation.md 7): a pixel is a random number whose mean is the
-    // uncut series, so the picture's mean is judged against it within 4 standard errors.
+    // The control's walk ends by the roulette (docs/implementation/read.md 7): a pixel is a random number whose mean is
+    // the uncut series, so the picture's mean is judged against it within 4 standard errors.
     bool judge_mean(const char* what, const Rendering& r, Real exact) {
         const means::PictureMean m = means::picture_mean(r);
         const bool ok = std::abs(m.mean - exact) <= 4.0 * m.error;

@@ -1,5 +1,5 @@
 // Check: the control (path tracing over the scene's triangles) with smooth dielectrics
-// (docs/implementation.md 13.2).
+// (docs/implementation/materials.md 13.2).
 // (1) glass_furnace and glass_slab_furnace: a room whose every surface emits 1 and reflects
 //     nothing, with a clear glass ball, or a slab of attenuating glass. At every pixel the ball covers a line that
 //     enters leaves, whatever its internal reflections, and the factors of the index

@@ -1,4 +1,4 @@
-// The shading normal a normal map gives at a hit (docs/implementation.md 13.7), as pure
+// The shading normal a normal map gives at a hit (docs/implementation/materials.md 13.7), as pure
 // functions of the normal before the map, the triangle's tangent data and the texel. What
 // follows from the normal is the law of 13.4, unchanged: no cell, no scene, no tracer.
 #pragma once

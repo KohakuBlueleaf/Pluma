@@ -1,4 +1,4 @@
-// Check: the frosted dielectric's law (docs/implementation.md 13.3) as pure functions, on
+// Check: the frosted dielectric's law (docs/implementation/materials.md 13.3) as pure functions, on
 // a body of index 1.5 and base colour 1 (the law then loses nothing but the microfacets'
 // shadowing), for a viewer outside and a viewer inside.
 // (1) Reciprocity in the form that carries radiance, f(wo, wi) / n_o^2 = f(wi, wo) / n_t^2

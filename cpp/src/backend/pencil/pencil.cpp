@@ -53,12 +53,6 @@ namespace bolt {
         return normalize(raw_direction(a, b));
     }
 
-    Real PencilView::half_diagonal() const {
-        const Real x = length(ax) * half_a();
-        const Real y = length(ay) * half_b();
-        return std::sqrt(x * x + y * y);
-    }
-
     Real PencilView::measure(int i, int j) const {
         // The cell cut to the face.
         const Real a = coord_a(i), b = coord_b(j);
@@ -89,16 +83,6 @@ namespace bolt {
         Pencil p;
         p.views.push_back(
             frustum(camera.position, camera.forward, camera.up, tan_x, tan_y, camera.width, camera.height));
-        return p;
-    }
-
-    Pencil perspective_pencil(Vec3 origin, Vec3 forward, Vec3 up, Real fov_x_degrees, int width, int height) {
-        require(fov_x_degrees > 0.0 && fov_x_degrees < 180.0,
-                "pencil: a frustum's field of view lies in (0, 180) degrees");
-        const Real tan_x = std::tan(0.5 * fov_x_degrees * PI / 180.0);
-        const Real tan_y = tan_x * static_cast<Real>(height) / static_cast<Real>(width);
-        Pencil p;
-        p.views.push_back(frustum(origin, forward, up, tan_x, tan_y, width, height));
         return p;
     }
 

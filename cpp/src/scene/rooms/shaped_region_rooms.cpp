@@ -1,4 +1,4 @@
-// The scenes whose regions are not boxes (docs/implementation.md 1.1).
+// The scenes whose regions are not boxes (docs/implementation/scene.md 1.1).
 #include "bolt/scene/scenes.hpp"
 #include "bolt/material/dielectric.hpp"
 #include "bolt/material/gltf.hpp"

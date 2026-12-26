@@ -44,7 +44,7 @@
 #include "bolt/backend/lamp/lamp_side.hpp"
 #include "bolt/frontend/handmade/arrangements.hpp"
 #include "bolt/io/npy.hpp"
-#include "bolt/backend/read/compare.hpp"
+#include "bolt/backend/read/camera/compare.hpp"
 #include "bolt/backend/read/reader.hpp"
 #include "../../common/arguments.hpp"
 #include "../../common/entry.hpp"

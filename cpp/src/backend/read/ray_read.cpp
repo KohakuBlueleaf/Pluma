@@ -6,7 +6,7 @@
 
 #include <omp.h>
 
-#include "bolt/backend/read/picture.hpp"
+#include "bolt/backend/read/camera/picture.hpp"
 
 namespace bolt {
 

@@ -1,5 +1,5 @@
-// Property: a rigid motion moves nothing (docs/implementation.md 9, interface). A configuration scaled by 10, turned
-// by 37 degrees and moved has the same pieces (areas scaled), entries and hand-over, vertex by vertex in the
+// Property: a rigid motion moves nothing (docs/implementation/checks.md 9, interface). A configuration scaled by 10,
+// turned by 37 degrees and moved has the same pieces (areas scaled), entries and hand-over, vertex by vertex in the
 // canonical form; and the same scene given as cells each in its own frame with its own rigid placement has the
 // scene's pieces and hand-over. Each line says the configuration, what was measured (the worst differences),
 // the theoretical value (0: nothing moves) and the error; nothing is judged.

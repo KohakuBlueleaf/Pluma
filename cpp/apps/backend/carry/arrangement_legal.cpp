@@ -1,4 +1,4 @@
-// The legality of every cell of a hand-written arrangement (docs/implementation.md
+// The legality of every cell of a hand-written arrangement (docs/implementation/unified_cell.md
 // 5.1, legal()): the cells as the arrangement gives them, on their own entries, each
 // with the rows of legal() (non_negative, column_sums, reciprocity, linearity,
 // both_parts, emission_in_source, premise rows). The empty space has no region and no

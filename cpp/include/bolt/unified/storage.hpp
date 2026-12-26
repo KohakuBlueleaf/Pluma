@@ -1,4 +1,4 @@
-// The storage formats of a field block (docs/implementation.md 5.1): conversions
+// The storage formats of a field block (docs/implementation/unified_cell.md 5.1): conversions
 // between the sparse table, the regrouped dense blocks and the low rank blocks, which
 // are modes side by side of one structure, and what each costs. The groups are the
 // cell's entries' groups: a column group is the in-entries of one piece, a row group
@@ -61,17 +61,5 @@ namespace bolt {
         long multiply_adds = 0;
     };
     BlockCost cost_of(const Block& block);
-
-    // The sum of cost_of over the part's blocks that go from IN or PRIVATE to OUT or
-    // PRIVATE (a read's rows are not applied).
-    BlockCost cost_of(const FieldPart& part);
-
-    // For a LOW_RANK block: the rank of each pair of groups kept as a factor pair, and
-    // the number of pairs kept dense; for the evidence on which pairs are low rank.
-    struct RankHistogram {
-        std::vector<int> ranks;
-        long dense_pairs = 0;
-    };
-    RankHistogram ranks_of(const Block& block);
 
 }  // namespace bolt

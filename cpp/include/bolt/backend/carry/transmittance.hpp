@@ -1,5 +1,5 @@
 // The transmittance of a straight segment through the cells it crosses (docs/
-// implementation.md 5.1, the connection's visibility): what a connection from an event
+// implementation/unified_cell.md 5.1, the connection's visibility): what a connection from an event
 // to a point of a source multiplies its value by.
 #pragma once
 

@@ -1,4 +1,4 @@
-// A scene moved, turned and scaled as a whole (docs/implementation.md 10).
+// A scene moved, turned and scaled as a whole (docs/implementation/scenes.md 10).
 #include "bolt/scene/scenes.hpp"
 #include "bolt/material/dielectric.hpp"
 #include "bolt/material/gltf.hpp"

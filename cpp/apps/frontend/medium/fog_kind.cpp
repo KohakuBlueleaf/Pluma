@@ -1,5 +1,5 @@
 // The medium kind of cell in the room under the lamp, against its references
-// (docs/implementation.md 13): the rays-only picture of the arrangement (the room of the
+// (docs/implementation/materials.md 13): the rays-only picture of the arrangement (the room of the
 // hand-written cells with a medium cell in place of the box of fog) against the reference
 // path tracer's picture of the scene fog with the same medium, by blocks with standard
 // errors; with g = 0 also against the hand-written scattering box's picture (the same
@@ -29,7 +29,7 @@
 #include "bolt/backend/carry/walk.hpp"
 #include "bolt/backend/frame/cost.hpp"
 #include "bolt/backend/frame/frame.hpp"
-#include "bolt/backend/read/compare.hpp"
+#include "bolt/backend/read/camera/compare.hpp"
 #include "bolt/backend/read/reader.hpp"
 #include "bolt/core/numerics.hpp"
 #include "bolt/pathtracer/control.hpp"

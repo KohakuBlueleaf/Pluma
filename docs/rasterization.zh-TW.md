@@ -150,7 +150,7 @@ for s in $scenes; do run "$s" rank; done
 for s in two_lamps blog_bleed blog_ladder; do run "$s" gather gather=raster gk=4 reps=1; done
 ```
 
-讀 `QUERY_COUNTS` 時按 `stage` 和 `kind` 分組；省略的全零組按零處理。`compare=1` 額外建一份圖，只用於查核，勿把 `diagnostics` 算入主圖。`RASTER_COUNTS` 的 `tested` 與 `face_tested` 分別屬內容和格面。第 4 節最後一欄只用 `stage=gather_build` 的 `tested`。其他欄位見 [實作文件](implementation.md) 的 *Work at the query site*。
+讀 `QUERY_COUNTS` 時按 `stage` 和 `kind` 分組；省略的全零組按零處理。`compare=1` 額外建一份圖，只用於查核，勿把 `diagnostics` 算入主圖。`RASTER_COUNTS` 的 `tested` 與 `face_tested` 分別屬內容和格面。第 4 節最後一欄只用 `stage=gather_build` 的 `tested`。其他欄位見 [實作文件](implementation/solve.md) 第 6 節的 *Work at the query site*。
 
 ## 7. 工程對照：哪些工作已經移走？
 

@@ -1,6 +1,6 @@
 // The normals a surface point with a shading normal (vertex normals or a normal map) gives its lobes
-// (docs/implementation.md 13.4), as pure functions of the geometric normal, the interpolated normal and the viewer's
-// direction.
+// (docs/implementation/materials.md 13.4), as pure functions of the geometric normal, the interpolated normal and the
+// viewer's direction.
 #pragma once
 
 #include "bolt/core/frame.hpp"
@@ -25,7 +25,7 @@ namespace bolt {
 
     // The normal n (unit, above n_g and with wo above it) raised until the reflection of wo
     // about it lies at least t = min(0.9 wo.n_g, 0.01) above the geometric surface
-    // (docs/implementation.md 13.4); n itself where it already does.
+    // (docs/implementation/materials.md 13.4); n itself where it already does.
     Vec3 raised_normal(Vec3 n_g, Vec3 n, Vec3 wo);
 
     // True if the direction w leaves on the side of the geometric surface the lobe

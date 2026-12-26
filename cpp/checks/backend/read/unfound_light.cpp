@@ -13,10 +13,10 @@
 #include <memory>
 #include <vector>
 
-#include "bolt/backend/carry/unfound_light.hpp"
+#include "bolt/backend/carry/unfound/unfound_light.hpp"
 #include "bolt/backend/frame/frame.hpp"
 #include "bolt/backend/lamp/turning_sheets.hpp"
-#include "bolt/backend/read/camera_read.hpp"
+#include "bolt/backend/read/camera/camera_read.hpp"
 #include "bolt/backend/read/reader.hpp"
 #include "bolt/core/numerics.hpp"
 #include "bolt/frontend/triangles/scene_unified.hpp"
@@ -252,7 +252,7 @@ namespace {
         o.max_steps = STEPS;
         o.stream = STREAM;
         Reader reader(frame.carrier(), inputs, o);
-        reader.build_gather(camera);
+        reader.prepare();
         const LookupPicture p = lookup_render(reader, frame.carrier(), camera, 1, 1, PencilMode::RASTER);
         const Camera& eye = scene.camera;
         Real got = 0, want = 0;

@@ -8,7 +8,7 @@
 #include <vector>
 
 #include "bolt/backend/assembly/assembled.hpp"
-#include "bolt/backend/carry/unfound_beam.hpp"
+#include "bolt/backend/carry/unfound/unfound_beam.hpp"
 #include "bolt/backend/gaze/drive.hpp"
 #include "bolt/backend/gaze/lit_region.hpp"
 #include "bolt/backend/lamp/piece_scale.hpp"
@@ -73,7 +73,7 @@ namespace bolt::gaze {
         // through one is answered as the frame's own lines were.
         std::vector<std::pair<int, UnifiedCell>> passed;
         // Of a frame made with GazeCounts::history: the scattered light by patch, for the Flight read
-        // (docs/implementation.md 6); else no cells.
+        // (docs/implementation/readers.md 7.1); else no cells.
         front::Complement complement;
     };
     Handed hand_to_read(World& world, const Frame& frame);
@@ -88,9 +88,9 @@ namespace bolt::gaze {
     // same formula.
     front::ScatteredBefore scattered_before(World& world, const Region& region);
 
-    // The light no line of a read finds (carry/unfound.hpp), of the cells in the solve where a line of the measurement
-    // has a broad event, as the frame's own lines brought it; null where there is none. `carrier`: the read's, with the
-    // cells of Handed::bound.
+    // The light no line of a read finds (carry/unfound/unfound.hpp), of the cells in the solve where a line of the
+    // measurement has a broad event, as the frame's own lines brought it; null where there is none. `carrier`: the
+    // read's, with the cells of Handed::bound.
     std::unique_ptr<Unfound> unfound_light(const Carrier& carrier, const Handed& handed, const Frame& frame);
     // The same as it was laid, in the numbering of the cells handed; it needs no solution.
     UnfoundDeposits unfound_deposits(const Carrier& carrier, const Handed& handed, const Frame& frame);

@@ -44,44 +44,4 @@ namespace bolt {
         }
     }
 
-    std::string unread_materials(const Scene& s, bool reads_opacity, bool reads_coat, bool reads_normal) {
-        std::string opacity, coat, normal;
-        for (std::size_t k = 0; k < s.materials.size(); ++k) {
-            // Only a material a triangle uses can be met.
-            bool used = false;
-            for (const Triangle& t : s.triangles) {
-                if (static_cast<std::size_t>(t.material) == k) {
-                    used = true;
-                    break;
-                }
-            }
-            if (!used) {
-                continue;
-            }
-            if (!reads_opacity && s.materials[k].opacity.partial()) {
-                opacity += (opacity.empty() ? "" : ", ") + std::to_string(k);
-            }
-            if (!reads_coat && s.materials[k].coat.present()) {
-                coat += (coat.empty() ? "" : ", ") + std::to_string(k);
-            }
-            if (!reads_normal && s.materials[k].normal.present()) {
-                normal += (normal.empty() ? "" : ", ") + std::to_string(k);
-            }
-        }
-        std::string what;
-        if (!opacity.empty()) {
-            what += "materials " + opacity + " have an alpha mode MASK or BLEND";
-        }
-        if (!coat.empty()) {
-            what += (what.empty() ? "" : ", ") + std::string("materials ") + coat + " a clear coat";
-        }
-        if (!normal.empty()) {
-            what += (what.empty() ? "" : ", ") + std::string("materials ") + normal + " a normal texture";
-        }
-        if (what.empty()) {
-            return "";
-        }
-        return "scene " + s.name + ": " + what + ": not read yet by this stage";
-    }
-
 }  // namespace bolt

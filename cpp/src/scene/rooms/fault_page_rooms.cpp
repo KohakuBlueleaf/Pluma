@@ -1,4 +1,4 @@
-// The fault page's second group of scenes (docs/implementation.md 10.1): a glint, a patch of light, coloured
+// The fault page's second group of scenes (docs/implementation/scenes.md 10.1): a glint, a patch of light, coloured
 // balls close to a wall.
 #include "bolt/scene/scenes.hpp"
 #include "bolt/material/dielectric.hpp"

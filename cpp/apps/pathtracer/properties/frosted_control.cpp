@@ -1,4 +1,4 @@
-// Check: the control with frosted dielectrics (docs/implementation.md 13.3).
+// Check: the control with frosted dielectrics (docs/implementation/materials.md 13.3).
 // (1) frosted_furnace: a room whose every surface emits 1 and reflects nothing and a ball of
 //     frosted glass (index 1.5, base colour 0.9), at the pixels where the ball's facet is met
 //     at a cosine of 0.5 or more. Roughness 0.02, 0.05 and 0.1: the law tends to the smooth

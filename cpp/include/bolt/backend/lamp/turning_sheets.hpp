@@ -1,12 +1,12 @@
 // The sources without extent as lattices over the cells that turn light, for the light no line of a read finds behind
-// a full solve (carry/unfound_light.hpp).
+// a full solve (carry/unfound/unfound_light.hpp).
 #pragma once
 
 #include <cstdint>
 #include <vector>
 
 #include "bolt/backend/carry/carrier.hpp"
-#include "bolt/backend/carry/unfound_light.hpp"
+#include "bolt/backend/carry/unfound/unfound_light.hpp"
 
 namespace bolt {
 

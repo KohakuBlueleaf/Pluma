@@ -1,5 +1,5 @@
 // The direct light of the sources that declare a pencil, read from the lamp end's visibility
-// maps (docs/implementation.md 7.1, 7.2): at an event the kernel toward the source, the source's
+// maps (docs/implementation/read.md 7.1, 7.2): at an event the kernel toward the source, the source's
 // declared strength and law, and the map's seen or hidden at the event's point, exact edges and
 // no line (a point the map is not sure of is resolved by one line of the general path, the
 // look-up's own rule). The same integral as a connection's, the map in the place of the segment's
@@ -18,12 +18,12 @@
 #include "bolt/backend/carry/carrier.hpp"
 #include "bolt/backend/pencil/lookup.hpp"
 #include "bolt/backend/read/inputs.hpp"
-#include "bolt/backend/read/sky_certificate.hpp"
+#include "bolt/backend/read/sky/sky_certificate.hpp"
 #include "bolt/backend/read/stats.hpp"
 
 namespace bolt {
 
-    // THE DIRECT TERM OF AN AREA LAMP (docs/implementation.md 7.1, "the direct term of an area lamp").
+    // THE DIRECT TERM OF AN AREA LAMP (docs/implementation/read.md 7.1, "the direct term of an area lamp").
     // The lamp's light at a pushed event x is a sum over the lamp's own bins (one pencil and one
     // visibility map a bin, at the bin's centre y_k, the bin of the area a_k):
     //     E(x) = sum_k L_k G(x, y_k) a_k v_k(x),

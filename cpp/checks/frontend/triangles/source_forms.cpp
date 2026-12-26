@@ -1,4 +1,4 @@
-// Check: a source's light is the same amount in every form its cell gives (docs/implementation.md 5.1): the power it
+// Check: a source's light is the same amount in every form its cell gives (docs/implementation/unified_cell.md 5.1): the power it
 // states (SourceBounds::power), the light of its own lines (Source::emit) and, where the cell gives one, its form on
 // the entries (Callbacks::express_source), each against the closed form: pi x radiance x area x sides x coverage, 4 pi
 // j V for a volume. And what leaves the cell by the form on entries, after what the cell takes of it, against what

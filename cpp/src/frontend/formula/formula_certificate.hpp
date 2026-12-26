@@ -1,5 +1,5 @@
-// The certificate of a diffuse surface point (Ability::DIFFUSE_SURFACE_POINT, docs/implementation.md 5.1 and the
-// kind's section): which events of the formula kind's content are one opaque Lambert surface by the field and
+// The certificate of a diffuse surface point (Ability::DIFFUSE_SURFACE_POINT, docs/implementation/unified_cell.md 5.1
+// and the kind's section): which events of the formula kind's content are one opaque Lambert surface by the field and
 // nothing else, decided by the kind's own material record and the patches it made, and the account of the
 // decision (`breport`). Private to the kind.
 #pragma once

@@ -33,8 +33,9 @@ namespace bolt::gaze {
     };
 
     // What a read that measures a part of the light again finds of it (docs/gaze.md 11): by a connection to its source,
-    // by a line that some event turned, or not at all; the last had a broad event, or is unfound (carry/unfound.hpp),
-    // of which the solve's own unknowns hold nothing: SOLVED is the count of the classes they hold.
+    // by a line that some event turned, or not at all; the last had a broad event, or is unfound
+    // (carry/unfound/unfound.hpp), of which the solve's own unknowns hold nothing: SOLVED is the count of the classes
+    // they hold.
     enum History { DIRECT, TURNED, SCATTERED, UNFOUND, HISTORIES, SOLVED = UNFOUND };
 
     // The sky in a look: a direction of the entry's square, in the world, and the measure of its

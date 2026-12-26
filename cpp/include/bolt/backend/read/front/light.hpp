@@ -9,7 +9,7 @@
 
 #include "bolt/backend/read/front/control.hpp"
 #include "bolt/backend/read/front/record.hpp"
-#include "bolt/backend/read/line_answer.hpp"
+#include "bolt/backend/read/camera/line_answer.hpp"
 #include "bolt/backend/read/reader.hpp"
 #include "bolt/backend/read/reconstruct.hpp"
 

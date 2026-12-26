@@ -19,11 +19,11 @@
 #include <vector>
 
 #include "../in_parallel.hpp"
-#include "world_asset.hpp"
-#include "world_divide.hpp"
-#include "world_entries.hpp"
-#include "world_sky.hpp"
-#include "world_space.hpp"
+#include "asset/world_asset.hpp"
+#include "space/world_divide.hpp"
+#include "asset/world_entries.hpp"
+#include "space/world_sky.hpp"
+#include "space/world_space.hpp"
 #include "world_store.hpp"
 
 namespace bolt::gaze {

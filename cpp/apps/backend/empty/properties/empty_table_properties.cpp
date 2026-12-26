@@ -1,6 +1,6 @@
-// Property: the empty space's table (docs/implementation.md 4, the table by nodes). The table G[e <- o] says, for
-// each out-entry o of an exposed part, the share of its flux that lands on each in-entry e, and the sink. Each line
-// below says the configuration, what was measured, the theoretical value and the error; nothing is judged.
+// Property: the empty space's table (docs/implementation/empty_space.md 4, the table by nodes). The table G[e <- o]
+// says, for each out-entry o of an exposed part, the share of its flux that lands on each in-entry e, and the sink.
+// Each line below says the configuration, what was measured, the theoretical value and the error; nothing is judged.
 //   - the column of every exposed out-entry plus its sink is 1 (energy: nothing is made or lost);
 //   - the weighted reciprocity of the geometry, sum |G nu - G' nu'| / sum G nu, is 0, and the table's own value falls
 //     as the nodes are refined (the parameter c of empty_table(itf, s, c): a node is divided until the landing of

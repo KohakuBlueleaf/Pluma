@@ -12,7 +12,7 @@ add_compile_options(-Wall -Wextra -Wpedantic)
 find_package(OpenMP REQUIRED)
 enable_testing()
 
-# The one real type (docs/implementation.md 0.1) is the user's choice at start-up. Single
+# The one real type (docs/implementation/rules.md 0.1) is the user's choice at start-up. Single
 # precision is the type of use: every library is built from the same source with the
 # suffix _fp32 (BOLT_REAL=float), every program NAME is built as NAME.fp32, and NAME
 # itself is a launcher that reads --dtype=fp32|fp64 (default fp32) and runs the sibling.
@@ -24,7 +24,7 @@ option(BOLT_RESEARCH_FP64 "Also build the double-precision programs, the propert
 option(BOLT_RASTER_CONSTRUCTION "Project construction queries in bundles where supported" OFF)
 # Only the construction sites select a geometry implementation. The reader is independent.
 set_property(SOURCE src/backend/empty/table.cpp src/backend/frame/frame.cpp
-                    src/backend/lamp/lamp_side.cpp src/frontend/formula/formula_tau.cpp
+                    src/backend/lamp/lamp_side.cpp src/frontend/formula/lines/entry_lines.cpp
              APPEND PROPERTY COMPILE_DEFINITIONS BOLT_RASTER_CONSTRUCTION=$<BOOL:${BOLT_RASTER_CONSTRUCTION}>)
 set(BOLT_TYPES fp32)
 if(BOLT_RESEARCH_FP64)

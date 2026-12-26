@@ -1,5 +1,5 @@
 // The keyed numbers of the read's lines and the lattices they shift: what each number decides, the points of a
-// lattice on the unit square (docs/implementation.md 7.1). One definition for every walk of the read.
+// lattice on the unit square (docs/implementation/read.md 7.1). One definition for every walk of the read.
 #pragma once
 
 #include <algorithm>

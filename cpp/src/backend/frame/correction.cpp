@@ -15,10 +15,7 @@ namespace bolt {
     FieldSolution corrected_solution(const std::vector<UnifiedCell>& cells, const Operators& ops,
                                      const AssembledScene& scene, const std::vector<Colour>& S,
                                      const std::vector<Colour>& laid_in, const SolveOptions& options,
-                                     const EntryRelation* relation, FieldSolution first, int order, StageCost* cost,
-                                     OutSlopes* accepted_slopes) {
-        if (accepted_slopes)
-            accepted_slopes->clear();
+                                     const EntryRelation* relation, FieldSolution first, int order, StageCost* cost) {
         const auto t0 = std::chrono::steady_clock::now();
         const EntryNumbering& num = scene.numbering;
         FieldSolution solution = std::move(first);
@@ -44,7 +41,6 @@ namespace bolt {
             const bool split_source = !solution.first_in.empty();
             std::vector<Colour> d_in(split_source ? S.size() : 0), d_out(d_in.size());
             BoundaryCorrection boundary;
-            OutSlopes trial_slopes;
             Colour vacuum{};
             values = 0;
             // The empty space's table at second order (section 4): from the solved out-flux the flux
@@ -57,15 +53,14 @@ namespace bolt {
                 for (std::size_t e = 0; e < ne; ++e) {
                     flux[e] = {solution.u[e].x, solution.u[e].y, solution.u[e].z};
                 }
-                const std::vector<std::array<Real, 3>> c = second_order_correction(
-                    scene.faces, scene.table, flux, &dark, &boundary, accepted_slopes ? &trial_slopes : nullptr);
+                const std::vector<std::array<Real, 3>> c =
+                    second_order_correction(scene.faces, scene.table, flux, &dark, &boundary);
                 if (split_source) {
                     for (size_t e = 0; e < ne; e++)
                         for (int ch = 0; ch < 3; ch++)
                             flux[e][ch] -= solution.first_out[e][ch];
                     BoundaryCorrection discard;
-                    const auto residual =
-                        second_order_correction(scene.faces, scene.table, flux, &dark, &discard, nullptr);
+                    const auto residual = second_order_correction(scene.faces, scene.table, flux, &dark, &discard);
                     for (size_t e = 0; e < ne; e++)
                         d_in[e] = {c[e][0] - residual[e][0], c[e][1] - residual[e][1], c[e][2] - residual[e][2]};
                 }
@@ -210,10 +205,6 @@ namespace bolt {
             candidate.ledger.vacuum_deposit = vacuum;
             candidate.ledger.sink_moment = rgb(boundary.sink);
             candidate.ledger.lost_moment = rgb(boundary.lost);
-            // These are the derivatives that supplied this candidate, not derivatives
-            // reconstructed from it. A rejected trial must leave the prior pair intact.
-            if (accepted_slopes)
-                *accepted_slopes = std::move(trial_slopes);
             solution = std::move(candidate);
             ++accepted;
         }

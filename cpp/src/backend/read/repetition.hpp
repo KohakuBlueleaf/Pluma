@@ -5,7 +5,7 @@
 #include <algorithm>
 #include <cmath>
 
-#include "bolt/backend/read/camera_read.hpp"
+#include "bolt/backend/read/camera/camera_read.hpp"
 
 namespace bolt {
 

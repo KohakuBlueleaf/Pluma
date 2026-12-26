@@ -1,11 +1,11 @@
-// Property: what groups of neighbouring camera events know of the lamps (docs/implementation.md 7.1, "What neighbours
-// know of a lamp") held against lines of sight. The camera's lines of a scene land, their events are put into groups,
-// and each claim of a group and a lamp is asked by `lines` lines from events of the group to points the lamp proposes.
-// A lamp that is claimed whole and has a line that is stopped, or claimed hidden and has one that is not, is a false
-// claim; both counts are to be 0. Of the pairs nothing is claimed of it is printed how many had every line stopped, or
-// none. The parts of the sky and a sun are held in the same way. With `tell=1` each line that contradicts a claim is
-// printed. (SCENE*F is the scene F times as large.) Usage: known_lamps SCENE WIDTH HEIGHT [tile=8] [lines=64]
-// [spent=16] [skyside=16] [tell=0]
+// Property: what groups of neighbouring camera events know of the lamps (docs/implementation/readers.md 7.1, "What
+// neighbours know of a lamp") held against lines of sight. The camera's lines of a scene land, their events are put
+// into groups, and each claim of a group and a lamp is asked by `lines` lines from events of the group to points the
+// lamp proposes. A lamp that is claimed whole and has a line that is stopped, or claimed hidden and has one that is
+// not, is a false claim; both counts are to be 0. Of the pairs nothing is claimed of it is printed how many had every
+// line stopped, or none. The parts of the sky and a sun are held in the same way. With `tell=1` each line that
+// contradicts a claim is printed. (SCENE*F is the scene F times as large.) Usage: known_lamps SCENE WIDTH HEIGHT
+// [tile=8] [lines=64] [spent=16] [skyside=16] [tell=0]
 #include <algorithm>
 #include <array>
 #include <cstdio>
@@ -19,7 +19,7 @@
 #include "../../../common/read_keys.hpp"
 #include "bolt/backend/carry/transmittance.hpp"
 #include "bolt/backend/read/ray_read.hpp"
-#include "bolt/backend/read/picture.hpp"
+#include "bolt/backend/read/camera/picture.hpp"
 #include "bolt/core/keyed.hpp"
 #include "bolt/core/numerics.hpp"
 #include "bolt/frontend/triangles/scene_unified.hpp"

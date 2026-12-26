@@ -1,6 +1,6 @@
 // The reference of a scene, stored once on disk: every crossing of a region's face by the
-// cell-free particles (read/particles.hpp), in 32-bit reals, and any tally of them made
-// afterwards by reading the file through (docs/implementation.md 8). The store is
+// cell-free particles (pathtracer/particles.hpp), in 32-bit reals, and any tally of them made
+// afterwards by reading the file through (docs/implementation/truth.md 8). The store is
 // independent of the bins: nothing of n, K or a cutting is in it.
 //
 // The file: a header (the magic BOLTREF1, the record's size, the number of regions, the
@@ -50,7 +50,6 @@ namespace bolt {
     // would give for it: the live particles as the store reads.
     StoredCrossing to_stored(const Crossing& c);
     Crossing from_stored(const StoredCrossing& s);
-    Crossing quantised(const Crossing& c);
 
     // A digest of the scene's regions (their planes), triangles (corners, material) and
     // materials (emission and colours), by the values as 32-bit reals: another scene or
@@ -103,7 +102,6 @@ namespace bolt {
         ~ReferenceReader();
         ReferenceReader(const ReferenceReader&) = delete;
         ReferenceReader& operator=(const ReferenceReader&) = delete;
-        const std::string& scene_name() const;
         // Throws std::invalid_argument with a sentence if the store is of another scene or
         // another build of the scene (its digest, its counts of regions and triangles).
         void require_scene(const Scene& scene) const;

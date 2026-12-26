@@ -1,4 +1,4 @@
-// The parts the room scenes are built from (docs/implementation.md 10): their definitions.
+// The parts the room scenes are built from (docs/implementation/scenes.md 10): their definitions.
 #include "bolt/scene/scenes.hpp"
 #include "bolt/material/dielectric.hpp"
 #include "bolt/material/gltf.hpp"

@@ -1,7 +1,7 @@
-// The reference with the caustic's truth (docs/implementation.md 11): the traced
+// The reference with the caustic's truth (docs/implementation/sharp_events.md 11): the traced
 // estimator without the family F where its vertex is seen directly (Count
 // WITHOUT_FAMILY_DIRECT), plus F there by light tracing connected to the pinhole
-// (read/caustic.hpp). The error picture adds the two parts' variances (the
+// (pathtracer/caustic.hpp). The error picture adds the two parts' variances (the
 // estimator's from its samples, the particles' from their batches).
 // Usage: render_reference_caustic [--numerics=FILE] SCENE WIDTH HEIGHT SAMPLES
 // PARTICLES (writes out/SCENE_caustic_<SAMPLES>_<PARTICLES>.{npy,ppm,numerics},

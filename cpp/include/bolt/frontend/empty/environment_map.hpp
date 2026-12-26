@@ -1,4 +1,4 @@
-// An environment map (docs/implementation.md 4.1): the radiance that reaches the scene
+// An environment map (docs/implementation/empty_space.md 4.1): the radiance that reaches the scene
 // from every direction, given as a table by direction and held as it is given: one
 // radiance a pixel, constant over the pixel's solid angle. Looking up a direction and
 // drawing one by the table's own luminance are the same function of the same pixels, so
@@ -52,7 +52,6 @@ namespace bolt {
         // The integral of the radiance over the sphere of directions, a channel each
         // (exact for the table), and the integral of the luminance.
         Colour integral() const { return integral_; }
-        Real luminance_integral() const { return luminance_integral_; }
 
         int width() const { return width_; }
         int height() const { return height_; }

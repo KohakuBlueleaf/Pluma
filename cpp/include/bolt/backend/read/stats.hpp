@@ -1,13 +1,12 @@
-// What a read counted (docs/implementation.md 7.1): the work of a picture, by kind.
+// What a read counted (docs/implementation/read.md 7.1): the work of a picture, by kind.
 #pragma once
 
 #include <algorithm>
 #include <vector>
 
 #include "bolt/core/colour.hpp"
-#include "bolt/backend/read/observation_cost.hpp"
 #include "bolt/backend/read/own_shadow_counts.hpp"
-#include "bolt/backend/read/sky_counts.hpp"
+#include "bolt/backend/read/sky/sky_counts.hpp"
 #include "bolt/core/real.hpp"
 
 namespace bolt {
@@ -31,7 +30,7 @@ namespace bolt {
         long long angular_events = 0, angular_pilots = 0, angular_domains = 0, angular_lines = 0;
         long long angular_masses = 0, angular_splits = 0, angular_pairs = 0, angular_prepares = 0;
         long long angular_products = 0, angular_projected = 0, angular_edges = 0, angular_cuts = 0;
-        // Dispatch counts, not candidate draws, cell visits or fragment lookups.
+        // Dispatch counts, not candidate draws, or cell visits.
         long long primary_walks = 0, outgoing_walks = 0, bare_walks = 0;
         long long bin_visibility = 0, medium_probes = 0, area_draws = 0;
         long long read_launches() const {
@@ -44,8 +43,6 @@ namespace bolt {
         long reads = 0, refused = 0, unreadable = 0;
         // Camera lines that reached a cell with no ray part and read its out-field.
         long table_reads = 0;
-        // Events whose row was taken (the cell's mode ROW) instead of the lattice.
-        long row_reads = 0;
         // Connections made and those blocked (transmittance 0).
         long connections = 0, blocked = 0;
         // The lamps taken by place (ReadOptions::lamp_draws): draws, near lamps taken for themselves, boxes tested.
@@ -103,28 +100,24 @@ namespace bolt {
         // and were walked from the camera; lines the sharp chains went on as; the maps' answers
         // (asked, seen, hidden, not sure and resolved by a line of the general path).
         long lookup_events = 0, fallback_events = 0, row_entries = 0;
-        // Counts per primary sample, separate from event/row fallback.
-        long observation_candidates = 0, observation_used = 0, observation_fallback = 0;
-        ObservationQuery observation_query;
         // Camera samples, including subpixels. A pilot is work, not another observation.
         OpCount spatial_queries = 0, spatial_pilots = 0, spatial_field = 0, spatial_mixed = 0, spatial_rejected = 0;
         OpCount spatial_links = 0, spatial_nodes = 0, spatial_rotations = 0, spatial_operations = 0;
         long arrival_map = 0;
         // What the read could not read and did not say before: rows of answers that are not an event
         // (a medium's in-scatter along a segment) taken, row items whose product the solution does not
-        // hold, camera or reader lines that reached a cell with no ray part at a point no out-entry holds,
-        // and fragments whose run did not return an event at their own surface (never followed on).
+        // hold, camera or reader lines that reached a cell with no ray part at a point no out-entry holds.
         // Pixels that asked cells which light passes in part by a bundle of lines (docs/read_halves.md 4c), the cells
         // they asked, the most by one pixel, and the answers.
         long cut_pixels = 0, cut_cells = 0, cut_most = 0, cut_answers = 0;
-        long segment_rows = 0, row_item_missing = 0, face_unheld = 0, gather_missed = 0;
+        long segment_rows = 0, row_item_missing = 0, face_unheld = 0;
         // Rows of camera events read on the light their lines cannot find (ReadInputs::unfound).
         long unfound_rows = 0;
         // Events (and faces of cells with no ray part) that were to be read from the field in a cell whose light the
         // solution does not hold (ReadInputs::known).
         long unknown_events = 0;
         // Lines that ended on a cell with no ray part (or that gives the field only) with the read of its exit:
-        // such a cell cannot be pushed through, its region is its visibility (implementation 7.1).
+        // such a cell cannot be pushed through, its region is its visibility (docs/implementation/read.md 7.1).
         long field_only_ends = 0;
         long walked_from_camera = 0, chain_lines = 0;
         long map_asked = 0, map_seen = 0, map_hidden = 0, map_unsure = 0;
@@ -146,31 +139,6 @@ namespace bolt {
         OwnShadowCounts own_shadow;
         // The not sure look-ups by reason (the order of Unsure in pencil/lookup.hpp).
         std::vector<long> map_reasons;
-        // The gather (7.1): raster cells made (nodes x cells), fragments kept, fragment answers
-        // (the rows read once a fragment: B), fragments that are not terminals (marked), events
-        // gathered at, look-ups a node made at those events, lines the gather took by lines (a
-        // line that lands on a marked fragment, or on nothing), and events whose cell could not
-        // say its density (taken by lines).
-        long long gather_tests = 0;  // Triangle/point tests, including discarded layers.
-        long gather_raster_cells = 0, gather_fragments = 0, gather_answers = 0, gather_marked = 0, gather_events = 0,
-             gather_lookups = 0, gather_fallback_lines = 0, gather_unknown = 0;
-        // The gather at nodes on the visible patches (ReadOptions::nodes): nodes made (SPACE: each holds
-        // the light of the next fragment along every direction of the lattice), the look-ups of the
-        // fragments made for them, the pixels' events that took their gather by interpolation between the
-        // nodes of their patch, and the events that could not (no patch, or a node of the cell is outside
-        // the patch: they gather at their own point).
-        long gather_nodes_made = 0, gather_node_lookups = 0, gather_node_events = 0, gather_node_misses = 0;
-        // The forms of the gather (GatherForm): nodes cut (found by the detector, or shared by their edge),
-        // nodes the form could not decide (given to lines), the lines sent inside cut nodes, and the look-ups
-        // of the finer lattice's rasters.
-        long gather_cut = 0, gather_undecided = 0, gather_sub_lines = 0, gather_fine_lookups = 0;
-        // The medium's boxes as gather nodes (9.5, 9.3.1): boxes whose stored value was made (SPACE), the row items
-        // of a segment that read a stored box value instead of the solution (PIXEL), and the node lines of a box
-        // that landed on a marked fragment (taken as nothing).
-        long box_made = 0, box_reads = 0, box_marked = 0;
-        // The numbers stored for the boxes (SPACE: an isotropic box 3, a box of squares the lattice's nodes x 3), and
-        // the evaluations of the medium's in-scatter along a gather line (PIXEL).
-        long box_values = 0, scatter_evals = 0;
         // By cell: the events read by look-up, the events read by lines, the camera lines that
         // ended on the faces of a cell with no ray part (or that gives the field only).
         std::vector<long> lookup_by_cell, fallback_by_cell, face_by_cell;
@@ -219,7 +187,6 @@ namespace bolt {
             refused += o.refused;
             unreadable += o.unreadable;
             table_reads += o.table_reads;
-            row_reads += o.row_reads;
             connections += o.connections;
             lamps_drawn += o.lamps_drawn;
             lamps_near += o.lamps_near;
@@ -245,7 +212,6 @@ namespace bolt {
             cut_weight = cut_weight + o.cut_weight;
             lookup_events += o.lookup_events;
             fallback_events += o.fallback_events;
-            observation_query.add(o.observation_query);
             spatial_queries += o.spatial_queries;
             spatial_pilots += o.spatial_pilots;
             spatial_field += o.spatial_field;
@@ -255,9 +221,6 @@ namespace bolt {
             spatial_nodes += o.spatial_nodes;
             spatial_rotations += o.spatial_rotations;
             spatial_operations += o.spatial_operations;
-            observation_candidates += o.observation_candidates;
-            observation_used += o.observation_used;
-            observation_fallback += o.observation_fallback;
             row_entries += o.row_entries;
             arrival_map += o.arrival_map;
             cut_pixels += o.cut_pixels;
@@ -270,7 +233,6 @@ namespace bolt {
             unfound_rows += o.unfound_rows;
             unknown_events += o.unknown_events;
             field_only_ends += o.field_only_ends;
-            gather_missed += o.gather_missed;
             walked_from_camera += o.walked_from_camera;
             chain_lines += o.chain_lines;
             primary_walks += o.primary_walks;
@@ -306,35 +268,13 @@ namespace bolt {
             map_hidden += o.map_hidden;
             map_unsure += o.map_unsure;
             add_to(map_reasons, o.map_reasons);
-            gather_tests += o.gather_tests;
-            gather_raster_cells += o.gather_raster_cells;
-            gather_fragments += o.gather_fragments;
-            gather_answers += o.gather_answers;
-            gather_marked += o.gather_marked;
-            gather_events += o.gather_events;
-            gather_lookups += o.gather_lookups;
-            gather_fallback_lines += o.gather_fallback_lines;
-            gather_unknown += o.gather_unknown;
-            box_made += o.box_made;
-            box_reads += o.box_reads;
-            box_marked += o.box_marked;
-            box_values += o.box_values;
-            scatter_evals += o.scatter_evals;
-            gather_cut += o.gather_cut;
-            gather_undecided += o.gather_undecided;
-            gather_sub_lines += o.gather_sub_lines;
-            gather_fine_lookups += o.gather_fine_lookups;
-            gather_nodes_made += o.gather_nodes_made;
-            gather_node_lookups += o.gather_node_lookups;
-            gather_node_events += o.gather_node_events;
-            gather_node_misses += o.gather_node_misses;
             add_to(lookup_by_cell, o.lookup_by_cell);
             add_to(fallback_by_cell, o.fallback_by_cell);
             add_to(face_by_cell, o.face_by_cell);
         }
     };
 
-    // What one line of the read by look-up predicts of its own error (docs/implementation.md
+    // What one line of the read by look-up predicts of its own error (docs/implementation/read.md
     // 7.1), summed over its tree with the shares of its pixel: the first-order size of the
     // representation term of the look-ups (a channel each: `delta` signed, the reconstructed
     // read less the read of one value an entry; `span` not negative, the weights times the

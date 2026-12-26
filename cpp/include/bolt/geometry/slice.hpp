@@ -1,4 +1,4 @@
-// The slice of closed triangle meshes by a plane (docs/implementation.md 3, open support),
+// The slice of closed triangle meshes by a plane (docs/implementation/interface.md 3, open support),
 // in the plane's own coordinates (s, t): X = origin + s eu + t ev.
 #pragma once
 

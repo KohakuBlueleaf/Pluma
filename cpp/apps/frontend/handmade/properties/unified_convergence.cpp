@@ -1,4 +1,4 @@
-// Check: the builder's line count (docs/implementation.md 5.1). The field part of a
+// Check: the builder's line count (docs/implementation/unified_cell.md 5.1). The field part of a
 // hand-written diffuse slab built with 18, 72, 288, 1152, 3528 and 15488 lines an
 // in-entry (about 16, 64, 256, 1024, 4096, 16384; the count of a piece's lattice
 // follows its triangles, so the counts are those printed) against the one with the most

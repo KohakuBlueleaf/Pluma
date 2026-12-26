@@ -1,4 +1,4 @@
-// A stage of the back end's frame (docs/implementation.md 6, the frame). The frame of the
+// A stage of the back end's frame (docs/implementation/solve.md 6, the frame). The frame of the
 // solve is ONCE BEFORE THE LOOP, THE LOOP, ONCE AFTER THE LOOP: inside the loop only
 // matrices act (the cells' blocks, the hand-over, the empty space's table), so every
 // other operation of the back end is a stage that runs once before the loop or once
@@ -17,7 +17,6 @@
 #include "bolt/backend/frame/products.hpp"
 #include "bolt/backend/lamp/kept_relation.hpp"
 #include "bolt/backend/lamp/lamp_side.hpp"
-#include "bolt/backend/lamp/particle_tally.hpp"
 #include "bolt/backend/solve/operators.hpp"
 
 namespace bolt {
@@ -43,7 +42,7 @@ namespace bolt {
         OpCount total() const { return per_round * applications + once; }
     };
 
-    // What a stage did, by class, as counts (the time beside; docs/implementation.md 6,
+    // What a stage did, by class, as counts (the time beside; docs/implementation/solve.md 6,
     // the frame): LINES walked through cells and their SEGMENTS (a cell's answer to a
     // line), of the segments the EVENTS (an answer at the cell's content, which gives
     // lines) and the lines DRAWN at events; GEOMETRIC operations that are not lines, by
@@ -120,9 +119,8 @@ namespace bolt {
         constexpr const char* LIGHT_MAPS = "light_maps";  // std::vector<LampSide::LightMap>
         // The maps of the pencils whose lines the lamp end took (its own lattices): the read's
         // stage joins them with its own into product::LIGHT_MAPS.
-        constexpr const char* LAMP_MAPS = "lamp_maps";            // std::vector<LampSide::LightMap>
-        constexpr const char* DIFFERENCES = "differences";        // DifferenceReport
-        constexpr const char* PARTICLE_TALLY = "particle_tally";  // ParticleTally
+        constexpr const char* LAMP_MAPS = "lamp_maps";      // std::vector<LampSide::LightMap>
+        constexpr const char* DIFFERENCES = "differences";  // DifferenceReport
     }  // namespace product
 
     // What a stage's run is given: the bound cells, the assembled scene, the operators, the
@@ -174,9 +172,5 @@ namespace bolt {
     // The differences of 6.2 (after the loop): d_pos and d_dir of the solution by entry
     // (in place in product::SOLUTION), and their report as product::DIFFERENCES.
     Stage differences_stage();
-
-    // The truth of the lamp side by particles (after the loop; optional): product::
-    // PARTICLE_TALLY.
-    Stage particle_tally_stage(const TallyCounts& counts, const std::vector<std::vector<int>>& blocks = {});
 
 }  // namespace bolt

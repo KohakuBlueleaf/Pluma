@@ -1,4 +1,4 @@
-// The rays-only walk (docs/implementation.md 5.1): the renderer that follows every
+// The rays-only walk (docs/implementation/unified_cell.md 5.1): the renderer that follows every
 // operator by lines alone, which is path tracing under the cell contract and the truth
 // every other back-end stage is compared with. From the pinhole a line carrying
 // RADIANCE is carried from cell to cell (carry/carrier.hpp) and every cell is asked
@@ -82,11 +82,6 @@ namespace bolt {
         std::vector<Real> mean, error;
         Ledger ledger;
     };
-
-    // One camera sample: the pixel (i, j)'s estimate of its radiance (sample s); the
-    // ledger gets the weight's fate.
-    Colour carry_sample(const Carrier& carrier, const CarryCamera& camera, int i, int j, int s,
-                        const WalkOptions& options, Ledger* ledger);
 
     // The picture: `samples` samples a pixel through the centre of each, parallel over
     // pixels.

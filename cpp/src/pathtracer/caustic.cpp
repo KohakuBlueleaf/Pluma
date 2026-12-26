@@ -182,9 +182,4 @@ namespace bolt {
         return trace_caustic_seen(scene, control, world, particles, batches);
     }
 
-    CausticPicture trace_caustic(const Scene& scene, const ControlTracer& control, const ControlTracer& seen,
-                                 long particles, int batches) {
-        return trace_caustic_seen(scene, control, seen, particles, batches);
-    }
-
 }  // namespace bolt

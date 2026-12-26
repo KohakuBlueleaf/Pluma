@@ -111,10 +111,6 @@ namespace bolt {
         return c;
     }
 
-    Crossing quantised(const Crossing& c) {
-        return from_stored(to_stored(c));
-    }
-
     std::uint64_t scene_digest(const Scene& scene) {
         Hash h;
         h.integer(scene.regions.size());
@@ -303,10 +299,6 @@ namespace bolt {
         if (impl_ && impl_->file != nullptr) {
             std::fclose(impl_->file);
         }
-    }
-
-    const std::string& ReferenceReader::scene_name() const {
-        return impl_->name;
     }
 
     void ReferenceReader::require_scene(const Scene& scene) const {

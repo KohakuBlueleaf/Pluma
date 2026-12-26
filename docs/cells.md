@@ -1,12 +1,12 @@
 # How a kind of cell is written
 
-What a cell is, and what the contract asks of it, is in [`contract.md`](contract.md) and in the readme's section on the
-lighting cell; this page is the order in which to read and write one in the code.
+What a cell is, and what the contract asks of it, is in [`contract.md`](contract.md) and, with figures, in
+[`how_it_works.md`](how_it_works.md); this page is the order in which to read and write one in the code.
 
 A kind of cell is a folder `cpp/src/frontend/<kind>/` (headers in `cpp/include/bolt/frontend/<kind>/`)
 that reads its own content and produces a **unified cell**, the type in
 `cpp/include/bolt/unified/unified_cell.hpp`. The back end never sees the content. The specification is
-`implementation.md` section 5; this page is the order to read and write it in.
+`implementation/unified_cell.md` section 5; this page is the order to read and write it in.
 
 ## What a kind must hand over
 
@@ -31,10 +31,13 @@ The cell must be a **legal operator** (`unified/legal.hpp`, run by the programs 
 
 - **A source** (`source`): the emitters' light in both forms. Emission is only here and in the answers'
   emit items; no operator creates light.
-- **Abilities** (`abilities`): a flag exists only where a shortcut across the cell's boundary is mathematically
-  the same as the general path (`LENDS_TRIANGLES`, `PASSES_UNCHANGED`, `FLAT_MIRRORS`, `ANALYTIC_SOURCE`,
-  `ANALYTIC_KERNEL`, `SOURCE_FIELD`, `SOURCE_ONLY`, `PRIVATE_UNKNOWNS`, `EMPTY`, `DIFFUSE_SURFACE_POINT`: the certificate that an event is a plain diffuse surface point, which the read uses to compute the incident integral once per surface point; `DIFFUSE_SUPPORT`: every met side of the lent triangles is opaque and purely diffuse with a constant albedo a triangle, which the optional angular read uses; it certifies the response law, not constant illumination); every stage that uses a
-  shortcut has an identity that it equals the general path.
+- **Abilities** (`abilities`): a flag exists only where a shortcut across the cell's boundary is mathematically the same
+  as the general path (`LENDS_TRIANGLES`, `PASSES_UNCHANGED`, `FLAT_MIRRORS`, `ANALYTIC_SOURCE`, `ANALYTIC_KERNEL`,
+  `SOURCE_FIELD`, `SOURCE_ONLY`, `PRIVATE_UNKNOWNS`, `EMPTY`, `DIFFUSE_SURFACE_POINT`: the certificate that an event is
+  a plain diffuse surface point, which the read uses to compute the incident integral once per surface point;
+  `DIFFUSE_SUPPORT`: every met side of the lent triangles is opaque and purely diffuse with a constant albedo a
+  triangle, which the optional angular read uses; it certifies the response law, not constant illumination); every stage
+  that uses a shortcut has an identity that it equals the general path.
 - **Callbacks** (`callbacks`): private items the cell declares by name, each saying when it runs (once before
   the loop, inside it, once after it), what it takes and which named products it makes. The back end calls by
   the declaration and knows no content. An item may also say what one element of a product is made of (`row`): the
@@ -50,7 +53,7 @@ source and no ability. Its files:
 
 | file | what it is |
 | --- | --- |
-| `cpp/include/bolt/frontend/table/table_cell.hpp` | the class `TableCell`: made `from_triplets` (the operator as `T[out, in]` on the cell's own entries) or `from_kernel` (a density per measure of two entries), and `unified()` |
+| `cpp/include/bolt/frontend/table/table_cell.hpp` | the class `TableCell`: made `from_triplets` (the operator as `T[out, in]` on the cell's own entries), and `unified()` |
 | `cpp/src/frontend/table/table_cell.cpp` | about 200 lines: `make_state` takes the region's placement and geometry from `region_cell` and declares `Gives::FIELD_ONLY` with its premise; `express(entries)` re-expresses the table on whatever entries the assembly gives (by area, so that a column's sum is the table's own); `unified()` hands over the cell with `callbacks.express` set |
 | `cpp/src/frontend/table/CMakeLists.txt` | the module (`bolt_module`) and its program (`bolt_app`) |
 | `cpp/apps/frontend/table/render_table.cpp` | the program that renders the hand-made room with its floor replaced by a table |
@@ -99,13 +102,14 @@ in-entry that met something, line `i` carrying `w_i` there (the mean over the ch
 steps `(u + k) W / m` of the running sum, and each carries `W / m` in its own colour. So what goes on is `W` in every column, what a column's own lines give is
 never over 1, and the books close to rounding (a single channel does so on the mean only). Of a lamp the lines of one stretch of 256 are drawn so.
 
-The table is the mean of each line and its reverse, and the reverse half of a column is made of other columns' lines: by their noise a column of the table can
-be over 1, with every line followed too (1.03 between bright walls; with one in 8, 1.10). In the nodes of a swarm, which are solved with, none was.
-So a column's own lines are bounded, and the finished table is not; it is left so, for without the mean the table would lose its exact reciprocity, which is worth
-more than a bound on single columns.
-Who reads the table: the price of a node, which takes from it only how much the node gives back of even light; and the solve, for the nodes the camera sees
-themselves, as in a swarm of small bodies. A node that only looks and lamps come to opens over the price and never joins. Toward a point the group draws a place
-of the fine lattice by what it sends there, and one in eight evenly, so that no place it can be met at has the chance 0.
+The table is the mean of each line and its reverse, and the reverse half of a column is made of other columns' lines: by
+their noise a column of the table can be over 1, with every line followed too (1.03 between bright walls; with one in 8,
+1.10). In the nodes of a swarm, which are solved with, none was. So a column's own lines are bounded, and the finished
+table is not; it is left so, for without the mean the table would lose its exact reciprocity, which is worth more than a
+bound on single columns. Who reads the table: the price of a node, which takes from it only how much the node gives back
+of even light; and the solve, for the nodes the camera sees themselves, as in a swarm of small bodies. A node that only
+looks and lamps come to opens over the price and never joins. Toward a point the group draws a place of the fine lattice
+by what it sends there, and one in eight evenly, so that no place it can be met at has the chance 0.
 
 *Alike groups.* A group whose members are those of another, in the same places to each other, in the same order and with the same lamps and counts, takes
 the other's lines for its own (`AlikeGroups`): only a shift may lie between them, and lengths are compared as the asset store does, within what a move

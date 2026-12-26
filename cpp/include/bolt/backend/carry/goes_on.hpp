@@ -1,4 +1,5 @@
-// The lines of an event that go on (docs/implementation.md 7.1, 4): the one rule of every walk and read.
+// The lines of an event that go on (docs/implementation/read.md 7.1, empty_space.md 4): the one rule of every walk and
+// read.
 #pragma once
 
 #include <algorithm>

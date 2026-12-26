@@ -1,4 +1,4 @@
-// Check: next-event points uniform in the solid angle (docs/implementation.md 7). For
+// Check: next-event points uniform in the solid angle (docs/implementation/read.md 7). For
 // triangles and points in front of them, some within 1e-3 of the triangle: the mapped
 // points lie in the triangle (barycentric coordinates >= -1e-12), and the mean of
 // cos x solid angle over the unit square equals the projected solid angle of the
@@ -9,7 +9,7 @@
 #include <cmath>
 #include <cstdio>
 
-#include "bolt/frontend/triangles/primitive.hpp"
+#include "bolt/frontend/triangles/pieces/primitive.hpp"
 #include "bolt/core/keyed.hpp"
 #include "bolt/core/numerics.hpp"
 #include "../../../common/entry.hpp"

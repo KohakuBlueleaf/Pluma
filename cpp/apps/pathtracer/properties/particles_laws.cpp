@@ -1,5 +1,5 @@
 // Check: the light particles follow the same law as the path tracer's estimator, law by law
-// (docs/implementation.md 8, 13), by face and without a picture. The flux that crosses a face
+// (docs/implementation/truth.md 8, materials.md 13), by face and without a picture. The flux that crosses a face
 // of a region is an integral both can take: the particles count it where they cross (their
 // batches give the standard error); the estimator takes the adjoint, flux = integral over the
 // face of the radiance that arrives at it times the cosine, by points uniform on the face and

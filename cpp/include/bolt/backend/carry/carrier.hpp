@@ -1,4 +1,4 @@
-// The carrier (docs/implementation.md 5, 5.1): what takes a world line from one unified
+// The carrier (docs/implementation/unified_cell.md 5, 5.1): what takes a world line from one unified
 // cell to the next. It is built from the cells' placements and geometry and reads
 // nothing else of a cell (no operator, no content, no kind).
 //   (a) where a line that travels through the empty space first meets a cell's region

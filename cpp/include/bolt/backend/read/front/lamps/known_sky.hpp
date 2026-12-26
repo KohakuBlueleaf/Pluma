@@ -1,5 +1,5 @@
 // What a group of neighbouring events knows of the sky by proof, square by square of its directions, and of a sun
-// (docs/implementation.md 7.1, "What neighbours know of the sky").
+// (docs/implementation/readers.md 7.1, "What neighbours know of the sky").
 #pragma once
 
 #include <array>

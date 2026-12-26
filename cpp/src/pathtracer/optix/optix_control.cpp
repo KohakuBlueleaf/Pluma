@@ -19,8 +19,8 @@
 #include <optix_stubs.h>
 
 #include "bolt/core/numerics.hpp"
-#include "bolt/frontend/triangles/ownership.hpp"
-#include "bolt/frontend/triangles/surface_law.hpp"
+#include "bolt/frontend/triangles/pieces/ownership.hpp"
+#include "bolt/frontend/triangles/surface/surface_law.hpp"
 #include "bolt/material/dielectric.hpp"
 #include "bolt/material/gltf.hpp"
 #include "bolt/pathtracer/control.hpp"
@@ -251,7 +251,7 @@ namespace bolt {
             flags[i] = static_cast<unsigned char>((t.two_sided ? 1 : 0) | (t.smooth() ? 2 : 0));
         }
         // The other-facing triangles of each plane group whose footprint meets a triangle's (the two depths of
-        // docs/implementation.md 2): usually none.
+        // docs/implementation/ownership.md 2): usually none.
         std::vector<std::vector<int>> mates(n);
         {
             std::map<int, std::vector<int>> groups;

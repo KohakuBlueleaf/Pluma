@@ -1,5 +1,6 @@
 // Property: the hand-over across a shared part and the table across the empty space, between cells of unequal grids,
-// one turned (docs/implementation.md 3, 4). A floor (n 8, K 4) and a block (n 4, K 2) turned by 30 degrees on it.
+// one turned (docs/implementation/interface.md 3, empty_space.md 4). A floor (n 8, K 4) and a block (n 4, K 2) turned
+// by 30 degrees on it.
 //   (1) The hand-over's columns sum to 1 (a flux is handed over whole) and its rows sum to 1 (uniform light arrives as
 //       uniform light) on the shared part; the table's columns plus the sink sum to 1 on the exposed parts; and the
 //       table's weighted reciprocity sum |G nu - G' nu'| / sum G nu is 0 (its value at each rule of sub-directions s).

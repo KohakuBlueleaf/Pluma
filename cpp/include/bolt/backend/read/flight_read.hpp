@@ -6,8 +6,8 @@
 #include <memory>
 #include <vector>
 
-#include "bolt/backend/read/camera_lines.hpp"
-#include "bolt/backend/read/camera_read.hpp"
+#include "bolt/backend/read/camera/camera_lines.hpp"
+#include "bolt/backend/read/camera/camera_read.hpp"
 #include "bolt/backend/read/front/ask.hpp"
 #include "bolt/backend/read/front/flight_light.hpp"
 #include "bolt/backend/read/ray_read.hpp"

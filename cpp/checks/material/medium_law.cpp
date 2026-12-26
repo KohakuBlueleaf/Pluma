@@ -1,4 +1,4 @@
-// Check: the law of a homogeneous medium (docs/implementation.md 13), the pure functions
+// Check: the law of a homogeneous medium (docs/implementation/materials.md 13), the pure functions
 // of material/medium.hpp.
 // (1) The phase function integrates to 1 over the sphere, 2 pi times the integral over
 //     the cosine by midpoint quadrature (g = 0, +-0.3, 0.9), and its mean cosine is g.

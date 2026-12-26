@@ -28,11 +28,9 @@ namespace bolt::configs {
 
     // A closed box mesh with outward normals.
     inline void box_mesh(std::vector<Triangle>& out, Vec3 lo, Vec3 hi, int mesh) {
-        const Vec3 v[8] = {{lo.x, lo.y, lo.z}, {hi.x, lo.y, lo.z}, {hi.x, hi.y, lo.z},
-                           {lo.x, hi.y, lo.z}, {lo.x, lo.y, hi.z}, {hi.x, lo.y, hi.z},
-                           {hi.x, hi.y, hi.z}, {lo.x, hi.y, hi.z}};
-        const int f[6][4] = {{0, 3, 2, 1}, {4, 5, 6, 7}, {0, 1, 5, 4},
-                             {2, 3, 7, 6}, {0, 4, 7, 3}, {1, 2, 6, 5}};
+        const Vec3 v[8] = {{lo.x, lo.y, lo.z}, {hi.x, lo.y, lo.z}, {hi.x, hi.y, lo.z}, {lo.x, hi.y, lo.z},
+                           {lo.x, lo.y, hi.z}, {hi.x, lo.y, hi.z}, {hi.x, hi.y, hi.z}, {lo.x, hi.y, hi.z}};
+        const int f[6][4] = {{0, 3, 2, 1}, {4, 5, 6, 7}, {0, 1, 5, 4}, {2, 3, 7, 6}, {0, 4, 7, 3}, {1, 2, 6, 5}};
         for (const auto& q : f) {
             Triangle a, b;
             a.p = {v[q[0]], v[q[1]], v[q[2]]};
@@ -110,9 +108,7 @@ namespace bolt::configs {
             const Vec3 about = normalize({1.0 + k, 2.0 - 0.3 * k, -0.7 + 0.2 * k});
             const Real angle = (23.0 + 17.0 * k) * std::acos(-1.0) / 180.0;
             const Real cs = std::cos(angle), sn = std::sin(angle);
-            auto turn = [&](Vec3 v) {
-                return cs * v + sn * cross(about, v) + ((1.0 - cs) * dot(about, v)) * about;
-            };
+            auto turn = [&](Vec3 v) { return cs * v + sn * cross(about, v) + ((1.0 - cs) * dot(about, v)) * about; };
             AssemblyPose pose;
             pose.axes = {turn({1.0, 0.0, 0.0}), turn({0.0, 1.0, 0.0}), turn({0.0, 0.0, 1.0})};
             pose.shift = {3.0 - k, -7.0 + 0.5 * k, 11.0};
@@ -132,9 +128,7 @@ namespace bolt::configs {
     // then moved by `shift`.
     inline Scene moved(const Scene& in, Real scale, Vec3 about, Real angle, Vec3 shift) {
         const Real c = std::cos(angle), s = std::sin(angle);
-        auto turn = [&](Vec3 v) {
-            return c * v + s * cross(about, v) + ((1.0 - c) * dot(about, v)) * about;
-        };
+        auto turn = [&](Vec3 v) { return c * v + s * cross(about, v) + ((1.0 - c) * dot(about, v)) * about; };
         auto place = [&](Vec3 p) { return turn(scale * p) + shift; };
         Scene out = in;
         for (Region& r : out.regions) {

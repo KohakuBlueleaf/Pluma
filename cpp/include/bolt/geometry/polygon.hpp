@@ -1,4 +1,4 @@
-// Polygons in a plane (docs/implementation.md 3): area, clipping, intersection, difference,
+// Polygons in a plane (docs/implementation/interface.md 3): area, clipping, intersection, difference,
 // the half-open point rule. A convex polygon is counter-clockwise; a region that is not
 // convex is a list of convex polygons with disjoint interiors. No length is a parameter.
 #pragma once

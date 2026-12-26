@@ -1,4 +1,4 @@
-// The kind of cell that is only a source (docs/implementation.md 5.1, 5.3): a convex
+// The kind of cell that is only a source (docs/implementation/unified_cell.md 5.1, 5.3): a convex
 // region whose body is black and which emits, from a part of one face or from its whole
 // volume. It has the ability SOURCE_ONLY and no operator (every line that enters is
 // ended, or meets the emission); both are given in the ray form of the source (emit,

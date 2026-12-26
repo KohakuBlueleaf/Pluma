@@ -1,5 +1,5 @@
 // The entries of a unified cell, as the assembly gives them back to it
-// (docs/implementation.md 5.1, 3): its final pieces a face, the groups (the direction
+// (docs/implementation/unified_cell.md 5.1, interface.md 3): its final pieces a face, the groups (the direction
 // squares of one piece, in or out), and the numbering of its in-entries and out-entries
 // in the cell's own order. The cell's numbers are its own; the assembly maps them to
 // the scene's.

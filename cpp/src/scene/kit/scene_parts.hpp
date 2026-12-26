@@ -143,7 +143,7 @@ namespace bolt {
         // yellow, a mirror (rho .5), a glass ball, a glossy metal ball (.5, roughness .2).
         Scene blog_phen_spheres(int w, int h);
 
-        // The stage lit by lamps with no geometry (docs/implementation.md 1.3), none of them a
+        // The stage lit by lamps with no geometry (docs/implementation/scene.md 1.3), none of them a
         // surface: the dark stage and the trio under a point light, a spot, a sun through a
         // window, a sky map.
         Scene point_room(int w, int h);

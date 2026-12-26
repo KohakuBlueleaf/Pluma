@@ -1,10 +1,9 @@
-// The scene as every stage sees it (docs/implementation.md 1): surfaces, materials,
+// The scene as every stage sees it (docs/implementation/scene.md 1): surfaces, materials,
 // regions, the camera. A region's faces and their own two axes are defined in
 // geometry/convex_region.hpp, once.
 #pragma once
 
 #include <array>
-#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -29,13 +28,13 @@ namespace bolt {
         bool present() const { return texture >= 0; }
     };
 
-    // A surface's material (docs/implementation.md 1 and 11): a Lambert reflector that
+    // A surface's material (docs/implementation/scene.md 1 and sharp_events.md 11): a Lambert reflector that
     // may emit (albedo rho in [0, 1) a channel, emitted radiance), or a mirror
     // (`mirror`: one branch, the reflected direction, with weight rho in [0, 1) a
     // channel). A mirror may emit as a Lambert emitter does: that light is met by
     // lines only (never drawn by next-event estimation: a shadow ray does not pass a
     // sharp surface), so a line counts it whenever it meets it. `gltf`: the surface of
-    // the glTF 2.0 material model (docs/implementation.md 13), `rho` its base colour;
+    // the glTF 2.0 material model (docs/implementation/materials.md 13), `rho` its base colour;
     // it may emit as well (the file's emissive factor times its strength): an emitting
     // surface that is not a Lambert one is met by lines only, as an emitting mirror is.
     struct Material {
@@ -57,7 +56,7 @@ namespace bolt {
         // Opacity (13.5) and the clear coat (13.6): opaque and uncoated by default.
         OpacityLaw opacity{};
         ClearCoatLaw coat{};
-        // The normal map (docs/implementation.md 1.2): glTF's normalTexture.
+        // The normal map (docs/implementation/scene.md 1.2): glTF's normalTexture.
         NormalMap normal{};
     };
 
@@ -72,12 +71,12 @@ namespace bolt {
         // The texture coordinates of the three corners (glTF's: (0, 0) the image's upper
         // left); read where the material has a texture.
         std::array<Vec2, 3> uv{};
-        // The unit normals at the three corners (docs/implementation.md 13.4), interpolated
+        // The unit normals at the three corners (docs/implementation/materials.md 13.4), interpolated
         // by the barycentric weights at a hit for the lobes' normal; none (all 0) for a
         // flat triangle, whose geometric normal the lobes take.
         std::array<Vec3, 3> normal{};
         bool smooth() const { return dot(normal[0], normal[0]) > 0.0; }
-        // The file's TANGENT at the three corners (docs/implementation.md 1.2): unit vectors
+        // The file's TANGENT at the three corners (docs/implementation/scene.md 1.2): unit vectors
         // and the handedness w of each, +1 or -1; all 0 where the file gave none (the frame of
         // a normal map is then derived per triangle by the sentence of 1.2).
         std::array<Vec3, 3> tangent{};
@@ -95,7 +94,7 @@ namespace bolt {
     };
 
     // A homogeneous participating medium filling one region, its whole content
-    // (docs/implementation.md 13): the extinction (per unit length, one for the three
+    // (docs/implementation/materials.md 13): the extinction (per unit length, one for the three
     // channels), the albedo a channel in [0, 1), the Henyey-Greenstein phase function's
     // mean cosine g in (-1, 1), and the radiance a collision emits (the medium emits
     // extinction x emitted per unit length).
@@ -121,29 +120,19 @@ namespace bolt {
         std::vector<Texture> textures;
         std::vector<Region> regions;
         std::vector<RegionGroup> groups;
-        // The media, each filling a region of its own (docs/implementation.md 13).
+        // The media, each filling a region of its own (docs/implementation/materials.md 13).
         std::vector<Medium> media;
         Camera camera;
         // The environment's radiance, arriving from every direction
-        // (docs/implementation.md 4.1): the object beyond the sink; zero unless the
+        // (docs/implementation/empty_space.md 4.1): the object beyond the sink; zero unless the
         // scene sets it.
         Colour environment{};
-        // The lamps with no geometry and the sky (docs/implementation.md 1.3). The sky map
+        // The lamps with no geometry and the sky (docs/implementation/scene.md 1.3). The sky map
         // and a non-zero `environment` are exclusive: the environment is one or the other.
         std::vector<PointLamp> points;
         std::vector<SpotLamp> spots;
         std::vector<DirectionalLamp> directionals;
         SkyMap sky;
     };
-
-    // Throws std::invalid_argument(message) if a region of the scene is not a box: what
-    // a stage built for boxes only says before it starts.
-    inline void require_boxes(const Scene& scene, const char* message) {
-        for (const Region& r : scene.regions) {
-            if (!r.is_box()) {
-                throw std::invalid_argument(message);
-            }
-        }
-    }
 
 }  // namespace bolt

@@ -8,7 +8,7 @@
 #include <vector>
 
 #include "bolt/backend/carry/carrier.hpp"
-#include "bolt/backend/read/pixel_cut.hpp"
+#include "bolt/backend/read/camera/pixel_cut.hpp"
 #include "bolt/core/numerics.hpp"
 #include "bolt/core/squares.hpp"
 #include "bolt/frontend/group/group_cell.hpp"

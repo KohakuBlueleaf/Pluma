@@ -1,6 +1,6 @@
 # The presets of the reads
 
-A read has six counts of lines and draws ([`implementation.md`](implementation.md) 6): `g` continued lines a side of an
+A read has six counts of lines and draws ([`readers.md`](implementation/readers.md) 7.1): `g` continued lines a side of an
 event's lattice, `gd` points a side of a light source at the camera's event, `gs` the same at the events of a line that
 goes on, `dq` draws of a piece of a lamp that is half covered, `lobes` layers of the directions of a rough reflection,
 `skyn` draws of the sky. `preset=NAME` sets all six; one that is given by hand wins. `reps` repeats the whole read and

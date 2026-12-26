@@ -1,4 +1,4 @@
-// The camera's estimator (docs/implementation.md 5 and 7, the control): next-event
+// The camera's estimator (docs/implementation/unified_cell.md 5 and read.md 7, the control): next-event
 // estimation at every surface event, one point on an emitter chosen by area over all
 // emitters; cosine sampling with weight rho; an emitter met by a ray counts only for
 // the camera's own ray; no Russian roulette; a path is cut after 64 events and its cut
@@ -30,10 +30,10 @@ namespace bolt {
         Kind kind = SINK;
         int cell = -1;
         SurfaceEvent surface;
-        // What the line met on its way to this event (docs/implementation.md 11): the
+        // What the line met on its way to this event (docs/implementation/sharp_events.md 11): the
         // sharp surfaces passed, their weight and count, the emission met at them.
         Passage passage;
-        // A scattering in a medium (docs/implementation.md 13): the scene's medium index
+        // A scattering in a medium (docs/implementation/materials.md 13): the scene's medium index
         // (-1 for a surface event) and the direction the line arrived along; `surface`
         // holds its point, its albedo as rho, and piece -1. The control also gives
         // `along` at a surface event.
@@ -47,9 +47,9 @@ namespace bolt {
         Real cut = 0.0;
     };
 
-    // The state of a path's roulette (docs/implementation.md 7): `from` N, the first N events never end by it; `events`
-    // the events counted so far (every smoothing event and every sharp event of a passage); `reference` w_N, the
-    // largest channel of the weight when the roulette began (1 for N = 0).
+    // The state of a path's roulette (docs/implementation/read.md 7): `from` N, the first N events never end by it;
+    // `events` the events counted so far (every smoothing event and every sharp event of a passage); `reference` w_N,
+    // the largest channel of the weight when the roulette began (1 for N = 0).
     struct Roulette {
         int from = 0;
         int events = 0;
@@ -76,7 +76,7 @@ namespace bolt {
     }
 
     // The random numbers a glTF surface draws a direction with: the technique and the
-    // direction (docs/implementation.md 13.1).
+    // direction (docs/implementation/materials.md 13.1).
     struct ScatterKey {
         Real lobe = 0.0;
         Vec2 u;
@@ -114,7 +114,7 @@ namespace bolt {
         requires(const Tracer& t, const PathEvent& e, Vec3 v, Real r) { t.trace_from(e, v, r, r); };
 
     // True for a tracer that reads the lamps with no geometry and the sky map
-    // (docs/implementation.md 1.3): lamps() gives their connections and what a line that
+    // (docs/implementation/scene.md 1.3): lamps() gives their connections and what a line that
     // leaves the scene finds, unoccluded(event, d, distance) what a connection keeps. The
     // control does.
     template <class Tracer>
@@ -135,7 +135,7 @@ namespace bolt {
         Vec3 direction;
     };
 
-    // How the direct light is taken (docs/implementation.md 7 and 13.1):
+    // How the direct light is taken (docs/implementation/read.md 7 and materials.md 13.1):
     // - NEXT_EVENT (the estimator): next-event estimation at a Lambert event; at a glTF
     //   surface next-event estimation and the walk's own next line combined by multiple
     //   importance sampling (the power heuristic);
@@ -162,7 +162,7 @@ namespace bolt {
         long shadow_rays = 0;
     };
 
-    // What the estimator counts (the caustic's truth, docs/implementation.md 11). The
+    // What the estimator counts (the caustic's truth, docs/implementation/sharp_events.md 11). The
     // family F: light from a smoothing emitter that has met NO smoothing event since it
     // left and AT LEAST ONE sharp surface, lighting the first smoothing vertex D the
     // camera's line reaches. In light-to-eye notation, L S+ D S* E (the S* on the
@@ -174,7 +174,7 @@ namespace bolt {
     // - WITHOUT_FAMILY: F left out (every L S+ D S* E).
     // - WITHOUT_FAMILY_DIRECT: F left out only where D is seen directly (L S+ D E, no
     //   sharp surface on the camera's side): the part light tracing connects to the
-    //   pinhole supplies (read/caustic.hpp); F through sharp surfaces (L S+ D S+ E)
+    //   pinhole supplies (pathtracer/caustic.hpp); F through sharp surfaces (L S+ D S+ E)
     //   stays here.
     enum class Count { ALL, WITHOUT_FAMILY, WITHOUT_FAMILY_DIRECT };
 
@@ -186,7 +186,7 @@ namespace bolt {
     // shadow line without the depth), sample(event, u), response(event, toward),
     // light(u, uv, x), total_light_area(), cut(), is(event, light). Each line carries
     // the optical depth -ln(1 - u) keyed by its event and the purpose flight
-    // (docs/implementation.md 13); a shadow line carries the transmittance it met.
+    // (docs/implementation/materials.md 13); a shadow line carries the transmittance it met.
     template <class Tracer>
     Colour estimate_path(const Tracer& tr, const Camera& cam, int i, int j, int s, PathStats& stats,
                          Direct direct = Direct::NEXT_EVENT, int cut_events = 0, Count count = Count::ALL) {
@@ -197,7 +197,7 @@ namespace bolt {
             return keyed_uniform(stream, sample, static_cast<std::uint64_t>(event), p);
         };
         Colour L{}, weight{1.0, 1.0, 1.0};
-        // The unbiased roulette (docs/implementation.md 7) on the weight the path carries, for the tracer
+        // The unbiased roulette (docs/implementation/read.md 7) on the weight the path carries, for the tracer
         // that follows the sharp surfaces by the control's lines: with w the largest channel, the path goes
         // on with probability min(1, w) and the weight divided by it, so the weight never falls below 1.
         // True when the path ends.
@@ -236,7 +236,7 @@ namespace bolt {
             }
         };
         // In a scene with a surface of the glTF law a path ends once the weight it carries
-        // is at most the walk's cut weight (docs/implementation.md 7, "The walk's cut"):
+        // is at most the walk's cut weight (docs/implementation/read.md 7, "The walk's cut"):
         // the cut by the scene's largest albedo, a metal's 0.996, is far above the albedo
         // of the surfaces a path meets (2000 events against 60). The weight is reported
         // as the cut's. Elsewhere the cut is the events' number alone: a mirror's weight

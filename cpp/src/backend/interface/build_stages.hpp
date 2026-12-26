@@ -1,4 +1,4 @@
-// The stages of build_interface (docs/implementation.md 3), in the order they run: each
+// The stages of build_interface (docs/implementation/interface.md 3), in the order they run: each
 // takes the interface the stages before it made and the cells, and adds its own product.
 // Private to backend/interface.
 #pragma once

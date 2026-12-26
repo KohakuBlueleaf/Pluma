@@ -1,4 +1,5 @@
-// The device programs of the OptiX realisation of the reference tracer (docs/implementation.md 7, 11, 13, 2): the
+// The device programs of the OptiX realisation of the reference tracer (docs/implementation/read.md 7,
+// sharp_events.md 11, materials.md 13, ownership.md 2): the
 // same estimator as pathtracer/control.cpp and pathtracer/estimator.hpp, in single precision, over the same scene, with
 // the same keyed numbers. The nearest surface of a line comes from the hardware's traversal with an any-hit program
 // that ignores the plane the line leaves (no ray offset, no epsilon); the surfaces of one plane at one point (the two
@@ -105,7 +106,7 @@ namespace {
         return params.scene.plane[i];
     }
 
-    // The barycentric weights of the point x of triangle i (formula/formula_geometry.cpp's barycentric).
+    // The barycentric weights of the point x of triangle i (formula/geometry/formula_geometry.cpp's barycentric).
     __device__ float3 barycentric(int i, float3 x) {
         const float3 p0 = corner(i, 0), e1 = corner(i, 1) - p0, e2 = corner(i, 2) - p0, r = x - p0;
         // In the cross product's form: d11 d22 - d12^2 in single precision loses all its digits (it can be 0 or
@@ -121,7 +122,7 @@ namespace {
         return make_float2(w.x * a.x + w.y * b.x + w.z * c.x, w.x * a.y + w.y * b.y + w.z * c.y);
     }
 
-    // The closed 2D test of the point x in triangle k (frontend/triangles/primitive.cpp's point_in_triangle_2d in the
+    // The closed 2D test of the point x in triangle k (frontend/triangles/pieces/primitive.cpp's point_in_triangle_2d in the
     // triangle's own frame).
     // A cheap necessary condition for in_triangle: x within the triangle's bounding box, widened by far more than the
     // test's own rounding (the test is in the triangle's plane; the point lies in it to a rounding).
@@ -1049,7 +1050,7 @@ namespace {
     }
 #endif
 
-    // ---- the laws of a smoothing event the albedo alone does not answer (docs/implementation.md 13.1, 13.4, 13.6)
+    // ---- the laws of a smoothing event the albedo alone does not answer (docs/implementation/materials.md 13.1, 13.4, 13.6)
     // -------- Written from the same paragraphs as material/gltf.cpp, ggx.hpp and clearcoat.cpp, over the tables the
     // host copies (rough_table_data); a host program compares the two (the largest relative difference is in the
     // hand-in).

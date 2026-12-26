@@ -1,5 +1,5 @@
-// A triangle made ready for the lattice of a view (docs/implementation.md 7.2): its edge functions, its plane and the
-// lattice points its lines can reach. For the lent triangles (raster.cpp) and for the faces of the regions
+// A triangle made ready for the lattice of a view (docs/implementation/read.md 7.2): its edge functions, its plane and
+// the lattice points its lines can reach. For the lent triangles (raster.cpp) and for the faces of the regions
 // (face_crossings.cpp).
 #pragma once
 

@@ -1,4 +1,4 @@
-// The draws of the sky by parts of its directions (docs/implementation.md 6.6). (a) The parts are the source's own law
+// The draws of the sky by parts of its directions (docs/implementation/solve.md 6.6). (a) The parts are the source's own law
 // cut up: their shares add to 1, a draw in a part lies in it, and share times density is the density of the whole, which
 // is also what the parts give for a direction by itself.
 // (b) An event under a roof with a hole, in a room and open at the sides: whatever a solve said of where the sky stands open, the mean of the draws is

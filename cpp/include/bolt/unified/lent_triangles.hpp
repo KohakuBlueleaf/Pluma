@@ -24,7 +24,7 @@ namespace bolt {
         bool two_sided = false;
         // The cell's key of it (the key of a Visibility record).
         std::uint64_t key = 0;
-        // A PARTLY COVERED surface (docs/implementation.md 13.5): a line that crosses it goes on
+        // A PARTLY COVERED surface (docs/implementation/materials.md 13.5): a line that crosses it goes on
         // straight with the share 1 - cover, so the visibility along a segment is the product of
         // (1 - cover) over the surfaces it crosses. `cover` is the constant coverage (1: opaque); a
         // surface whose coverage is not one constant over the triangle (an alpha-tested one, a

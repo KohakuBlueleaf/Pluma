@@ -18,16 +18,6 @@ solution, and sends rays only for what has to be sharp.
   <img src="docs/images/teaser-light.svg" width="1280" alt="Pluma in four steps on one scene. 1, the scene is cut into cells, a box around every object. 2, a cell is an operator: field and rays go in, the matrix M acts, field and rays come out. 3, the solve repeats u = A u + b, from the light of the lamp in round 1 to every bounce. 4, the read adds the light that rays bring and the light the field holds, and their sum is the picture.">
 </picture>
 
-At a similar cost, next to path tracing and the reference:
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/compare-dark.jpg">
-  <img src="docs/images/compare-light.jpg" width="1280" alt="Three scenes, a ball in a box, four spheres and a dining room. Each is shown by path tracing at 4 samples a pixel, by Pluma at its lowest cost, and as the reference.">
-</picture>
-
-[Highlights](#highlights) · [Quick start](#quick-start) · [How it works](#how-it-works) · [Results](#results) ·
-[Settings](#settings) · [Limits](#limits) · [Repository](#repository) · [Documentation](#documentation)
-
 ## Highlights
 
 - **Every bounce at once.** The solve goes to the sum of all bounces with matrix products. It has no random numbers,
@@ -38,7 +28,7 @@ At a similar cost, next to path tracing and the reference:
   The solver never sees a triangle, a normal or a material.
 - **Objects are independent.** Each has its own matrix. Change one object and only its matrix is rebuilt
   before the next solve.
-- **Only what the camera asks for.** [Pluma-Gaze](#gaze-start-from-the-camera) starts from the camera and solves the
+- **Only what the camera asks for.** [Pluma-Gaze](docs/how_it_works.md#gaze-start-from-the-camera) starts from the camera and solves the
   part of the world that this picture needs, from nothing in every frame. The larger the world, the more it leaves out.
 - **Small to build.** C++20, the standard library and OpenMP. The repository includes the path tracer that makes the
   references.
@@ -54,13 +44,13 @@ cmake --build cpp/out/build --target read_scene -j 8
 cpp/out/build/read_scene enclosure 640 360
 ```
 
-The last line renders the ball in a box, in about 5 seconds on 16 threads. From its output:
+The last line renders the ball in a box, in about 7 seconds on 9 threads of a machine with other work. From its output:
 
 ```text
-scene enclosure: 12 regions, 36550 triangles, 13 materials, loaded 0.4 s
-frame: 13 cells, 75968 entries, 3.6 s; solve 1 rounds, last change 1.2e-04
-read lookup 640x360: 0.4 s (frame 3.6 s); camera lines 230400 (1.00 a pixel), ...
-parts of the picture (means): ... line-carried arrival 0.103328, field-carried (the rest) 0.084163, ...
+scene enclosure: 12 regions, 36550 triangles, 13 materials, loaded 0.3 s
+frame: 13 cells, 75968 entries, 5.4 s; solve 1 rounds, last change 1.2e-04
+read lookup 640x360: 1.0 s (frame 5.4 s); camera lines 230400 (1.00 a pixel), ...
+parts of the picture (means): ... line-carried arrival 0.103321, field-carried (the rest) 0.084180, ...
 ```
 
 | File in `cpp/out/` | What it is |
@@ -74,258 +64,14 @@ parts of the picture (means): ... line-carried arrival 0.103328, field-carried (
 Try `blog_spheres`, `two_lamps` or `workshop` next. [`docs/scenes.md`](docs/scenes.md) lists every scene and says how to
 bring your own in glTF.
 
-## How it works
-
-### An object is an operator
-
-Put a box around an object and divide its faces into **bins**, each a small patch of the face and a small range of
-directions. Light enters through some bins and leaves through others. However many times it bounces inside, the output
-is linear in the input, so the object is a matrix `M`. If it shines by itself, it also has a source `s`:
-
-```text
-light out = M × light in + s
-```
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/operator-dark.svg">
-  <img src="docs/images/operator-light.svg" width="960" alt="Top, a diffuse block, rough metal and a mirror receive the same light, each with its computed matrix: broad smooth blocks, small blurred spots, a few sharp entries. Bottom, two objects that share a face: A sends 1.25 and B sends 0.50, and the same 1.25 as a sum of bounces.">
-</picture>
-
-The box with its object is a **cell**. What leaves one cell enters the next, and empty space is a cell too. Joining them
-all gives one linear system for the whole scene, and its solution already contains every bounce.
-
-### Light is rays plus a field
-
-A diffuse wall blurs whatever reaches it, so a few bins describe its light well. A mirror keeps every direction apart,
-and no reasonable number of bins can hold that. Pluma therefore splits light in two. The **field** is the part stored in
-the bins and goes through matrices. The **rays** are the part that stays sharp and go from cell to cell as lines.
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/light-dark.svg">
-  <img src="docs/images/light-light.svg" width="960" alt="Top, a picture of four spheres as the sum of the light its lines bring and the light the field holds. Bottom, the same light on one face with no bins, coarse bins, finer bins and infinitely fine bins: the share of the field grows and fewer rays are left.">
-</picture>
-
-The bins set where the split falls. With none, all light is rays and Pluma is path tracing. With infinitely fine bins,
-all light is field and the scene is one large matrix. Useful settings lie in between.
-
-### A cell answers one question
-
-The rest of the program knows an object only by its answer to a line that arrives. The answer is an **event**: a row of
-weights on the cell's own bins (its field part), lines that go on (its ray part), and any light of its own.
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/cell-dark.svg">
-  <img src="docs/images/cell-light.svg" width="960" alt="Top, what a mirror, a diffuse block and rough metal do with a line: one line goes on, weights on bins, or both. Bottom left, the lines of C++ at the heart of the mirror cell. Bottom right, seven kinds of cell all end as the type UnifiedCell, the only type the solve and the read see.">
-</picture>
-
-Seven kinds come with the repository:
-
-| Kind of cell | How it gets its operator |
-| --- | --- |
-| `triangles` | traces lines inside the cell |
-| `formula` | evaluates the material's law on each surface; the default of `read_scene` |
-| `analytic` | traces lines against exact planes and spheres, with no triangles |
-| `emitter` | gives light and has no matrix |
-| `medium` | follows lines as they scatter in homogeneous fog |
-| `table` | a matrix you supply, measured or computed elsewhere |
-| `empty` | carries light from face to face |
-
-Writing your own is a new folder in the front end: [`docs/cells.md`](docs/cells.md).
-
-### A frame: build, solve, read
-
-A frame has three stages, and each is needed less often than the next:
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/frame-dark.svg">
-  <img src="docs/images/frame-light.svg" width="960" alt="The three stages of a frame with their measured seconds: build 2.5, solve 0.6, read 0.7. Below, the matrix of the loop with each cell's own operator on the diagonal and the links between cells off it, and a table of which stages a moving camera, a changed lamp, a moved object and a changed object need again.">
-</picture>
-
-- **Build** finds which faces touch and makes each cell's matrix.
-- **Solve** repeats `u = A u + b` until the field stands still. Every round runs the same matrix products, so
-  the work of a round is regular and known in advance.
-- **Read** answers the camera. The solved field stays valid when the camera moves.
-
-### Reading the field at a point
-
-The solved field is an average over each bin, and a pixel needs the light at one point. The default reader, **Flight**,
-sorts the light at that point by what happened to it since it left the lamp, and adds three shares:
-
-| Share | What it is | How it is read |
-| --- | --- | --- |
-| first flight | light straight from a lamp or the sky | a ray to the lamp, so shadows keep their edge |
-| turned light | light that only met mirrors and glass, such as the bright spot under a glass ball | a few rays through them |
-| the rest | everything that has bounced off a surface | the stored field, with the other two shares taken out |
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/shares-dark.svg">
-  <img src="docs/images/shares-light.svg" width="960" alt="Top, one point on the floor: a ray to the lamp for first flight, stored light arriving from the wall for the rest, and a ray through a glass ball to the lamp for turned light. Below, the three shares and their sum as pictures, for four spheres and for an arcade.">
-</picture>
-
-The rays also check the field. Where many of them agree that a wall is brighter or darker than the field says, the field
-is corrected there; where they only scatter around it, it stays. The rays give the level and the field gives the smooth
-shape.
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/check-dark.svg">
-  <img src="docs/images/check-light.svg" width="960" alt="Top, two plots of a wall. Where single rays scatter evenly around the field, the corrected curve stays on it. Where they agree that the field is too dark, the corrected curve rises to the true light. Bottom, the arcade with the field alone, after the check, and as the reference: the ceiling gains the brightness it lacked.">
-</picture>
-
-Three more readers work on the same solution. Ray sends lines on from every point, Field smooths the stored light and
-nothing else, and Hybrid weighs the two.
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/read-dark.svg">
-  <img src="docs/images/read-light.svg" width="960" alt="Three readers on two scenes. Ray sends lines on and reads the field where they land: correct shadows, grain on every wall. Field reads the field at the point and smooths it over the surface: no grain, spread shadows. Flight adds direct light, the field and the light turned by mirrors and glass: sharp shadows and clean walls.">
-</picture>
-
-### Gaze: start from the camera
-
-The full solve answers for every place in the world, before anyone looks. Often one camera looks, and most of the world
-does not matter to it. **Pluma-Gaze** uses the same cells and the same equation, and lets the camera decide which part of
-it is ever written down:
-
-1. **The measurement chooses the cells.** The camera's lines land on a few surfaces. Each of those surfaces looks out and
-   asks the ones it sees, and they ask on, as long as an answer still changes the picture.
-2. **The cells choose the sources.** Only the lamps that the chosen cells see give light.
-3. **The sources drive the solve.** Their light goes round between the chosen cells until it stands still.
-
-It keeps no light and no relation between two objects from one frame to the next, so anything may move. The matrices of
-the objects are kept, for they move with them.
-
-The read is part of it. Where a line of the camera lands, a record stands that receives light while the solve runs, and
-the picture is made from the records. The camera's walk through the scene is made once.
-
-Little is asked in vain. Neighbouring pixels on one surface settle together which lamps and which parts of the sky they
-see whole, which are hidden from them, and which stand behind an edge. What is seen whole is computed by a formula and has
-no noise, what is hidden is not asked, and only the rest is sampled.
-
-**Quill** (`reader=quill`) is a reader that only the gaze has. Shadows and the light turned by mirrors and glass come as in
-Flight. For everything else no pixel sends a line of its own to the light: places on the visible surfaces look out once on
-the solved light, along 128 even directions and by 128 lines to where that light is strong, and each pixel takes the smooth
-mean of the places near it. One line from every pixel says beforehand how
-near things are there, so that a corner never takes the light of the open floor beside it. Walls come out without grain, the
-light in corners is finer than the bins, and when the camera moves Quill is the steadier of the two. A frame takes some 10 to 35 % longer than with Flight.
-
-Of many small things the gaze starts from the coarse (`apart=rule`): a group of cells, or of squares of a face, answers as
-one until a pixel can tell its inside apart or its light weighs on the picture. An open square with 4,096 small things
-takes 21 s instead of 60 from near and 0.5 s instead of 1.7 from far, a street of 19,263 cells 11 s instead of 13. In rooms
-it wins nothing and costs up to 3 %. `quality=normal` works so; `apart=all` tells everything apart.
-[`docs/limits.md`](docs/limits.md) says what is still wrong with it.
-
-| | | |
-| --- | --- | --- |
-| ![Four spheres](docs/pictures/gaze/blog_spheres.jpg)<br>four spheres: 11 of 12 cells, 2.6 s | ![An arcade in the sun](docs/pictures/gaze/arcade.jpg)<br>arcade: 38 of 39 cells, 6.5 s | ![A reading room](docs/pictures/gaze/reading_room.jpg)<br>reading room: 143 of 178 cells, 5.6 s |
-| ![A workshop with tiled walls](docs/pictures/gaze/workshop.jpg)<br>workshop: 36 of 37 cells, 7.6 s | ![A hall with galleries](docs/pictures/gaze/hall.jpg)<br>hall: 321 of 343 cells, 3.3 s | ![The hall in its street](docs/pictures/gaze/district.jpg)<br>the hall in its street: 1150 of 2400 cells, 6.2 s |
-
-One frame each at 960 × 540 with one repetition, Flight, no denoiser. The times are those of version `7a25149f` with 48
-threads; the matrices of the objects are made before and are not in them. [Below](#the-gaze-beside-the-full-solve) the
-same scenes stand beside the full solve.
+The frame that starts from the camera, and for that solves only what the picture needs, is a program of its own:
 
 ```bash
 cmake --build cpp/out/build --target render_gaze -j 8
 cpp/out/build/render_gaze workshop 960 540 by=fused reader=flight quality=normal
 ```
 
-`reader=flight|ray|quill` picks the reader, `quality=fast|normal|fine` says how much of the light is solved, `preset=P1` to
-`P9` (Flight) and `R1` to `R8` (Ray) how finely it is read ([`read_presets.md`](docs/read_presets.md)). The idea from the beginning, with figures to play with, is on
-[its own page](https://kblueleaf-pluma-gaze.htmlshare.site/) (Traditional Chinese); the specification is
-[`docs/gaze.md`](docs/gaze.md).
-
-## Results
-
-Each picture is one frame from nothing at 1920 × 1080 with the full solve, the default reader at its lowest cost and no
-denoiser. The pictures and numbers down to the table of the gaze are of version `62ddfcdd`.
-
-| | | |
-| --- | --- | --- |
-| ![Two boxes in a room with a red and a green wall](blog/showcase/scenes/two_boxes.jpg)<br>soft light, coloured walls | ![A room with two lamps](blog/showcase/scenes/two_lamps.jpg)<br>two lamps | ![A flight of steps](blog/showcase/scenes/steps.jpg)<br>steps |
-| ![A ball in an open box](blog/showcase/scenes/enclosure.jpg)<br>a ball in a box | ![A room under a large lamp](blog/showcase/scenes/big_lamp.jpg)<br>a large lamp | ![The same room under a small lamp](blog/showcase/scenes/small_lamp.jpg)<br>a small lamp |
-| ![Light through a narrow opening](blog/showcase/scenes/slit.jpg)<br>light through a slit | ![Three rooms in a row](blog/showcase/scenes/three_rooms.jpg)<br>three rooms in a row | ![A room lit from the room beside it](blog/showcase/scenes/blog_nextroom.jpg)<br>light from the next room |
-| ![Coloured walls that tint a white room](blog/showcase/scenes/blog_bleed.jpg)<br>colour bleeding | ![A mirror ball](blog/showcase/scenes/blog_mirror.jpg)<br>a mirror ball | ![Four spheres of different materials](blog/showcase/scenes/blog_spheres.jpg)<br>mirror, glass, gold and paint |
-| ![A row of mirror balls](blog/showcase/scenes/blog_ladder.jpg)<br>a row of mirror balls | ![A dining room from above](blog/showcase/scenes/dining_overview.jpg)<br>a dining room | ![The dining table from close by](blog/showcase/scenes/dining_close.jpg)<br>its table |
-| ![A workshop with tiled walls](blog/showcase/scenes/workshop.jpg)<br>textures, a mask, four lamps | ![An arcade in the sun](blog/showcase/scenes/arcade.jpg)<br>an arcade in the sun | ![A reading room](blog/showcase/scenes/reading_room.jpg)<br>sun through a window |
-
-### Against the reference
-
-The reference is path tracing at 4096 samples a pixel. Left, the brightness of the whole picture, where 1 is exact.
-Right, the error left after averaging blocks of 8 × 8 pixels, which takes out most of the grain.
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="blog/figs/res-accuracy-dark.svg">
-  <img src="blog/figs/res-accuracy-light.svg" width="960" alt="Error of the eighteen scenes against the reference, at the default settings and at g=4 reps=4.">
-</picture>
-
-### Error against work
-
-Work is counted as the segments traced for the whole frame, divided by the pixels, so the solve is included. Each curve
-raises the samples of one method.
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="blog/figs/res-read-curve-dark.svg">
-  <img src="blog/figs/res-read-curve-light.svg" width="960" alt="Per-pixel error against traced segments a pixel on six scenes, for Flight, Ray and path tracing from 1 to 256 samples a pixel. Flight starts below path tracing in all six. In the arcade path tracing passes it at high sample counts.">
-</picture>
-
-Path tracing keeps falling with more samples. Pluma starts low and levels off at the error of its bins, which the arcade
-shows first. [`docs/results.md`](docs/results.md) has the numbers, and the
-[article](https://kohakublueleaf.github.io/Pluma/) has the pictures in large.
-
-### The gaze beside the full solve
-
-Seconds of one frame at 960 × 540, 48 threads, one repetition, without the making of the objects' matrices. The full solve
-is version `62ddfcdd`, the public one before the gaze; the gaze is its first public version, `7a25149f`.
-
-| scene | cells solved | solve: full | solve: gaze | frame: full solve, then Flight | frame: gaze and Flight in one | faster |
-| --- | --- | --- | --- | --- | --- | --- |
-| four spheres | 11 of 12 | 2.6 | 0.6 | 4.3 | 2.6 | 1.6 × |
-| arcade | 38 of 39 | 15.4 | 1.4 | 20.6 | 6.5 | 3.2 × |
-| reading room | 145 of 178 | 32.8 | 2.6 | 35.8 | 5.6 | 6.4 × |
-| workshop | 36 of 37 | 22.2 | 1.6 | 24.9 | 7.6 | 3.3 × |
-| hall | 321 of 343 | 55.3 | 0.7 | 66.1 | 3.3 | 20 × |
-| the hall in its street | 1150 of 2400 | 1441 | 2.3 | none after 25 minutes | 6.2 | over 230 × |
-
-A full solve can be kept while nothing but the camera moves, and then only the read is paid again. The gaze solves anew in
-every frame. So the table is the case of a scene in which something moves, or of a single picture.
-
-In the hall nearly every cell joins and the frame is still 20 times faster. What is saved there is not cells but the
-relations between them: only the faces that were asked look out, and the full solve first builds how everything in the
-world lights everything else.
-
-## Settings
-
-Settings follow the size as `key=value`, for example `read_scene blog_spheres 960 540 g=4 reps=4`.
-
-| Key | Default | What it changes |
-| --- | --- | --- |
-| `reader` | `flight` | `flight`, `hybrid`, `ray` or `field` |
-| `g` | `2` | rays sent on from a point, as `g × g`; raise it for mirrors, glass and rough metal |
-| `reps` | `1` | how often the whole read is repeated and averaged; raise it for soft shadows |
-| `lat` | `1` | camera lines a pixel, as `lat × lat`; smoother edges |
-| `n` | `8` | position bins along the longest side of a face |
-| `K` | `4` | direction bins at each position, as `K × K` |
-| `out`, `tag` | `cpp/out`, none | where the files go, and a suffix for their names |
-
-`g` and `reps` are the sampling budget of the read:
-
-<img src="blog/res/res-read-budget.png" width="960" alt="Crops of four spheres, a mirror ball, the workshop and the arcade at g=1 and g=4, each with reps=1 and reps=4, next to the reference. More of either removes grain; the bright spot under the glass ball appears with g.">
-
-`read_scene` with no argument prints every key. [`cpp/README.md`](cpp/README.md) describes them all.
-
-## Limits
-
-- **It runs on the CPU and is not real-time.** With the full solve large scenes such as the workshop and the arcade take
-  minutes; a frame of the gaze takes seconds.
-- **The bins have a size.** Light that changes within a bin is averaged. The scene `slit`, a narrow opening between two
-  rooms, is the clearest case: its picture is about 5 % too bright.
-- **Light focused by glass and mirrors starts as bright dots** at the lowest cost. Raise `g` and `reps`.
-- **Single bright dots stay** where little of the sky comes through to a floor, and beside glossy things.
-- **A moving camera flickers a little.** The gaze keeps no light from frame to frame, and the small error it leaves is drawn
-  anew in each: in a walk through a dim arcade whole areas change by up to 1 of 255 levels with Quill and up to 3 with Flight.
-- **You choose the cells.** A scene comes with its regions; Pluma does not cut up a found scene by itself.
-
-[`docs/limits.md`](docs/limits.md) has the full list.
-
-## Repository
+## The parts
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/pipeline-dark.svg">
@@ -340,23 +86,27 @@ Settings follow the size as `key=value`, for example `read_scene blog_spheres 96
 | [`blog/`](blog/README.md) | the article in English and Traditional Chinese, with its figures and the tools that build it |
 | `tools/` | scripts that make the pictures, tables and figures |
 
-## Documentation
+## Limits
+
+It runs on the CPU and is not real-time. The bins have a size, so light that changes within one is averaged. Light that glass
+and mirrors focus starts as bright dots at the lowest cost. A scene comes with its regions: Pluma does not cut up a found scene
+by itself. [`docs/limits.md`](docs/limits.md) has the full list, with the numbers.
+
+## Where to read on
 
 | Document | Read it for |
 | --- | --- |
 | [The article](https://kohakublueleaf.github.io/Pluma/) | the whole idea from the beginning, with figures |
 | [The tutorial](https://kblueleaf-pluma-tutorial.htmlshare.site/?lang=en) | the same from the first lamp and wall, step by step, with figures to play with (English and Traditional Chinese) |
 | [The page on Gaze](https://kblueleaf-pluma-gaze.htmlshare.site/) | why and how the solve starts from the camera, with figures to play with (Traditional Chinese) |
-| [`getting_started.md`](docs/getting_started.md) | building, running and looking at the files |
+| [`how_it_works.md`](docs/how_it_works.md) | the ideas in one page: cells, rays and field, the three stages, the readers, the gaze |
+| [`getting_started.md`](docs/getting_started.md) | building, running, the settings and the files a run writes |
+| [`results.md`](docs/results.md) | the pictures, the error against path tracing, the times of the gaze |
 | [`scenes.md`](docs/scenes.md) | what you can render, and your own glTF |
-| [`cells.md`](docs/cells.md) | writing a new kind of cell |
 | [`architecture.md`](docs/architecture.md) | where each part is in the code |
-| [`formulation.md`](docs/formulation.md) | the mathematics |
-| [`contract.md`](docs/contract.md) | what a cell must answer, and why |
 | [`implementation.md`](docs/implementation.md) | what each stage computes and how it is checked |
-| [`gaze.md`](docs/gaze.md) | the solve that starts from the camera |
-| [`read_halves.md`](docs/read_halves.md) | the Ray and the Flight read in two halves, and how they join the solve |
-| [`read_presets.md`](docs/read_presets.md) | the presets of the two reads |
+
+[`docs/README.md`](docs/README.md) lists every document and says in which order to read them.
 
 ## Licence and citation
 

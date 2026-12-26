@@ -1,6 +1,6 @@
 // The pencils of a lamp and the lines of the same lamp are one light: a cell's pencils have the power of its source,
 // for a sheet that shines on one side and for one that shines on both, and the two sides' pencils look opposite ways
-// from the same places (docs/implementation.md 6.6 and 7.2).
+// from the same places (docs/implementation/solve.md 6.6 and read.md 7.2).
 #include <cmath>
 #include <cstdio>
 #include <memory>

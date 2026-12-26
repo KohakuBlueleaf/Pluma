@@ -11,9 +11,9 @@
 #include "drive_blocks.hpp"
 #include "../demand/entry_groups.hpp"
 #include "../in_parallel.hpp"
-#include "../demand/wave_links.hpp"
-#include "../demand/wave_respond.hpp"
-#include "../world/world_rings.hpp"
+#include "../demand/waves/wave_links.hpp"
+#include "../demand/waves/wave_respond.hpp"
+#include "../world/asset/world_rings.hpp"
 
 namespace bolt::gaze {
 

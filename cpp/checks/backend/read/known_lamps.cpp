@@ -1,4 +1,4 @@
-// What groups of neighbouring events know of the lamps, and the light they take by it (docs/implementation.md 7.1, "What
+// What groups of neighbouring events know of the lamps, and the light they take by it (docs/implementation/readers.md 7.1, "What
 // neighbours know of a lamp"). A floor under a square lamp, and between them a board, in two cells, that ends over the
 // middle of the lamp: at x the lamp is seen beyond -x. (a) A group left of the half shadow is told that the lamp is
 // hidden, one right of it that it is whole, one within it neither, and there is no other. (b) The light is that of a

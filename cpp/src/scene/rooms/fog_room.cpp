@@ -1,4 +1,4 @@
-// The scene of a medium (docs/implementation.md 13): a block of fog under the lamp.
+// The scene of a medium (docs/implementation/materials.md 13): a block of fog under the lamp.
 #include "bolt/scene/scenes.hpp"
 #include "bolt/material/dielectric.hpp"
 #include "bolt/material/gltf.hpp"

@@ -1,4 +1,4 @@
-// Error against cost, beside path tracing (docs/implementation.md 7.1): for a list of pictures, each with its
+// Error against cost, beside path tracing (docs/implementation/read.md 7.1): for a list of pictures, each with its
 // cost (the BASE_cost.txt read_scene writes: the line segments of the frame and of the read, the geometric
 // operations, the multiply-adds and their combined count) the error against the reference split by scale: the
 // low-pass part (a Gaussian of `lowpass` pixels, default 4: what no filter repairs) and the rest (the noise), the

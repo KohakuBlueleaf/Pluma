@@ -7,7 +7,7 @@
 #include <set>
 #include <utility>
 
-#include "formula_leaving.hpp"
+#include "operator/formula_leaving.hpp"
 #include "bolt/core/squares.hpp"
 
 namespace bolt {

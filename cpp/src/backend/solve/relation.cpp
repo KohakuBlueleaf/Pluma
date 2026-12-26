@@ -143,40 +143,4 @@ namespace bolt {
         }
     }
 
-    EntryRelation relation_from_kept_blocks(const Operators& ops, const AssembledScene& scene,
-                                            const std::vector<char>& by_lines) {
-        const EntryNumbering& num = scene.numbering;
-        if (by_lines.size() != ops.parts.size()) {
-            throw std::invalid_argument("relation_from_kept_blocks: by_lines is a vector by cell");
-        }
-        const std::size_t n = static_cast<std::size_t>(num.unknown_count);
-        std::vector<RelationValue> values;
-        std::vector<Colour> kept(n), lost(n);
-        std::vector<char> chosen(by_lines.size(), 0);
-        for (std::size_t c = 0; c < ops.parts.size(); ++c) {
-            if (!by_lines[c] || !ops.parts[c]) {
-                continue;
-            }
-            chosen[c] = 1;
-            for (const Block& blk : ops.parts[c]->blocks) {
-                if (blk.arrival != Arrival::KEPT || blk.from.kind != SetKind::IN || blk.to.kind != SetKind::OUT) {
-                    continue;
-                }
-                if (blk.format() == BlockFormat::APPLY) {
-                    throw std::invalid_argument("relation_from_kept_blocks: cell " + std::to_string(c) +
-                                                " has a KEPT block in the APPLY format: its columns cannot be read");
-                }
-                const SparseBlock t = triplets_of(blk);
-                for (std::size_t k = 0; k < t.vals.size(); ++k) {
-                    const int in = num.in_global[c][static_cast<std::size_t>(t.cols[k])];
-                    const int out = num.out_global[c][static_cast<std::size_t>(t.rows[k])];
-                    values.push_back({in, out, t.vals[k]});
-                    kept[static_cast<std::size_t>(in)] = kept[static_cast<std::size_t>(in)] + t.vals[k];
-                }
-            }
-        }
-        return make_relation(num.entry_count, num.unknown_count, values, std::move(kept), std::move(lost),
-                             std::move(chosen), RelationMaking{});
-    }
-
 }  // namespace bolt

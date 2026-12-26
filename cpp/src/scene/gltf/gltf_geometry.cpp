@@ -208,7 +208,7 @@ namespace bolt {
             }
 
             // A closed one-sided primitive of outward normals is a closed mesh: its
-            // inside is opaque (docs/implementation.md 1). Closed: every directed edge
+            // inside is opaque (docs/implementation/scene.md 1). Closed: every directed edge
             // between welded vertices (equal positions) has its reverse once.
             if (!two_sided && !made.empty()) {
                 std::map<std::array<Real, 3>, int> weld;

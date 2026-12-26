@@ -1,7 +1,7 @@
 # backend/gaze: the solve that starts from the measurement (docs/gaze.md).
 bolt_module(backend/gaze bolt_backend_carry bolt_backend_assembly bolt_backend_empty bolt_backend_interface
             bolt_backend_solve bolt_unified)
-bolt_folders(backend/gaze world look demand sources drive hand_over)
+bolt_folders(backend/gaze demand demand/waves drive hand_over look sources sources/lines sources/points world world/asset world/space)
 
 bolt_check(backend/gaze lamps_with_maps bolt_backend_gaze bolt_backend_lamp bolt_backend_read bolt_backend_pencil
            bolt_backend_carry bolt_backend_assembly bolt_frontend_triangles bolt_scene)

@@ -8,8 +8,8 @@
 #include <string>
 #include <thread>
 
-#include "../../../src/backend/gaze/world/world_entries.hpp"
-#include "../../../src/backend/gaze/world/world_space.hpp"
+#include "../../../src/backend/gaze/world/asset/world_entries.hpp"
+#include "../../../src/backend/gaze/world/space/world_space.hpp"
 #include "../../../src/backend/gaze/world/world_store.hpp"
 #include "bolt/core/numerics.hpp"
 #include "bolt/frontend/triangles/scene_unified.hpp"

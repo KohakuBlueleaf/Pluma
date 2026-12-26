@@ -1,4 +1,4 @@
-// The structurally dark unknowns of a scene (docs/implementation.md 6.4): the entries and the
+// The structurally dark unknowns of a scene (docs/implementation/solve.md 6.4): the entries and the
 // private unknowns that nothing can ever put light on. Exact and known before the solve: a graph
 // reachability over the operators' non-zero structure from the sources. An unknown is LIT when
 // the right-hand side holds light on it (the lamp end's S, a source's field form, the relation's

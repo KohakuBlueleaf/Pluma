@@ -10,7 +10,7 @@
 // held), so that a long run's end can be told. SCENE is any name (the scenes', the kit's, the toys') or
 // a glTF path; `cam=ex,ey,ez,tx,ty,tz,fov[,v]` sets the camera as read_scene's key does.
 // --roulette-from=N (default ROULETTE_FROM_DEFAULT, 3: the measured table's choice): the first N events of a path never
-// end by the roulette (docs/implementation.md 7); the batch writes N to BASE_roulette.txt. --events=N (default
+// end by the roulette (docs/implementation/read.md 7); the batch writes N to BASE_roulette.txt. --events=N (default
 // EVENTS_DEFAULT, 0: no cap) ends the walk after N surface vertices (1: the emission seen and the direct light at
 // the first one; 2: one bounce more; the batch writes N to BASE_events.txt). A BATCH of a reference:
 // --batch=BASE (the picture's files BASE.npy (the mean), BASE_sumsq.npy (a channel's sum of squares of the samples) and

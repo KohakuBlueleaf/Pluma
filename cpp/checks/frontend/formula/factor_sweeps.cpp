@@ -12,10 +12,10 @@
 #include <memory>
 #include <vector>
 
-#include "../../../src/frontend/formula/formula_closed.hpp"
+#include "../../../src/frontend/formula/operator/formula_closed.hpp"
 #include "bolt/backend/assembly/assemble.hpp"
 #include "bolt/core/numerics.hpp"
-#include "bolt/frontend/triangles/ownership.hpp"
+#include "bolt/frontend/triangles/pieces/ownership.hpp"
 #include "bolt/frontend/triangles/scene_unified.hpp"
 #include "bolt/scene/named_scenes.hpp"
 

@@ -1,4 +1,4 @@
-// The framework's builder of a field part (docs/implementation.md 5.1, 5.2): for a cell
+// The framework's builder of a field part (docs/implementation/unified_cell.md 5.1, 5.2): for a cell
 // with a ray part and no `express` of its own, regular lines over every in-entry are
 // pushed through the cell's ray part (answer and line only) until they leave or end,
 // and their weights are added to the out-entry they leave by. Every table is in flux: a
@@ -17,7 +17,7 @@
 namespace bolt {
 
     // The default gives two lines per in-entry of a grid cell: one position on each
-    // triangle and one direction per square (docs/implementation.md 5.2).
+    // triangle and one direction per square (docs/implementation/unified_cell.md 5.2).
     struct FieldBuildCounts {
         // Positions: l_p x l_p for a piece of average shape (a piece's triangles get
         // lattices in proportion to their share of the piece's area, never less than one

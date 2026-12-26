@@ -1,4 +1,4 @@
-// The abilities of a unified cell (docs/implementation.md 5.1): a flag exists only
+// The abilities of a unified cell (docs/implementation/unified_cell.md 5.1): a flag exists only
 // where a short cut across the cell's boundary equals the general path. Every stage
 // that uses a short cut has an identity that it equals the general path and runs the
 // general path where the flag is absent. A flag with data says its data's form here;

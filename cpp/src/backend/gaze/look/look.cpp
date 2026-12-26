@@ -19,7 +19,7 @@
 #include "look_gather.hpp"
 #include "look_lines.hpp"
 #include "look_raster.hpp"
-#include "../demand/telling_apart.hpp"
+#include "../demand/waves/telling_apart.hpp"
 
 namespace bolt::gaze {
 
@@ -103,7 +103,7 @@ namespace bolt::gaze {
                 std::vector<int> slot;      // by piece
                 std::vector<int> count;     // by slot, the points of the direction in hand
                 std::vector<Real> measure;  // by slot
-                std::vector<Found> found;
+                std::vector<MeasureFound> found;
                 std::vector<Relation> relations;
                 std::vector<std::vector<Opening>> openings;
             };
@@ -557,7 +557,7 @@ namespace bolt::gaze {
             r.in = old.relation.in;
             r.sky = old.relation.sky;
             r.lost = old.relation.lost;
-            std::vector<Found> found;
+            std::vector<MeasureFound> found;
             for (const Seen& s : old.relation.seen) {
                 if (!gone(s.out.cell)) {
                     found.push_back({0, s.out, s.measure});

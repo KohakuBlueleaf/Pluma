@@ -1,7 +1,7 @@
 #include "drive_blocks.hpp"
 
 #include "../in_parallel.hpp"
-#include "../world/world_rings.hpp"
+#include "../world/asset/world_rings.hpp"
 
 namespace bolt::gaze {
 

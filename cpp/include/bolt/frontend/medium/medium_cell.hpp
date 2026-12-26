@@ -1,4 +1,4 @@
-// The kind of cell made of a homogeneous medium (docs/implementation.md 13): a convex
+// The kind of cell made of a homogeneous medium (docs/implementation/materials.md 13): a convex
 // region filled with fog, and the one method that makes its unified cell.
 #pragma once
 

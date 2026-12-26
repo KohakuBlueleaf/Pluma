@@ -1,4 +1,4 @@
-// The reach of a bundle (docs/implementation.md 4 and 6.8): for an out position piece and a
+// The reach of a bundle (docs/implementation/empty_space.md 4 and solve.md 6.8): for an out position piece and a
 // set of directions (a direction square, or one direction), a superset by geometry of the
 // faces some line of the bundle can meet, found once and not by every direction.
 #pragma once

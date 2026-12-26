@@ -1,4 +1,4 @@
-// The opacity law (docs/implementation.md 13.5) as pure functions: a surface point is THERE
+// The opacity law (docs/implementation/materials.md 13.5) as pure functions: a surface point is THERE
 // with a coverage a, from the alpha of its base colour. No cell, no scene, no tracer.
 #pragma once
 

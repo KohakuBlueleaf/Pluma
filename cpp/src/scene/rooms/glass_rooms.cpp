@@ -1,4 +1,4 @@
-// The scenes of the smooth and the frosted dielectric (docs/implementation.md 13.2, 13.3).
+// The scenes of the smooth and the frosted dielectric (docs/implementation/materials.md 13.2, 13.3).
 #include "bolt/scene/scenes.hpp"
 #include "bolt/material/dielectric.hpp"
 #include "bolt/material/gltf.hpp"

@@ -1,4 +1,4 @@
-// The empty space's table by geometry (docs/implementation.md 4): free passage between the
+// The empty space's table by geometry (docs/implementation/empty_space.md 4): free passage between the
 // regions' exposed parts, G[in-entry <- out-entry] and sink[out-entry], with
 // sum_in G + sink + lost = 1 for every out-entry (TAU; `lost` is what lands where no entry
 // exists: rounding slivers, reported and never added anywhere), computed without a line.
@@ -14,18 +14,6 @@
 namespace bolt {
 
     struct EmptyTable {
-        // Order-zero Direct: one conditional mass per node, one end offset per raw G edge.
-        // The transport's own position and direction moments remain in M.
-        struct Cover {
-            std::vector<int> end, node;
-            std::vector<Real> fraction;
-            std::size_t patches = 0, clips = 0;
-            long long polygon_tests = 0, fan_triangles = 0, moment_terms = 0;
-            Real max_error = 0;
-            bool invalid = false;
-        };
-        std::vector<Cover> cover;
-        long long cover_support_tests = 0;
         // The s x s rule of sub-directions that divides a node's weight among the
         // receiving squares (1: the square of the node's own direction).
         int s = 1;
@@ -131,7 +119,7 @@ namespace bolt {
     // receiving face, and those by the receiving pieces; each landed share is divided among
     // the receiving face's squares by an s x s rule of sub-directions over the node's part
     // (section 4; s = 1: the part's rectangles' centres).
-    EmptyTable empty_table(const Interface& itf, int s = 8, Real c = 0.5, bool retain_cover = false);
+    EmptyTable empty_table(const Interface& itf, int s = 8, Real c = 0.5);
 
     // The part of the computation for one out-piece and one direction d (d . normal > 0):
     // for each receiving in-entry, the share of the piece's area; and the shares to the
@@ -200,9 +188,6 @@ namespace bolt {
         std::array<CompensatedSum, 3> sink{}, lost{};
     };
 
-    // Radiance derivatives by OUT entry, then channel, then position and direction.
-    using OutSlopes = std::vector<std::array<std::array<Real, 4>, 3>>;
-
     // The correction of the second order (section 4): from the solved flux by out-entry
     // `out_flux` (one channel), the slope of the radiance u / nu of every out-entry (in position the
     // least-squares slope over the neighbouring pieces of the same part with the same square, one
@@ -218,7 +203,6 @@ namespace bolt {
     std::vector<std::array<Real, 3>> second_order_correction(const Interface& itf, const EmptyTable& table,
                                                              const std::vector<std::array<Real, 3>>& out_flux,
                                                              const std::vector<char>* dark = nullptr,
-                                                             BoundaryCorrection* boundary = nullptr,
-                                                             OutSlopes* slopes = nullptr);
+                                                             BoundaryCorrection* boundary = nullptr);
 
 }  // namespace bolt

@@ -1,4 +1,4 @@
-// Check: the control with shading normals (docs/implementation.md 13.4), in the furnace room
+// Check: the control with shading normals (docs/implementation/materials.md 13.4), in the furnace room
 // (every surface emits 1, none reflects) with a ball of n_lat x n_lon facets on its floor.
 // (1) A smooth-shaded Lambert ball of albedo rho shows at a pixel whose viewer is above the
 //     shading horizon rho (1 + cos tau) / 2, tau the angle between the interpolated normal

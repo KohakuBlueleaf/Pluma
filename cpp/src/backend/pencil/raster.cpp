@@ -1,4 +1,4 @@
-// The map BY RASTER (docs/implementation.md 7.2). A line from the origin O (or along
+// The map BY RASTER (docs/implementation/read.md 7.2). A line from the origin O (or along
 // the direction f from a point of the lattice's rectangle) meets the triangle (p0, p1,
 // p2) when the three edge functions
 //     E_k = (direction) . ((p_k - O) x (p_(k+1) - O))

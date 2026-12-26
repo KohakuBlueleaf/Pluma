@@ -1,5 +1,26 @@
 # Results
 
+## The pictures
+
+Each picture is one frame from nothing at 1920 × 1080 with the full solve, the default reader at its lowest cost and no
+denoiser. They are of version `62ddfcdd`.
+
+| | | |
+| --- | --- | --- |
+| ![Two boxes in a room with a red and a green wall](../blog/showcase/scenes/two_boxes.jpg)<br>soft light, coloured walls | ![A room with two lamps](../blog/showcase/scenes/two_lamps.jpg)<br>two lamps | ![A flight of steps](../blog/showcase/scenes/steps.jpg)<br>steps |
+| ![A ball in an open box](../blog/showcase/scenes/enclosure.jpg)<br>a ball in a box | ![A room under a large lamp](../blog/showcase/scenes/big_lamp.jpg)<br>a large lamp | ![The same room under a small lamp](../blog/showcase/scenes/small_lamp.jpg)<br>a small lamp |
+| ![Light through a narrow opening](../blog/showcase/scenes/slit.jpg)<br>light through a slit | ![Three rooms in a row](../blog/showcase/scenes/three_rooms.jpg)<br>three rooms in a row | ![A room lit from the room beside it](../blog/showcase/scenes/blog_nextroom.jpg)<br>light from the next room |
+| ![Coloured walls that tint a white room](../blog/showcase/scenes/blog_bleed.jpg)<br>colour bleeding | ![A mirror ball](../blog/showcase/scenes/blog_mirror.jpg)<br>a mirror ball | ![Four spheres of different materials](../blog/showcase/scenes/blog_spheres.jpg)<br>mirror, glass, gold and paint |
+| ![A row of mirror balls](../blog/showcase/scenes/blog_ladder.jpg)<br>a row of mirror balls | ![A dining room from above](../blog/showcase/scenes/dining_overview.jpg)<br>a dining room | ![The dining table from close by](../blog/showcase/scenes/dining_close.jpg)<br>its table |
+| ![A workshop with tiled walls](../blog/showcase/scenes/workshop.jpg)<br>textures, a mask, four lamps | ![An arcade in the sun](../blog/showcase/scenes/arcade.jpg)<br>an arcade in the sun | ![A reading room](../blog/showcase/scenes/reading_room.jpg)<br>sun through a window |
+
+At a similar cost, next to path tracing and the reference:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/compare-dark.jpg">
+  <img src="images/compare-light.jpg" width="1280" alt="Three scenes, a ball in a box, four spheres and a dining room. Each is shown by path tracing at 4 samples a pixel, by Pluma at its lowest cost, and as the reference.">
+</picture>
+
 ## The method
 
 **The picture.** Each of the eighteen pictures is made by `read_scene` at its defaults at 1920 x 1080
@@ -12,12 +33,13 @@ spot by a mirror or smooth glass), so a picture of today's version can differ fr
 **The reference.** The cell-free path tracer: it traces the scene's own triangles and materials with no cell, with the
 roulette from the third event. `render_control SCENE WIDTH HEIGHT SAMPLES [cam=...] --batch=BASE --first-sample=N` makes
 a batch on the CPU (`BASE.npy`, the mean; `BASE_sumsq.npy`; `BASE_samples.txt`) and `render_control_optix` the same
-batches on an NVIDIA GPU (with `BASE_m2.npy`, the sum of the squared differences to the mean, for `BASE_sumsq.npy`), with the same estimator and keyed numbers; batches with different first samples are
-independent and `read_combine` adds them into one picture with the standard error of each pixel. The references of the
-table are 4096 samples a pixel at 1920 x 1080, stored per scene and size as `<scene>_gpu.npy` with
-`<scene>_gpu_error.npy` in `<REF>/<scene>_1920x1080/` (the two dining cameras each have a folder of their own);
-`tools/results_table.py` takes `_gpu`, then `_ref2` and `_ref` of the CPU, and says which it took. The picture and its
-reference share one exposure in the gallery (`gallery.py` says the rule).
+batches on an NVIDIA GPU (with `BASE_m2.npy`, the sum of the squared differences to the mean, for `BASE_sumsq.npy`),
+with the same estimator and keyed numbers; batches with different first samples are independent and `read_combine` adds
+them into one picture with the standard error of each pixel. The references of the table are 4096 samples a pixel at
+1920 x 1080, stored per scene and size as `<scene>_gpu.npy` with `<scene>_gpu_error.npy` in `<REF>/<scene>_1920x1080/`
+(the two dining cameras each have a folder of their own); `tools/results_table.py` takes `_gpu`, then `_ref2` and `_ref`
+of the CPU, and says which it took. The picture and its reference share one exposure in the gallery (`gallery.py` says
+the rule).
 
 **The columns.**
 
@@ -32,13 +54,15 @@ The reference is brought to the picture's size by a box filter (the pictures her
 cell that shows `-` has no number because the picture or its reference is not there; a picture with a value that is
 not finite is marked so.
 
-**The tools.** `../tools/results_table.py RUN_FOLDER REF_FOLDER --segments SEGMENTS_FOLDER --into results.md`
-fills the tables between the marker comments of each file (without `--into` it prints the table; `--tag T` reads a run made with `read_scene`'s key `tag=T`, `--names a,b` takes only those pictures; a picture or a reference that is not there shows `-`); `../tools/gallery.py` makes the JPEG pictures and the grid of the readme.
-`../tools/reference_segments.sh BUILD_FOLDER OUT_FOLDER [DINING_GLTF] [NAME ...]` runs `control_segments` for the eighteen at 480 x 270 (the dining room's two pictures only with the glTF file). All take every path as an
-argument. The traced segments a pixel of a picture are the frame's and the read's segments over the picture's
-pixels, so they fall as a picture grows (the frame's are made once for the scene); path tracing's a pixel at one
-sample do not. For the toy scenes, `../tools/render_toys.sh` runs `read_scene` on each and `../tools/toy_table.py` reads the
-`expected` and `measured` lines of the logs.
+**The tools.** `../tools/results_table.py RUN_FOLDER REF_FOLDER --segments SEGMENTS_FOLDER --into results.md` fills the
+tables between the marker comments of each file (without `--into` it prints the table; `--tag T` reads a run made with
+`read_scene`'s key `tag=T`, `--names a,b` takes only those pictures; a picture or a reference that is not there shows
+`-`); `../tools/gallery.py` makes the JPEG pictures and the grid of the readme. `../tools/reference_segments.sh
+BUILD_FOLDER OUT_FOLDER [DINING_GLTF] [NAME ...]` runs `control_segments` for the eighteen at 480 x 270 (the dining
+room's two pictures only with the glTF file). All take every path as an argument. The traced segments a pixel of a
+picture are the frame's and the read's segments over the picture's pixels, so they fall as a picture grows (the frame's
+are made once for the scene); path tracing's a pixel at one sample do not. For the toy scenes, `../tools/render_toys.sh`
+runs `read_scene` on each and `../tools/toy_table.py` reads the `expected` and `measured` lines of the logs.
 
 ## The eighteen
 
@@ -64,6 +88,14 @@ sample do not. For the toy scenes, `../tools/render_toys.sh` runs `read_scene` o
 | arcade | 0.985 | 5.0 % | 24.8 | 6.9 |
 | reading_room | 1.003 | 4.6 % | 20.1 | 12.3 |
 <!-- END results -->
+
+The same by scene, at the default settings and at `g=4 reps=4`. Left, the brightness of the whole picture, where 1 is exact.
+Right, the error left after averaging blocks of 8 x 8 pixels, which takes out most of the grain.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../blog/figs/res-accuracy-dark.svg">
+  <img src="../blog/figs/res-accuracy-light.svg" width="960" alt="Error of the eighteen scenes against the reference, at the default settings and at g=4 reps=4.">
+</picture>
 
 What the table says. The mean of most pictures is within 1.5 % of the reference's. Outside that are the slit, which is too
 bright, and the four spheres, the row of mirror balls and the three rooms, which are too dark. The error of 8 x 8 blocks is
@@ -107,6 +139,27 @@ the error of blocks settles at the precision of the bins, and with enough segmen
 
 A segment is a traced line, which makes the count the same on every machine. The matrix products of the solve and the
 reconstruction on the surfaces are arithmetic without lines; `..._cost.txt` counts them in classes of their own.
+
+## The gaze beside the full solve
+
+Seconds of one frame at 960 × 540, 48 threads, one repetition, without the making of the objects' matrices. The full solve
+is version `62ddfcdd`, the public one before the gaze; the gaze is its first public version, `7a25149f`.
+
+| scene | cells solved | solve: full | solve: gaze | frame: full solve, then Flight | frame: gaze and Flight in one | faster |
+| --- | --- | --- | --- | --- | --- | --- |
+| four spheres | 11 of 12 | 2.6 | 0.6 | 4.3 | 2.6 | 1.6 × |
+| arcade | 38 of 39 | 15.4 | 1.4 | 20.6 | 6.5 | 3.2 × |
+| reading room | 145 of 178 | 32.8 | 2.6 | 35.8 | 5.6 | 6.4 × |
+| workshop | 36 of 37 | 22.2 | 1.6 | 24.9 | 7.6 | 3.3 × |
+| hall | 321 of 343 | 55.3 | 0.7 | 66.1 | 3.3 | 20 × |
+| the hall in its street | 1150 of 2400 | 1441 | 2.3 | none after 25 minutes | 6.2 | over 230 × |
+
+A full solve can be kept while nothing but the camera moves, and then only the read is paid again. The gaze solves anew in
+every frame. So the table is the case of a scene in which something moves, or of a single picture.
+
+In the hall nearly every cell joins and the frame is still 20 times faster. What is saved there is not cells but the
+relations between them: only the faces that were asked look out, and the full solve first builds how everything in the
+world lights everything else.
 
 ## The toy scenes against their closed forms
 

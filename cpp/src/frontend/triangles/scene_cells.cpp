@@ -1,8 +1,8 @@
 #include "bolt/frontend/triangles/scene_cells.hpp"
 
-#include "bolt/frontend/triangles/blocked.hpp"
-#include "bolt/frontend/triangles/footprint.hpp"
-#include "bolt/frontend/triangles/ownership.hpp"
+#include "bolt/frontend/triangles/pieces/blocked.hpp"
+#include "bolt/frontend/triangles/pieces/footprint.hpp"
+#include "bolt/frontend/triangles/pieces/ownership.hpp"
 
 namespace bolt {
 

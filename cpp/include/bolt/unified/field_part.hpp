@@ -1,4 +1,4 @@
-// The field part of a unified cell (docs/implementation.md 5.1): the operator on the
+// The field part of a unified cell (docs/implementation/unified_cell.md 5.1): the operator on the
 // cell's entries as blocks, each from one set to one set in one storage format. The
 // formats are modes side by side: SPARSE (triplets), DENSE (a dense matrix for each
 // pair of groups that holds values), LOW_RANK (a factor pair for each such pair, a pair
@@ -126,7 +126,7 @@ namespace bolt {
         BlockFormat format() const { return static_cast<BlockFormat>(payload.index()); }
     };
 
-    // The measure a field part made by a QUADRATURE declares (docs/implementation.md 5.1): the
+    // The measure a field part made by a QUADRATURE declares (docs/implementation/unified_cell.md 5.1): the
     // part's tables are exactly reciprocal in the measure nu_hat of the lines that made them,
     // not in the entries' own measure. `in`: nu_hat of every in-entry; `sets`: by private set
     // and unknown, the measure a colour channel each (rho nu_hat for a Lambert patch's flux).
@@ -183,18 +183,6 @@ namespace bolt {
     // as their values, an entry with all three channels 0 left out), in the order the
     // format stores them. An APPLY block has no stored values: std::logic_error.
     SparseBlock triplets_of(const Block& block);
-
-    // One column of a block: the rows it has values on and the values (an entry with
-    // all three channels 0 left out), in the order the block stores them.
-    struct BlockColumn {
-        std::vector<int> rows;
-        std::vector<Colour> values;
-    };
-
-    // Column `column` of a block of any stored format (APPLY: std::logic_error), and
-    // all its columns 0 .. column_count - 1 at once (one pass over the block).
-    BlockColumn column_of(const Block& block, int column);
-    std::vector<BlockColumn> columns_of(const Block& block, int column_count);
 
     // The triplets of every non-APPLY block of the part from the in-entries to the
     // out-entries, one after the other, whatever their format (the table of the whole

@@ -1,4 +1,4 @@
-// What the size of a lamp's map is measured by (docs/implementation.md 7.2): the pieces that receive its light.
+// What the size of a lamp's map is measured by (docs/implementation/read.md 7.2): the pieces that receive its light.
 #pragma once
 
 #include "bolt/core/real.hpp"

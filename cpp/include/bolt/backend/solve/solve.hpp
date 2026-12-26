@@ -1,4 +1,4 @@
-// The solve of the field on unified cells (docs/implementation.md 6, 6.1, 6.4):
+// The solve of the field on unified cells (docs/implementation/solve.md 6, 6.1, 6.4):
 //
 //     u = T u + b,   T = F X,   b = S + F laid_in
 //
@@ -77,7 +77,7 @@ namespace bolt {
     // field-law line, so the round is u' = T u + b with T = F X, F holding the cells'
     // other blocks and G: those cells' KEPT blocks are not applied and G x_in is added.
     // The iterate's IN slots hold G's deposits before response; X adds them to H u
-    // on IN (docs/field_in.md). The returned u is zero there.
+    // on IN (docs/implementation/field_in.md). The returned u is zero there.
     // The coarse level is built from the same T (the rows of the skipped blocks left out
     // of R F, G's rows summed into the blocks of their out-entries), so the plain and the
     // two-level iteration solve one equation. The ledger takes the light G sends by

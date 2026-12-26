@@ -1,4 +1,4 @@
-# pathtracer/optix: the second realisation of the reference tracer, on NVIDIA OptiX (docs/implementation.md 7):
+# pathtracer/optix: the second realisation of the reference tracer, on NVIDIA OptiX (docs/implementation/read.md 7):
 # optional (BOLT_WITH_OPTIX), built on the single-precision libraries (Real is float on the host and the device alike). It needs a CUDA toolkit and the OptiX
 # SDK's headers at OptiX_INSTALL_DIR (given by the user; no SDK file is in this repository).
 enable_language(CUDA)

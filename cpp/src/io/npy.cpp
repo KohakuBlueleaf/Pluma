@@ -113,7 +113,7 @@ namespace bolt {
 
     void write_picture(const std::string& base, int width, int height, const std::vector<Real>& rgb) {
         write_npy(base + ".npy", rgb, {static_cast<std::size_t>(height), static_cast<std::size_t>(width), 3});
-        // The header: the numerical thresholds in force (docs/implementation.md 0.1),
+        // The header: the numerical thresholds in force (docs/implementation/rules.md 0.1),
         // in the loader's own format.
         std::ofstream header(base + ".numerics");
         header << "dtype = " << real_type_name() << "\n" << numerics_text();

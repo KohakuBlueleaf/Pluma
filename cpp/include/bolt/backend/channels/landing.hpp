@@ -1,4 +1,4 @@
-// Where a line lands one cell-to-cell step after it leaves a cell (docs/implementation.md 5.2,
+// Where a line lands one cell-to-cell step after it leaves a cell (docs/implementation/unified_cell.md 5.2,
 // the landing rule): the in-entry of the next cell that holds the line's point and direction, by
 // the channels' own step. The share of the light that must arrive as a line (content finer than
 // the entries, ray_part.hpp Answer::Fine) is asked of the in-entry a line lands on.

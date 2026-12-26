@@ -1,4 +1,4 @@
-// The reading room of the scene kit (docs/implementation.md 10.1), in the kit's cutting.
+// The reading room of the scene kit (docs/implementation/scenes.md 10.1), in the kit's cutting.
 #include "kit_complex.hpp"
 #include <cmath>
 #include "bolt/scene/vertex_normals.hpp"

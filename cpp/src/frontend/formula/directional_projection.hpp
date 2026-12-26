@@ -7,7 +7,7 @@
 // does its light is unknown, and there is no answer.
 #include <map>
 #include <memory>
-#include "surface_cubature.hpp"
+#include "geometry/surface_cubature.hpp"
 #include "bolt/core/squares.hpp"
 #include "bolt/core/sum.hpp"
 

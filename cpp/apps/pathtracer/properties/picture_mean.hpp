@@ -1,9 +1,9 @@
 // The picture's mean pixel and its standard error, and the judge of a mean against an exact value or against another
-// mean (the programs environment and medium). The control's walk ends by the unbiased roulette (docs/implementation.md
-// 7): a pixel is a random number whose mean is exact, so an identity of a pixel is judged on the picture's mean.
-// A pixel's sample is the mean of its three channels (the channels of one path are not independent: their errors are
-// not added): Rendering::pixel_error; the picture's error is the square root of the pixels' variances of the mean
-// over their number.
+// mean (the programs environment and medium). The control's walk ends by the unbiased roulette
+// (docs/implementation/read.md 7): a pixel is a random number whose mean is exact, so an identity of a pixel is judged
+// on the picture's mean. A pixel's sample is the mean of its three channels (the channels of one path are not
+// independent: their errors are not added): Rendering::pixel_error; the picture's error is the square root of the
+// pixels' variances of the mean over their number.
 #pragma once
 
 #include <algorithm>

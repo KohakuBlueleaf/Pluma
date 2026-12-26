@@ -49,15 +49,6 @@ namespace bolt {
 
     }  // namespace
 
-    std::vector<Real> direction_hand_over(const Interface& itf, const Part& part, bool a_to_b, int m,
-                                          long* on_boundary) {
-        const int ns = itf.squares_of(a_to_b ? part.cell_a : part.cell_b);
-        const int nr = itf.squares_of(a_to_b ? part.cell_b : part.cell_a);
-        std::vector<Real> q(size_t(ns) * nr);
-        visit_transfer(itf, part, a_to_b, m, on_boundary, [&](int k, int k2, Real w) { q[size_t(nr) * k + k2] = w; });
-        return q;
-    }
-
     Triplets hand_over(const Interface& itf, int m, long* on_boundary) {
         Triplets h;
         std::vector<std::vector<int>> by_part(itf.parts.size());

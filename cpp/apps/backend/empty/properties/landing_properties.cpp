@@ -31,7 +31,8 @@ namespace {
         cells[0].K = cells[1].K = 2;
         const Interface f = build_interface(cells);
         const int sender = find_entry(f, 0, 1, {Real(0.5), Real(0.5)}, {1, 0, 0});
-        if (sender < 0) throw std::runtime_error("missing sender");
+        if (sender < 0)
+            throw std::runtime_error("missing sender");
         const int piece = f.entry_piece(sender);
         const Landing l = land(f, piece, {1, 0, 0});
         std::vector<Real> mass(f.pieces.size());
@@ -48,7 +49,8 @@ namespace {
                 const Vec2 st{(i + Real(0.5)) / grid, (j + Real(0.5)) / grid};
                 const Vec3 q = f.plane(0, 1).point(st) + Vec3{1, 0, 0};
                 const int e = find_entry_at(f, 1, 0, q, {1, 0, 0});
-                if (e < 0) throw std::runtime_error("missing receiver");
+                if (e < 0)
+                    throw std::runtime_error("missing receiver");
                 const int p = f.entry_piece(e);
                 mass[p] -= w;
                 moment[p] = moment[p] - w * (st - Vec2{Real(0.5), Real(0.5)});
@@ -58,8 +60,8 @@ namespace {
             dm = std::max(dm, std::abs(mass[p]));
             dp = std::max({dp, std::abs(moment[p].x), std::abs(moment[p].y)});
         }
-        const Real residual = std::max({std::abs(l.lost_pos[0]), std::abs(l.lost_pos[1]),
-                                        std::abs(l.sink_pos[0]), std::abs(l.sink_pos[1])});
+        const Real residual = std::max(
+            {std::abs(l.lost_pos[0]), std::abs(l.lost_pos[1]), std::abs(l.sink_pos[0]), std::abs(l.sink_pos[1])});
         property_line("normal projection preserves each piece's area and position moment",
                       "side " + num(h) + ", centre " + num(centre) + ", grid " + num(grid),
                       "max mass error " + sci(dm) + ", max moment error " + sci(dp) + ", sink " + sci(l.sink) +

@@ -1,4 +1,4 @@
-// The GGX microfacet's parts (docs/implementation.md 13.1), shared by the laws of the
+// The GGX microfacet's parts (docs/implementation/materials.md 13.1), shared by the laws of the
 // glTF model: alpha, the distribution of normals, Smith's masking, the visibility, the
 // normals visible from a direction (Heitz 2018) and the change of frame.
 #pragma once

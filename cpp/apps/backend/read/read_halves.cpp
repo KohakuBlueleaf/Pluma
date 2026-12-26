@@ -13,7 +13,7 @@
 #include <string>
 #include <vector>
 
-#include "bolt/backend/read/picture.hpp"
+#include "bolt/backend/read/camera/picture.hpp"
 #include "bolt/backend/read/ray_read.hpp"
 #include "bolt/core/numerics.hpp"
 
@@ -59,7 +59,7 @@ namespace {
     int program_main(int argc, char** argv) {
         numerics_from_args(argc, argv);
         Arguments taken;
-        if (!take_arguments(argc, argv, {"SCENE WIDTH HEIGHT [key=value ...]", 3, key_names()}, &taken)) {
+        if (!take_arguments(argc, argv, {"SCENE WIDTH HEIGHT reader=ray [key=value ...]", 3, key_names()}, &taken)) {
             return 2;
         }
         const ReadKeys rk = make_read_keys(taken.keys);
@@ -67,7 +67,7 @@ namespace {
         if (taken.positional.size() != 3 || !parse_integer(taken.positional[1], &width) ||
             !parse_integer(taken.positional[2], &height) || width < 1 || height < 1 ||
             !check_read_keys(rk, stderr, argv[0], "SCENE WIDTH HEIGHT")) {
-            print_usage(stderr, argv[0], "SCENE WIDTH HEIGHT", rk.table);
+            print_usage(stderr, argv[0], "SCENE WIDTH HEIGHT reader=ray", rk.table);
             return 2;
         }
         const auto frame = std::make_unique<ReadFrame>();

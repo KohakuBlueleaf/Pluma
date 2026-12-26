@@ -1,4 +1,4 @@
-// The framework's ray part of a cell that has none (docs/implementation.md 5.1: a cell
+// The framework's ray part of a cell that has none (docs/implementation/unified_cell.md 5.1: a cell
 // that is only a table has no edges, and a line that reaches it lands in its bins): the
 // line that enters through a face falls into the in-entry that holds its point and
 // direction; an out-entry is drawn from that column of the field part in proportion to

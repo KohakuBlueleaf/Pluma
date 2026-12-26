@@ -8,10 +8,10 @@
 #include <memory>
 #include <vector>
 
-#include "bolt/backend/carry/sharp_turns.hpp"
-#include "bolt/backend/carry/turned_beams.hpp"
+#include "bolt/backend/carry/turned/sharp_turns.hpp"
+#include "bolt/backend/carry/turned/turned_beams.hpp"
 #include "bolt/backend/read/front/lamps/group_beams.hpp"
-#include "bolt/backend/carry/turned_pairs.hpp"
+#include "bolt/backend/carry/turned/turned_pairs.hpp"
 #include "bolt/backend/read/front/complement.hpp"
 #include "bolt/backend/read/front/lamps/lamps.hpp"
 #include "bolt/backend/read/front/landing.hpp"

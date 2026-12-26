@@ -1,6 +1,6 @@
-// The toy scenes (docs/implementation.md 10.2): hand-made scenes of a few surfaces whose right answer is known
-// in closed form. Each is a scene like any other (run by read_scene and read_bench, no check program), and each
-// carries the closed form: the expected values, written where the scene is made and printed by the bench.
+// The toy scenes (docs/implementation/scenes.md 10, "The toy scenes"): hand-made scenes of a few surfaces whose right
+// answer is known in closed form. Each is a scene like any other (run by read_scene and read_bench, no check program),
+// and each carries the closed form: the expected values, written where the scene is made and printed by the bench.
 #pragma once
 
 #include <string>

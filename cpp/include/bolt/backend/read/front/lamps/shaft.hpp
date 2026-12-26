@@ -1,4 +1,4 @@
-// The convex hull of two flat convex polygons, and what has a part inside it (docs/implementation.md 7.1, "What
+// The convex hull of two flat convex polygons, and what has a part inside it (docs/implementation/readers.md 7.1, "What
 // neighbours know of a lamp").
 #pragma once
 

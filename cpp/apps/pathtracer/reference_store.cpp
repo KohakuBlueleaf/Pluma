@@ -1,6 +1,6 @@
-// Makes the reference of a scene once: the cell-free particles (read/particles.hpp) traced on
+// Makes the reference of a scene once: the cell-free particles (pathtracer/particles.hpp) traced on
 // the scene's own triangles and materials, every crossing of a region's face written to a
-// store (read/reference_store.hpp) that the rulers then read.
+// store (pathtracer/reference_store.hpp) that the rulers then read.
 // Usage: reference_store [--numerics=FILE] SCENE OUT [particles=N] [batches=B] [first=F]
 //   SCENE   a scene by its name (scenes.hpp, the kit, a glTF file by its path, or
 //           arr:NAME for the scene of a hand-written arrangement);

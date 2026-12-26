@@ -3,7 +3,7 @@
 The program has three parts: a front end (one folder a kind of cell), the unified cell (the one boundary type) and a
 back end (one folder a stage, from unified cells to pixels). `pathtracer/` is the reference path tracer, a module
 beside them that belongs to none. This page draws the chain, says who answers the questions of the cell contract and
-gives the rules of the folders; the readme says why the chain has this shape.
+gives the rules of the folders; [`how_it_works.md`](how_it_works.md) says why the chain has this shape.
 
 ## The chain as data flow
 
@@ -30,17 +30,17 @@ the read looks up, the entry relation, the loop (the solve of the field), its co
 differences. **The read** turns the solved light and the emission into the picture.
 
 Every stage writes its product under a name into one registry (`cpp/include/bolt/backend/frame/products.hpp`)
-and a later stage looks it up; the specification of each stage is a section of `implementation.md`: the
-interface 3, the empty space 4, the unified cell 5, the solve 6, the read 7.
+and a later stage looks it up; the specification of each stage is a file of `implementation/`
+(its sections: the interface 3, the empty space 4, the unified cell 5, the solve 6, the read 7).
 
 Two stages have more than one realisation, chosen by keys: the solve of the field (`solve=standard` or `compressed`,
-see `backend_choices.md`) and the read (`reader=flight`, the default, `hybrid`, `ray` or `field`; `implementation.md`,
-READ2). The direction integrals `gather=rank` and `gather=angular` stay available (`implementation.md` 7.1.1).
+see `backend_choices.md`) and the read: the integrations over the hemisphere `gather=rank` and `gather=angular`, and the
+readers `reader=field`, `ray`, `hybrid`, `flight` (the default) and, in the fused frame alone, `quill`
+([`implementation/readers.md`](implementation/readers.md) 7.1, READ2).
 
-Four short specifications refine single places, by the stage they belong to. Solve and the lamp side:
-`field_in.md` (a relation line that lands on an in-entry) and `transport_binding.md` (binding and
-transporting fields, the launch ledger, the parallel source's lattice). Read: `coverage.md` (the finite
-coverage of the parallel gather) and `furnace.md` (the direct term of a finite bin).
+The same back end holds a second way through the chain. `backend/gaze/` solves only the cells that a camera's
+measurement asks for ([`gaze.md`](gaze.md)), and `backend/fused/` makes that solve and the read in one frame
+([`gaze.md`](gaze.md) 12, [`read_halves.md`](read_halves.md)).
 
 ## The questions of the cell contract and who answers them
 
@@ -50,20 +50,21 @@ flag exists only where a shortcut across the cell's boundary equals the general 
 and on what premise (`declaration`), its operator as the field part (`field`, or the callback `express`
 that makes it on the entries the assembly gave), its operator on one line (`rays`: `answer`, `transmit`
 and the callables of `ray_part.hpp`), its emitters (`source`) and its private items (`callbacks`).
-`implementation.md` section 5.1 is the specification. Where each kind answers them:
+`implementation/unified_cell.md` section 5.1 is the specification. Where each kind answers them:
 
 | kind | folder | gives | geometry | field part | ray part | source | abilities |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | triangles | `frontend/triangles/` | rays only | `triangle_region.cpp` (from `region_content.*`) | built by the framework from the lines (`unified/build_field.hpp`) | `triangle_region.cpp` (`answer`), `piece_tree.cpp` | `region_emitters.cpp` | `LENDS_TRIANGLES`, `PASSES_UNCHANGED`, `FLAT_MIRRORS`, `ANALYTIC_SOURCE` (the formula kind adds more, next row) |
-| formula | `frontend/formula/` | the triangle kind's cell with its field part by formula | the triangle kind's | `formula_cell.cpp` (`express`, with `formula_operator.cpp`, `formula_tau.cpp`, `formula_law.cpp`, `formula_patches.cpp`, `formula_leaving.cpp`, `formula_phase.cpp`, `formula_correction.cpp`, `formula_geometry.cpp`) | the line-built triangle cell's | `express_source` (`SOURCE_FIELD`) | `PRIVATE_UNKNOWNS`, `DIFFUSE_SURFACE_POINT` (the certificate of a plain diffuse surface point, `formula_certificate.cpp`, key `certify`), `DIFFUSE_SUPPORT` (key `certify`, used by the angular read), plus the products `arrival` and `support` |
+| formula | `frontend/formula/` | the triangle kind's cell with its field part by formula | the triangle kind's | `formula_cell.cpp` (`express`, with `formula_operator.cpp`, `formula_tau.cpp`, `formula_law.cpp`, `formula_patches.cpp`, `formula_leaving.cpp`, `formula_phase.cpp`, `formula_correction.cpp`, `formula_geometry.cpp`, `formula_closed.cpp`, `formula_matter.cpp`, `fragment_sweep.cpp`) | the line-built triangle cell's | `express_source` (`SOURCE_FIELD`) | `PRIVATE_UNKNOWNS`, `FLIGHT_PARTITION`, `FIXED_TRANSMISSION` (without a medium), `SURFACE_CUBATURE`, `DIFFUSE_SURFACE_POINT` (the certificate of a plain diffuse surface point, `formula_certificate.cpp`, key `certify`), `DIFFUSE_SUPPORT` (key `certify`, used by the angular read), plus the products `arrival` and `support` |
 | analytic | `frontend/analytic/` | rays only | `frontend/common/region_cell.cpp` | built by the framework | `analytic_cell.cpp` with `plane.cpp`, `sphere.cpp`, `glass.cpp` | none | `ANALYTIC_KERNEL` (a Lambert surface) |
 | emitter | `frontend/emitter/` | both | `frontend/common/region_cell.cpp` | `emitter_cell.cpp` (`express`: an empty block, the body is black) | `emitter_cell.cpp` (`answer`, `transmit`) | `emitter_cell.cpp` (`emit`) | `SOURCE_ONLY`, `ANALYTIC_SOURCE` |
 | medium | `frontend/medium/` | rays only | `medium_cell.cpp`, `region_geometry.cpp` | built by the framework | `medium_cell.cpp`, `inside_length.cpp` | none | none |
 | table | `frontend/table/` | field only | `frontend/common/region_cell.cpp` | `table_cell.cpp` (`express`) | none (the framework gives a line that reaches it the entry it falls in: `backend/carry/rays_from_field.hpp`) | none | none |
 | empty | `frontend/empty/` | both | none (it owns no region) | the assembly's table (`backend/empty/`) | `empty_space.cpp` | `empty_space.cpp`, `scene_sources.cpp`, `environment_map.cpp` | `EMPTY`, `SOURCE_FIELD` |
+| group | `frontend/group/` | many cells of one box as one ([`cells.md`](cells.md), "The group") | the box | `group_cell.cpp` (`express`: a table, made by the lines of `group_lines.cpp`) | `group_cell.cpp` | the lamps inside, `group_cell.cpp` | `PRIVATE_UNKNOWNS`, `FIXED_TRANSMISSION`, `PASSES_IN_PART`, with lamps inside `SOURCE_FIELD` |
 | handmade | `frontend/handmade/` | the hand-written cells that test the back end, one header a cell | `box.cpp` | by formula | by formula | `lamp.cpp` | per cell |
 
-Each row is read from the kind's own files; `implementation.md` 5.1 to 5.5 specify them.
+Each row is read from the kind's own files; `implementation/unified_cell.md` 5.1 to 5.5 specify them.
 
 ## The folder rules
 
@@ -71,7 +72,7 @@ From `../CLAUDE.md` and `../cpp/README.md`:
 
 - A module is `include/bolt/<path>/` and `src/<path>/`, the two trees mirroring each other; programs
   sit under the same path (`apps/<path>/NAME.cpp`, a program that measures a property of the algorithm in
-  `apps/<path>/properties/`), the implementation checks of the material laws in `checks/material/`, and the module's
+  `apps/<path>/properties/`), the implementation checks in `checks/<path>/`, and the module's
   own build list is `src/<path>/CMakeLists.txt`.
 - `core`, `geometry`, `io`, `material`, `scene` are the shared base; `unified` is the boundary type.
 - `frontend/<kind>/` is a kind of cell each, producing unified cells; a new kind is a new folder, found by

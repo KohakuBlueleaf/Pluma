@@ -1,4 +1,4 @@
-// The direct light by connection (docs/implementation.md 7, 7.1): from an event of a cell
+// The direct light by connection (docs/implementation/read.md 7, 7.1): from an event of a cell
 // to a point of a source, the event's kernel, the transmittance of the straight segment
 // through every cell it crosses, over the density in the source's measure. The form of
 // the carrier's walk, kept apart so that the read can draw a lattice of points.

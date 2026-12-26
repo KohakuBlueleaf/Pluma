@@ -80,8 +80,7 @@ namespace bolt::front {
                 // a connection takes there too, so the two part a lamp's light as they do past a cell that is not met.)
                 !(c.abilities.has(Ability::EMPTY) || c.abilities.has(Ability::PASSES_UNCHANGED) ||
                   c.abilities.has(Ability::PASSES_IN_PART)) ||
-                (c.rays.medium_boxes ? !c.rays.medium_boxes().centre.empty()
-                                     : (c.rays.medium_row || c.rays.collision_handle))) {
+                (c.rays.holds_medium && c.rays.holds_medium())) {
                 return {};
             }
             if (c.source.toward_complete && c.source.toward && c.source.toward_density_lower && !c.source.sky &&

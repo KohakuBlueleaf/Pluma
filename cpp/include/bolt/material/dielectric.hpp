@@ -1,4 +1,4 @@
-// The smooth dielectric's law (docs/implementation.md 13.2) as pure functions: the exact
+// The smooth dielectric's law (docs/implementation/materials.md 13.2) as pure functions: the exact
 // unpolarised Fresnel term, the reflected and the refracted direction, the branch
 // weights. No cell, no scene, no tracer.
 #pragma once

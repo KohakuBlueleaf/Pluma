@@ -1,4 +1,4 @@
-// The clear coat's law (docs/implementation.md 13.6) as pure functions: a dielectric layer of
+// The clear coat's law (docs/implementation/materials.md 13.6) as pure functions: a dielectric layer of
 // index 1.5 over a base (Lambert or the metallic-roughness law of 13.1), by the extension's
 // layering; the coat's lobe alone, the coated response and the law's own draw. No cell, no
 // scene, no tracer.

@@ -1,4 +1,4 @@
-// The one real type (docs/implementation.md 0.1): every real number is a Real, the type
+// The one real type (docs/implementation/rules.md 0.1): every real number is a Real, the type
 // the build gives as BOLT_REAL (each library and program is built once for each type,
 // fp64 and fp32, from the same source; the user picks one at start-up with --dtype=).
 // No other floating type is written anywhere else, but the two a stored file's bytes

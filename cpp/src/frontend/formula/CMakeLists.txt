@@ -1,5 +1,7 @@
-# frontend/formula: the cell in its mathematical form (docs/implementation.md 5.5).
+# frontend/formula: the cell in its mathematical form (docs/implementation/unified_cell.md 5.5).
 bolt_module(frontend/formula bolt_unified bolt_geometry bolt_material bolt_scene)
+
+bolt_folders(frontend/formula cell cell/events geometry law lines lines/content operator patches patches/shape tables)
 
 # The property program of the reconstruction (apps/frontend/formula/properties/): identities with an exit code.
 bolt_property(frontend/formula/properties patch_reconstruction bolt_frontend_formula bolt_frontend_triangles

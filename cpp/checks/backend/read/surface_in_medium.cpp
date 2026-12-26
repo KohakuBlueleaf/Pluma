@@ -1,4 +1,4 @@
-// Check: a surface that shares its cell with a medium is seen through it (docs/implementation.md 5.1, `kernel`; 9.5). A
+// Check: a surface that shares its cell with a medium is seen through it (docs/implementation/unified_cell.md 5.1, `kernel`; 9.5). A
 // plate on the floor of a box of fog that scatters nothing, a sun: the light passes the fog twice, down along the sun's
 // way and up to the camera, so each pixel is what it is without the fog times exp(-s x both ways); and without it the
 // matt plate is r / pi x E cos. A matt plate and a metal, by Ray, Flight and Field. Arguments: none.
@@ -9,7 +9,7 @@
 #include <vector>
 
 #include "bolt/backend/frame/frame.hpp"
-#include "bolt/backend/read/camera_read.hpp"
+#include "bolt/backend/read/camera/camera_read.hpp"
 #include "bolt/backend/read/front/complement.hpp"
 #include "bolt/backend/read/front/complement_of.hpp"
 #include "bolt/backend/read/reader.hpp"
@@ -118,7 +118,7 @@ namespace {
         for (std::size_t r = 0; r < READERS.size(); ++r) {
             inputs.complement = READERS[r].second == ReadStrategy::FLIGHT ? &complement : nullptr;
             Reader reader(frame.carrier(), inputs, options_of(READERS[r].second));
-            reader.build_gather(*camera);
+            reader.prepare();
             const LookupPicture p = lookup_render(reader, frame.carrier(), *camera, 1, 1, PencilMode::RASTER);
             for (std::size_t k = 0; k < p.mean.size(); k += 3) {
                 out[r].push_back(p.mean[k]);

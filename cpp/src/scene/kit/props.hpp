@@ -41,7 +41,6 @@ namespace bolt {
         Shape moved(const Shape& s, Vec3 t);
         // Turns by `angle` radians about an axis through the origin.
         Shape turned_x(const Shape& s, Real angle);
-        Shape turned_y(const Shape& s, Real angle);
         Shape turned_z(const Shape& s, Real angle);
 
         // The props (sizes and profiles of the kit's descriptions; base on y = 0).

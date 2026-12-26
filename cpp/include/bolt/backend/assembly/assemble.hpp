@@ -1,4 +1,4 @@
-// The faces' assembly (docs/implementation.md 3, 5.1): from the unified cells' placements
+// The faces' assembly (docs/implementation/interface.md 3, unified_cell.md 5.1): from the unified cells' placements
 // and geometry alone, the AssembledScene. The back end's first stage; it reads nothing of
 // a cell but its placement, its region and bins, its K, its blocked sets and its footprints.
 #pragma once
@@ -21,10 +21,10 @@ namespace bolt {
     // the receiving piece, empty_table): its default is named, not hidden.
     constexpr Real EMPTY_TABLE_C_DEFAULT = 0.5;
     AssembledScene assemble(const std::vector<UnifiedCell>& cells, int handover_m, int table_s,
-                            Real table_c = EMPTY_TABLE_C_DEFAULT, bool retain_cover = false);
+                            Real table_c = EMPTY_TABLE_C_DEFAULT);
 
     // The same from cells already in the assembly's own input form (the scene's regions
-    // through cells/scene_cells.hpp); every cell has a region.
+    // through frontend/triangles/scene_cells.hpp); every cell has a region.
     AssembledScene assemble(const std::vector<AssemblyCell>& cells, int handover_m, int table_s,
                             Real table_c = EMPTY_TABLE_C_DEFAULT);
 

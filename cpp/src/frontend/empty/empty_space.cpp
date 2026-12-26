@@ -167,7 +167,7 @@ namespace bolt {
         // along d, which the lamp side lays by the table's sink (Source::sky). A space with
         // another source (a point, a spot, a directional light) has no field form for it, so
         // it keeps the lines of all its sources.
-        // The sources by form (docs/implementation.md 6.6): the environments are the field part (the
+        // The sources by form (docs/implementation/solve.md 6.6): the environments are the field part (the
         // sky: the radiance found along d, laid by the table's sink as the right-hand side), the
         // others (a point, a spot, a directional light: narrower than a direction square) the ray
         // part. In the comparison setting every source is in its ray form alone; the sky's field

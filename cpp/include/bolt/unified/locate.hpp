@@ -1,5 +1,5 @@
 // The entry of a unified cell that holds a point of a face and a direction (the rule of
-// docs/implementation.md 0.4 on the cell's own pieces): what the framework's builder
+// docs/implementation/rules.md 0.4 on the cell's own pieces): what the framework's builder
 // and a reader of a cell's ray part use to turn a line's crossing of a face into an
 // entry.
 #pragma once

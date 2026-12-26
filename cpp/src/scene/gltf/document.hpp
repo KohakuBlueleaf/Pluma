@@ -24,8 +24,6 @@ namespace bolt {
         explicit GltfDocument(const std::string& path);
 
         const Json& root() const { return root_; }
-        // The folder of the file (with its trailing '/'), for images beside it.
-        const std::string& directory() const { return directory_; }
 
         // Whether accessor `index` has a sparse part (not read).
         bool is_sparse(int index) const;

@@ -1,5 +1,5 @@
 // Check: a closed solid that transmits displaces the medium in the path tracer, a thin sheet does not (docs/
-// implementation.md 13). (1) The transmittance of a segment through a fog of extinction s, by the closed form exp(-s x
+// implementation/materials.md 13). (1) The transmittance of a segment through a fog of extinction s, by the closed form exp(-s x
 // what lies outside the solids): through a glass box, a box in a box, two boxes, a sheet, an opaque box; from outside,
 // from inside a solid, from each side of a surface the line has just left. (2) The share of free flights that pass the
 // same segments. (3) The whole walk, camera to wall, of toy_fog_slab and toy_fog_sheet (glass of index 1).

@@ -17,9 +17,9 @@
 #include <unordered_map>
 #include <vector>
 
-#include "formula_geometry.hpp"
+#include "geometry/formula_geometry.hpp"
 #include "bolt/core/frame.hpp"
-#include "bolt/frontend/triangles/ownership.hpp"
+#include "bolt/frontend/triangles/pieces/ownership.hpp"
 #include "bolt/geometry/polygon.hpp"
 #include "bolt/scene/types.hpp"
 #include "bolt/unified/entries.hpp"
@@ -119,7 +119,7 @@ namespace bolt {
         };
 
         // What the cell's GEOMETRY alone decides, made once for the cells whose geometry is the
-        // same (docs/implementation.md 5.5, "Sharing"): the lattice planes, the fragments, the
+        // same (docs/implementation/unified_cell.md 5.5, "Sharing"): the lattice planes, the fragments, the
         // partition of the fragments into patches and into connected surfaces with its supports,
         // the lookups by point, and the medium's boxes with their free-space volumes. A patch's
         // material, albedo, emission, uniformity and a box's measure are the attributes each cell
@@ -338,7 +338,7 @@ namespace bolt {
             // holds the direction of the square `s` stands for; -1 where `r` holds none.
             int neighbour_state(int p, int s, int r) const;
 
-            // The named product `neighbours` (docs/implementation.md 5.5): by leaving unknown and
+            // The named product `neighbours` (docs/implementation/unified_cell.md 5.5): by leaving unknown and
             // axis, the unknown before and the unknown after along the axis and the spacing of
             // each, for the read's use of (CURV). AXES slots a unknown: 0, 1 the surface's two
             // axes (a box: the cell frame's x, y), 2 a box's z (a patch: none), 3, 4 the two
@@ -353,6 +353,10 @@ namespace bolt {
 
         private:
             int state_of(int p, Vec3 away, const std::vector<int>& first) const;
+            // The surface patches' attributes: material, albedo, emission, whether the response is uniform in
+            // direction.
+            void find_attributes(const Scene& scene, const std::vector<Piece>& pieces, Vec3 world_origin);
+            void find_measures(bool by_weights);
             int K_ = 1;
             Real sigma_ = 0.0, medium_g_ = 0.0;
             Colour medium_albedo_{};

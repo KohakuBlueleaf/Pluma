@@ -61,10 +61,10 @@ namespace bolt::gaze {
 
     }  // namespace
 
-    void gather(const std::vector<Found>& found, std::vector<Relation>* relations) {
+    void gather(const std::vector<MeasureFound>& found, std::vector<Relation>* relations) {
         // The finds of each entry together, by counting.
         std::vector<std::size_t> first(relations->size() + 1, 0);
-        for (const Found& f : found) {
+        for (const MeasureFound& f : found) {
             ++first[static_cast<std::size_t>(f.slot) + 1];
         }
         std::size_t most = 0;
@@ -73,8 +73,8 @@ namespace bolt::gaze {
             first[k] += first[k - 1];
         }
         std::vector<std::size_t> next(first.begin(), first.end() - 1);
-        std::vector<const Found*> placed(found.size());
-        for (const Found& f : found) {
+        std::vector<const MeasureFound*> placed(found.size());
+        for (const MeasureFound& f : found) {
             placed[next[static_cast<std::size_t>(f.slot)]++] = &f;
         }
         Terms terms(most);

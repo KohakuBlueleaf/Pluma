@@ -1,6 +1,6 @@
 #include "bolt/backend/gaze/demand.hpp"
 
-#include "telling_apart.hpp"
+#include "waves/telling_apart.hpp"
 
 namespace bolt::gaze {
 

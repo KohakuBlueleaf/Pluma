@@ -1,4 +1,4 @@
-// The reflectance of a patch is that of its own surface (docs/implementation.md 5.5 C, PatchSet): the mean of its texture
+// The reflectance of a patch is that of its own surface (docs/implementation/unified_cell.md 5.5 C, PatchSet): the mean of its texture
 // over what is open of it, whatever lines the tables have. A floor in a cell of 8 by 8 bins, with (a) a picture that varies
 // over many patches, (b) black and white squares finer than a patch, (c) one colour, as a number and as a picture, and
 // (d) a dark picture with a white part under the foot of a block that stands on it, which has a second shell in its first. Held: the reflectance of every patch
@@ -12,10 +12,10 @@
 #include <memory>
 #include <vector>
 
-#include "../../../src/frontend/formula/formula_closed.hpp"
+#include "../../../src/frontend/formula/operator/formula_closed.hpp"
 #include "bolt/backend/assembly/assemble.hpp"
 #include "bolt/core/numerics.hpp"
-#include "bolt/frontend/triangles/ownership.hpp"
+#include "bolt/frontend/triangles/pieces/ownership.hpp"
 #include "bolt/frontend/triangles/scene_unified.hpp"
 #include "bolt/scene/base_colour.hpp"
 

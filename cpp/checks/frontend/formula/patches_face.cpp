@@ -1,4 +1,4 @@
-// No patch of a round body wraps it (docs/implementation.md 5.5, "States"). A closed tube of many facets, thinner than a
+// No patch of a round body wraps it (docs/implementation/unified_cell.md 5.5, "States"). A closed tube of many facets, thinner than a
 // box of the cell's lattice, matt and of rough metal, upright and leaning. (a) From facet to facet it has no crease, and
 // yet every facet of a patch looks the way its normal does; along an axis of the cell none is further than LEANS
 // degrees from it, the angle between the middle of a cube's side and its corner. (A leaning tube may pass a side from
@@ -21,7 +21,7 @@
 #include "bolt/backend/gaze/gaze.hpp"
 #include "bolt/core/numerics.hpp"
 #include "bolt/core/squares.hpp"
-#include "bolt/frontend/triangles/ownership.hpp"
+#include "bolt/frontend/triangles/pieces/ownership.hpp"
 #include "bolt/frontend/triangles/scene_unified.hpp"
 #include "bolt/scene/types.hpp"
 

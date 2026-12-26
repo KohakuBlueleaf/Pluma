@@ -165,9 +165,9 @@ namespace bolt {
             box(s, {0.9, 0.3, -1.2}, {X1, 0.9, -0.6}, g, 1);    // against the side wall
         } else if (variant == "glass_ball") {
             ball(s, {0.0, 0.8, -0.8}, 0.5, glass(s), 0, 32, 64);
-        } else if (variant != "empty" && variant != "glass_floor" && variant != "glass_wall" && variant != "glass_air" &&
-                   variant != "glass_floor_air" && variant != "glass_wall_air" && variant != "glass_two_air" &&
-                   variant != "plate_mask" && variant != "plate_blend" &&
+        } else if (variant != "empty" && variant != "glass_floor" && variant != "glass_wall" &&
+                   variant != "glass_air" && variant != "glass_floor_air" && variant != "glass_wall_air" &&
+                   variant != "glass_two_air" && variant != "plate_mask" && variant != "plate_blend" &&
                    variant != "sheet_blend") {
             throw std::invalid_argument("toy_furnace_crossings: unknown variant " + variant);
         }

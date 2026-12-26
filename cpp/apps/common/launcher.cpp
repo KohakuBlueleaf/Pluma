@@ -1,4 +1,4 @@
-// The launcher of a program (docs/implementation.md 0.1): reads --dtype=fp32|fp64 from
+// The launcher of a program (docs/implementation/rules.md 0.1): reads --dtype=fp32|fp64 from
 // its first argument (default fp32, the type of practical use; fp64 is the research
 // build and only when asked for; given anywhere else it is refused), removes it and runs
 // the sibling binary of that type (NAME.fp32 or NAME.fp64, next to this one) with the

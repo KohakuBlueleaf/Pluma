@@ -1,5 +1,6 @@
-// What groups of neighbouring camera events know of the lamps by proof (docs/implementation.md 7.1, "What neighbours
-// know of a lamp"): which they see whole, which not at all, and which in part, the only ones they send lines to.
+// What groups of neighbouring camera events know of the lamps by proof (docs/implementation/readers.md 7.1, "What
+// neighbours know of a lamp"): which they see whole, which not at all, and which in part, the only ones they send lines
+// to.
 #pragma once
 
 #include <array>
@@ -50,7 +51,7 @@ namespace bolt::front {
         SkyOfGroup sky;
     };
 
-    // Lines of the groups' own, whose numbers nothing else uses (docs/implementation.md 7.1).
+    // Lines of the groups' own, whose numbers nothing else uses (docs/implementation/readers.md 7.1).
     struct GroupTrials {
         // The draws of a source on the edge of a shadow, by which a group tries whether one passes; below 2: none
         // is tried. `each_lamp`: an event takes every lamp for itself, and so the lamps are tried and not the sun

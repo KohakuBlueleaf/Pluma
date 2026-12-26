@@ -1,6 +1,6 @@
-// Check: the environment's ray form (docs/implementation.md 4.1) on scene open_sky.
-// The control's walk ends by the unbiased roulette (docs/implementation.md 7), so a control pixel is a random number
-// whose mean is exact; each identity of it is stated twice: per pixel with the roulette off (the walk cut after
+// Check: the environment's ray form (docs/implementation/empty_space.md 4.1) on scene open_sky.
+// The control's walk ends by the unbiased roulette (docs/implementation/read.md 7), so a control pixel is a random
+// number whose mean is exact; each identity of it is stated twice: per pixel with the roulette off (the walk cut after
 // N = walk_cut events, where it is true path by path), and as the picture's mean with the roulette on, within 4
 // standard errors (picture_mean.hpp).
 // (1) The traced estimator equals the control, with no content access from outside the cells: path by path (1e-9 of the

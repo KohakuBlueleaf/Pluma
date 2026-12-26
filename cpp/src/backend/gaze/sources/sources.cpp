@@ -6,12 +6,12 @@
 #include <string>
 
 #include "../drive/cell_sums.hpp"
-#include "connections.hpp"
+#include "points/connections.hpp"
 #include "../demand/entry_groups.hpp"
 #include "../demand/operator_levels.hpp"
 #include "../in_parallel.hpp"
-#include "narrow_lines.hpp"
-#include "near_lamps.hpp"
+#include "lines/narrow_lines.hpp"
+#include "points/near_lamps.hpp"
 
 namespace bolt::gaze {
 

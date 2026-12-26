@@ -1,4 +1,4 @@
-// The pieces of a face that a slit parts (docs/implementation.md 3, common pieces): a long flat cell and a small one
+// The pieces of a face that a slit parts (docs/implementation/interface.md 3, common pieces): a long flat cell and a small one
 // stand on each other, and the long one holds an opaque strip across the whole of the face they share. Whether
 // what lies on the two sides of the strip touches is a matter of rounding, and each cell rounds in coordinates of
 // its own face, whose sides differ a hundred times. At every width of the strip, from none to a third of the small

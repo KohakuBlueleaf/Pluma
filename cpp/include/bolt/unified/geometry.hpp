@@ -1,4 +1,4 @@
-// The geometry of a unified cell (docs/implementation.md 5.1, 3): its region, a convex
+// The geometry of a unified cell (docs/implementation/unified_cell.md 5.1, interface.md 3): its region, a convex
 // polyhedron given by its faces, and the cell's own bins on every face, all in the
 // cell's own frame. The back end's assembly reads this and the placements and nothing
 // else.
@@ -13,7 +13,7 @@
 
 namespace bolt {
 
-    // The placement of a cell (docs/implementation.md 5.1): the rigid motion that takes
+    // The placement of a cell (docs/implementation/unified_cell.md 5.1): the rigid motion that takes
     // the cell's own frame to the world. Geometry and operator are written in the
     // cell's own frame, so a cell moved as a whole keeps both.
     struct Placement {
@@ -62,7 +62,7 @@ namespace bolt {
         // face's plane, on the cell's side of it, as convex polygons in (s, t) with disjoint
         // interiors (empty: none). It does not block (a surface in the plane is content at
         // distance 0); it divides the face's open support into contact classes
-        // (docs/implementation.md 3, open support, M1).
+        // (docs/implementation/interface.md 3, open support, M1).
         ConvexSet footprint;
 
         // The outward unit normal, and the face's frame (the unit vectors of eu and ev

@@ -1,5 +1,5 @@
 // The kind of cell whose surfaces are given by a formula and traced exactly, with no
-// triangle (docs/implementation.md 5.3): a plane or a sphere inside a convex region.
+// triangle (docs/implementation/unified_cell.md 5.3): a plane or a sphere inside a convex region.
 // The ray part is exact (every answer is the formula's); the field part is the
 // framework's builder's (the cell declares RAYS_ONLY). A surface's law is a material of
 // the scene (scene/types.hpp) read through the pure functions of material/: a Lambert

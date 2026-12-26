@@ -1,4 +1,4 @@
-// Check: the normals a hit with vertex normals gives its lobes (docs/implementation.md 13.4),
+// Check: the normals a hit with vertex normals gives its lobes (docs/implementation/materials.md 13.4),
 // as pure functions, on a million random hits (a geometric normal, an interpolated normal on
 // either side of it up to 120 degrees away, a viewer from grazing to head-on):
 // - the diffuse normal is a unit vector on the geometric normal's side; it is the

@@ -1,4 +1,4 @@
-// The numerical thresholds (docs/implementation.md 0.1): every number that exists
+// The numerical thresholds (docs/implementation/rules.md 0.1): every number that exists
 // because of rounding or truncation is a named member here, says what it guards and
 // relative to what, and is used by name. A member has a written default under each type:
 // under double precision a literal; under single precision (the type of use) the literal
@@ -33,7 +33,7 @@ namespace bolt {
         // most this (the weight lost, relative to 1).
         Real sharp_chain_cut_weight;
         // A WORK BUDGET: the card's path tracer ends a line that has passed so many uncovered
-        // points in a row and books its weight (docs/implementation.md 13.5).
+        // points in a row and books its weight (docs/implementation/materials.md 13.5).
         Real uncovered_in_a_row;
         // The glTF model's GGX alpha is at least this (a narrower lobe is not
         // represented; a mirror is the sharp law).
@@ -434,7 +434,7 @@ namespace bolt {
         // offset by a key, by zero on average.
         Real pencil_boundary_share;
         // A lattice cell whose lines turn (a mirror branch, a refraction) lays its light over the
-        // QUAD of its four corner lines' landing points (docs/implementation.md 7.2): a cell whose
+        // QUAD of its four corner lines' landing points (docs/implementation/read.md 7.2): a cell whose
         // corners do not land together is split in four, down to this many splits (a whole
         // number), and below that its centre line is laid as a point.
         Real quad_split_depth;
@@ -460,19 +460,9 @@ namespace bolt {
         // merged into that neighbour (a sliver the cell's lattice and entry pieces cut off has a
         // full patch's reach over a small part of its area).
         Real patch_sliver_share;
-        // The gather's fragments (read): a fragment lying inside its cell is asked from a point this far
-        // before it along its node's direction (relative to the scene's radius); a fragment lying in a
-        // face of its cell is asked as a line that enters through that face (no offset).
-        Real gather_start_back;
         // A surface lies in a face's plane (the point's distance from the plane, relative to the scene's
         // radius).
         Real gather_in_face;
-        // The next fragment beyond a point along a node lies further than this many raster cells' fraction
-        // (relative to a raster cell's size) of depth.
-        Real gather_beyond_depth;
-        // Two raster cells' fragments are one surface when their depths differ by at most this many raster
-        // cells (the slope of a surface seen at up to about 72 degrees); beyond it they are not blended.
-        Real gather_blend_cells;
         // The area lamp's direct term by the edge's position (read): a lattice line counts as usable
         // against the receiver's plane when the cosine of its angle to the plane's normal is above this
         // (a nearer-parallel line has no depth to the plane: the point's own distance is used).
@@ -500,8 +490,9 @@ namespace bolt {
         // that of a plane lies in it (a corner is brought into its cell's frame and back and a line's end is made of
         // some ten roundings, each half an epsilon: 16 of them).
         Real shaft_touch;
-        // Two places the light of a source without extent comes from (carry/unfound.hpp) are one where they differ by
-        // no more than this share of their distance: each is made by a turn or some at coordinates of the scene's size.
+        // Two places the light of a source without extent comes from (carry/unfound/unfound.hpp) are one where they
+        // differ by no more than this share of their distance: each is made by a turn or some at coordinates of the
+        // scene's size.
         Real unfound_same_place;
         // Four corners of a beam have met one surface where they lie within this share of their extent from the plane
         // of the first.

@@ -1,4 +1,4 @@
-// A convex region (docs/implementation.md 1.1): a box or a convex polyhedron given by its
+// A convex region (docs/implementation/scene.md 1.1): a box or a convex polyhedron given by its
 // faces, each face with its own two axes and outward normal, and what a stage may ask of
 // them. Geometry alone: no triangle, no material, no scene.
 #pragma once
@@ -24,7 +24,7 @@ namespace bolt {
         Frame frame() const { return {normalize(eu), normalize(ev), normal}; }
     };
 
-    // One face of a general region (docs/implementation.md 1.1): its plane (an outward
+    // One face of a general region (docs/implementation/scene.md 1.1): its plane (an outward
     // unit normal and a point of it) and its own first axis u, a unit vector in the
     // plane; the second is v = normal x u, or, where `own_v` is set, the face's own
     // second axis `v` as a cell gave it (a unit vector in the plane; it may be the
@@ -45,7 +45,7 @@ namespace bolt {
         Vec3 centre;
         std::array<Vec3, 3> axis;
         Vec3 half;
-        // The cell's own counts (docs/implementation.md 3): n positions, K x K
+        // The cell's own counts (docs/implementation/interface.md 3): n positions, K x K
         // direction squares; 0 takes the run's default.
         int n = 0, K = 0;
         // A general region's faces, and what make_region made of them: each face's

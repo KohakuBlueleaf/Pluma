@@ -2,6 +2,7 @@
 bolt_module(frontend/triangles bolt_geometry bolt_scene bolt_material
             bolt_backend_interface bolt_backend_carry bolt_unified bolt_frontend_handmade
             bolt_frontend_empty bolt_frontend_formula bolt_frontend_common)
+bolt_folders(frontend/triangles pieces region surface)
 
 bolt_property(frontend/triangles/properties ownership bolt_frontend_triangles)
 bolt_property(frontend/triangles/properties solid_angle bolt_frontend_triangles)

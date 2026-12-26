@@ -1,5 +1,5 @@
-// The solve against lamp particles on a scene, with no read-out (docs/implementation.md 6,
-// 8, 9): nothing is judged through a picture. The frame runs without a read (assembly,
+// The solve against lamp particles on a scene, with no read-out (docs/implementation/solve.md 6,
+// truth.md 8, checks.md 9): nothing is judged through a picture. The frame runs without a read (assembly,
 // binding, the lamp end, the loop, the corrections, the differences); the particle tally
 // follows the same cells by rays alone; ONE TABLE of rows, each independent of the others.
 // The model of a row is what the solve's own parts give from the TALLY'S numbers (the tally's

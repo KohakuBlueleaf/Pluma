@@ -2,17 +2,6 @@
 
 namespace bolt {
 
-    Real PencilPower::landed() const {
-        Real sum = 0.0;
-        for (const auto& [piece, power] : on_piece) {
-            sum += power;
-        }
-        for (const auto& [cell, power] : absorbed) {
-            sum += power;
-        }
-        return sum;
-    }
-
     PencilPower power_by_first_piece(const PencilMap& map,
                                      const std::function<Real(std::size_t view, int i, int j)>& weight) {
         PencilPower out;

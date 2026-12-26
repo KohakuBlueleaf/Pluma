@@ -2,11 +2,9 @@
 #include "bolt/core/query_counts.hpp"
 
 #include <algorithm>
-#include <array>
 #include <atomic>
 #include <cmath>
 #include <exception>
-#include <map>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -141,178 +139,6 @@ namespace bolt {
         }
 
     }  // namespace
-
-    EntryRelation kept_relation(const Carrier& carrier, const AssembledScene& scene, const std::vector<char>& chosen,
-                                const KeptCounts& counts, KeptLedger* ledger, const Channels* given_channels) {
-        if (counts.l_p < 1 || counts.l_d < 1 || counts.max_events < 1 || counts.max_steps < 1) {
-            throw std::invalid_argument("kept relation: l_p, l_d, max_events and max_steps are counts of 1 or more");
-        }
-        if (static_cast<std::size_t>(carrier.count()) != scene.cell_entries.size() ||
-            chosen.size() != scene.cell_entries.size()) {
-            throw std::invalid_argument("kept relation: the cells chosen and the scene are of another list of cells");
-        }
-        const std::vector<char> by_lines = relation_cells(carrier, chosen);
-        const EntryNumbering& num = scene.numbering;
-        const int entries = num.entry_count;
-        std::unique_ptr<Channels> own_channels;
-        if (!given_channels) {
-            own_channels = std::make_unique<Channels>(carrier, scene);
-        }
-        const Channels& channels = given_channels ? *given_channels : *own_channels;
-        std::vector<std::unique_ptr<EntryLocator>> locators(static_cast<std::size_t>(carrier.count()));
-        for (int c = 0; c < carrier.count(); ++c) {
-            const UnifiedCell& cell = carrier.cell(c);
-            if (cell.geometry.has_region()) {
-                locators[static_cast<std::size_t>(c)] =
-                    std::make_unique<EntryLocator>(cell.geometry, scene.cell_entries[static_cast<std::size_t>(c)]);
-            }
-            if (by_lines[static_cast<std::size_t>(c)] && (!cell.geometry.has_region() || !cell.rays.present())) {
-                throw std::invalid_argument("kept relation: a cell chosen has no region or no ray part");
-            }
-        }
-        // The chosen in-entries, as (cell, local in-entry): the unit of parallel work.
-        struct Work {
-            int cell, local;
-        };
-        std::vector<Work> work;
-        for (int c = 0; c < carrier.count(); ++c) {
-            if (!by_lines[static_cast<std::size_t>(c)]) {
-                continue;
-            }
-            for (int e = 0; e < scene.cell_entries[static_cast<std::size_t>(c)].in_count(); ++e) {
-                work.push_back({c, e});
-            }
-        }
-
-        LampCounts lc;
-        lc.lines = 1;
-        lc.direction_side = 1;
-        lc.max_events = counts.max_events;
-        lc.max_steps = counts.max_steps;
-        lc.sequence_length = 0;
-        lc.stream = counts.stream;
-
-        const std::size_t n_entries = static_cast<std::size_t>(entries);
-        std::vector<std::vector<std::pair<int, Colour>>> rows(n_entries), incidents(n_entries);
-        std::vector<Colour> kept(static_cast<std::size_t>(num.unknown_count)), lost(kept.size());
-        KeptLedger local;
-        local.emitted.assign(n_entries, Colour{});
-        local.dropped = local.absorbed = local.cut = local.unresolved = local.sink = local.lost = local.landed =
-            local.laid_in = local.kept = local.emitted;
-        long long dispatches = 0;
-        long lines_total = 0, answers_total = 0, events_total = 0, passes_total = 0, draws_total = 0;
-        ChannelCounts channel_total;
-        std::string error;
-#pragma omp parallel reduction(+ : lines_total, answers_total, events_total, passes_total, draws_total, dispatches)
-        {
-            ChannelCounts channel_here;
-            lamp_detail::Follower follower(carrier, scene, locators, channels, lc);
-            follower.enable_kept(counts.cut_at_exit);
-#pragma omp for schedule(dynamic, 1)
-            for (long w = 0; w < static_cast<long>(work.size()); ++w) {
-                try {
-                    const int c = work[static_cast<std::size_t>(w)].cell;
-                    const int local_in = work[static_cast<std::size_t>(w)].local;
-                    const UnifiedCell& cell = carrier.cell(c);
-                    const CellEntries& e = scene.cell_entries[static_cast<std::size_t>(c)];
-                    const int K = cell.geometry.K;
-                    const int ge = num.in_global[static_cast<std::size_t>(c)][static_cast<std::size_t>(local_in)];
-                    const EntryRef ref = e.in_ref[static_cast<std::size_t>(local_in)];
-                    const EntryPiece& pc = e.pieces[static_cast<std::size_t>(ref.piece)];
-                    const FaceGeometry& face = cell.geometry.faces[static_cast<std::size_t>(pc.face)];
-                    const Frame frame = face.frame();
-                    std::vector<FanTriangle> fan;
-                    const std::vector<Stratum> strata = piece_strata(face, pc, counts.l_p, fan);
-                    Real total = 0.0;
-                    for (const Stratum& s : strata) {
-                        total += s.weight;
-                    }
-                    const std::uint64_t stream =
-                        mix64(mix64(KEPT_STREAM ^ counts.stream) ^ static_cast<std::uint64_t>(ge));
-                    const int k = ref.square;
-                    std::uint64_t ray = 0;
-                    for (const Stratum& s : strata) {
-                        const Real each = s.weight / (total * counts.l_d * counts.l_d);
-                        for (int b = 0; b < counts.l_d; ++b) {
-                            for (int a = 0; a < counts.l_d; ++a, ++ray) {
-                                const Vec2 sq{
-                                    (k % K + (a + keyed_uniform(stream, ray, 0, PURPOSE_SQUARE_U)) / counts.l_d) / K,
-                                    (k / K + (b + keyed_uniform(stream, ray, 0, PURPOSE_SQUARE_V)) / counts.l_d) / K};
-                                follower.follow_enter(c, pc.face, stratum_point(s, fan, stream, ray),
-                                                      face_square_direction(frame, sq, false), {each, each, each},
-                                                      mix64(stream ^ ray));
-                            }
-                        }
-                    }
-                    const std::size_t g = static_cast<std::size_t>(ge);
-                    follower.take_row(&rows[g], nullptr, &incidents[g]);
-                    const LampLedger l = follower.take_ledger();
-                    kept[g] = follower.take_kept_exit();
-                    local.emitted[g] = l.emitted;
-                    local.dropped[g] = follower.take_dropped();
-                    local.absorbed[g] = l.absorbed;
-                    local.cut[g] = l.cut;
-                    local.unresolved[g] = l.unresolved;
-                    local.sink[g] = l.sink;
-                    local.lost[g] = l.lost;
-                    local.laid_in[g] = l.laid_in;
-                    local.landed[g] = l.s_exits + l.s_rows;
-                    local.kept[g] = kept[g];
-                    Colour landed{};
-                    for (const auto& [out, v] : rows[g]) {
-                        landed = landed + v;
-                    }
-                    lost[g] = kept[g] - landed;
-                    dispatches += l.dispatched;
-                    lines_total += l.lines;
-                    answers_total += l.steps;
-                    events_total += l.events;
-                    passes_total += l.passes;
-                    draws_total += l.line_draws;
-                    channel_here.add(l.channel);
-                } catch (const std::exception& ex) {
-#pragma omp critical(kept_relation_error)
-                    if (error.empty()) {
-                        error = ex.what();
-                    }
-                }
-            }
-#pragma omp critical(kept_relation_channels)
-            channel_total.add(channel_here);
-        }
-        if (!error.empty()) {
-            throw std::invalid_argument(error);
-        }
-        std::vector<RelationValue> values, incident_values;
-        for (std::size_t g = 0; g < n_entries; ++g) {
-            for (const auto& [out, v] : rows[g]) {
-                values.push_back({static_cast<int>(g), out, v});
-            }
-            // The incident twin of a landing on a PRIVATE unknown (an entry's is the row's own).
-            for (const auto& [out, v] : incidents[g]) {
-                if (out >= num.entry_count) {
-                    incident_values.push_back({static_cast<int>(g), out, v});
-                }
-            }
-        }
-        RelationMaking made;
-        made.dispatched = dispatches;
-        made.lines = lines_total;
-        made.segments = answers_total;
-        made.answers = answers_total;
-        local.lines = lines_total;
-        local.answers = answers_total;
-        local.events = events_total;
-        local.passes = passes_total;
-        local.line_draws = draws_total;
-        local.in_entries = static_cast<long>(work.size());
-        local.channel = channel_total;
-        if (ledger) {
-            *ledger = std::move(local);
-        }
-        return make_relation(entries, num.unknown_count, values, std::move(kept), std::move(lost), by_lines, made,
-                             incident_values);
-    }
 
     namespace {
 
@@ -487,12 +313,6 @@ namespace bolt {
                 sink(n_origins), lost_walk(n_origins), laid(n_origins), dropped(n_origins);
             std::vector<std::vector<lamp_detail::ExitRecord>> records(n_origins);
             long lines_total = 0, answers_total = 0;
-            std::shared_ptr<RelationPaths> paths;
-            if (counts.retain_paths && !pilot) {
-                paths = std::make_shared<RelationPaths>(n_origins);
-                for (std::size_t w = 0; w < n_origins; ++w)
-                    (*paths)[w].origin = origins[w].global;
-            }
             long long dispatches = 0, pilots = 0;
             std::string error;
             const auto book = [&](std::size_t w, lamp_detail::Follower& follower, long long& issued) {
@@ -597,7 +417,7 @@ namespace bolt {
 #pragma omp parallel reduction(+ : lines_total, answers_total, dispatches, pilots)
             {
                 lamp_detail::Follower follower(carrier, scene, locators, channels, lc);
-                follower.enable_kept(false);
+                follower.enable_kept();
                 follower.set_event_shares(event_table);
                 std::vector<lamp_detail::ExitRecord> local;
                 std::vector<lamp_detail::HomeExit> home;
@@ -619,7 +439,6 @@ namespace bolt {
                                 continue;
                             }
                             try {
-                                follower.path = nullptr;  // unscaled departures are not arrivals
                                 answers_total += depart(follower, w, pilots);
                                 lines_total += leaving_lines;
                             } catch (const std::exception& ex) {
@@ -653,7 +472,6 @@ namespace bolt {
                         const std::size_t w = static_cast<std::size_t>(wi);
                         try {
                             const Origin& o = origins[w];
-                            follower.path = paths ? &(*paths)[w] : nullptr;
                             if (pilot != nullptr) {
                                 follower.record_events(&(*pilot)[w], o.global);
                             }
@@ -702,7 +520,7 @@ namespace bolt {
                                     follower.follow_exit(follower.built_exit(o.cell, x, in_face), ray);
                                 }
                             } else {
-                                // The lines of the builder's measure through the cell, as kept_relation.
+                                // The lines of the builder's measure through the cell.
                                 const auto& exits = columns[static_cast<std::size_t>(o.cell)];
                                 home.clear();
                                 first_packets.clear();
@@ -881,7 +699,6 @@ namespace bolt {
                                 continue;
                             }
                             try {
-                                follower.path = paths ? &(*paths)[w] : nullptr;
                                 if (pilot != nullptr) {
                                     follower.record_events(&(*pilot)[w], origins[w].global);
                                 }
@@ -1027,7 +844,6 @@ namespace bolt {
                 for (auto [j, v] : straight_out[w])
                     relation.straight_out.push_back({origins[w].global, j, v});
             }
-            relation.paths = std::move(paths);
             relation.cross_start = std::move(cross_start);
             relation.cross_entry = std::move(cross_entry);
             relation.cross_weight = std::move(cross_weight);

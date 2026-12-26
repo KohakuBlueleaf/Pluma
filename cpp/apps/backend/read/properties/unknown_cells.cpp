@@ -22,7 +22,7 @@
 #include "../../../common/entry.hpp"
 #include "../../../common/property_line.hpp"
 #include "../../../common/read_frame.hpp"
-#include "bolt/backend/read/camera_read.hpp"
+#include "bolt/backend/read/camera/camera_read.hpp"
 #include "bolt/backend/read/reader.hpp"
 #include "bolt/core/numerics.hpp"
 #include "bolt/io/npy.hpp"
@@ -68,7 +68,7 @@ namespace {
         const ReadOptions options = make_read_options(rf, rk);
         const auto picture = [&](const ReadInputs& inputs) {
             Reader reader(carrier, inputs, options);
-            reader.build_gather(rf.camera);
+            reader.prepare();
             return lookup_render(reader, carrier, rf.camera, static_cast<int>(rk.key("lat")),
                                  static_cast<int>(rk.key("reps")), PencilMode::RASTER);
         };

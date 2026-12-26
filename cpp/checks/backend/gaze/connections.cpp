@@ -1,7 +1,7 @@
 // The connections of a face to a lamp (docs/gaze.md 7) where the lamp is far nearer than the face's pieces are wide and
 // stands behind another region: the light in the mean over many streams, the most that one draw brings, and the light of
 // ten thousand to a hundred million draws. And a far lamp beside a near one that a large face gets nothing from.
-#include "../../../src/backend/gaze/sources/connections.hpp"
+#include "../../../src/backend/gaze/sources/points/connections.hpp"
 
 #include <algorithm>
 #include <cmath>

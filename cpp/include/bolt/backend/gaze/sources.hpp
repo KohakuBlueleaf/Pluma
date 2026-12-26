@@ -3,8 +3,8 @@
 
 #include <array>
 
-#include "bolt/backend/carry/turned_pairs.hpp"
-#include "bolt/backend/carry/unfound_beam.hpp"
+#include "bolt/backend/carry/turned/turned_pairs.hpp"
+#include "bolt/backend/carry/unfound/unfound_beam.hpp"
 #include "bolt/backend/gaze/demand.hpp"
 
 namespace bolt::gaze {
@@ -67,9 +67,9 @@ namespace bolt::gaze {
 
     Sources find_sources(World& world, const Region& region, const GazeCounts& counts);
 
-    // The light of lamps by the ways of read/front/way.hpp that comes from their own side (carry/turned_light.hpp), as
-    // their lines brought it: where one came to its first event with a width, and the in-entries it crossed on its way
-    // there after its last turn.
+    // The light of lamps by the ways of read/front/way.hpp that comes from their own side
+    // (carry/turned/turned_light.hpp), as their lines brought it: where one came to its first event with a width, and
+    // the in-entries it crossed on its way there after its last turn.
     struct FromLamps {
         struct Landing {
             int lamp = -1;

@@ -1,4 +1,4 @@
-// C by patch behind the full solve (docs/implementation.md 6).
+// C by patch behind the full solve (docs/implementation/readers.md 7.1).
 #pragma once
 
 #include "bolt/backend/carry/carrier.hpp"

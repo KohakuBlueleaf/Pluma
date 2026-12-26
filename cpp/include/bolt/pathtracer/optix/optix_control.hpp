@@ -1,7 +1,7 @@
-// The reference tracer on NVIDIA OptiX (docs/implementation.md 7, 11, 13, 2): the same estimator as ControlTracer with
-// estimator.hpp, the same keyed numbers, the same scene object, in single precision on the device. Optional (the
-// build option BOLT_WITH_OPTIX); certified against the CPU tracer. A scene that uses what the device side does not
-// have (a law, a medium) is refused with its name.
+// The reference tracer on NVIDIA OptiX (docs/implementation/read.md 7, sharp_events.md 11, materials.md 13,
+// ownership.md 2): the same estimator as ControlTracer with estimator.hpp, the same keyed numbers, the same scene
+// object, in single precision on the device. Optional (the build option BOLT_WITH_OPTIX); certified against the CPU
+// tracer. A scene that uses what the device side does not have (a law, a medium) is refused with its name.
 #pragma once
 
 #include <memory>
@@ -46,7 +46,7 @@ namespace bolt {
         // `launch_seconds`: the work of one launch is kept near this long.
         void render(int first_sample, int samples, Real launch_seconds = 2.0);
 
-        // The roulette's N (docs/implementation.md 7): the first N events of a path never end by it (default 0).
+        // The roulette's N (docs/implementation/read.md 7): the first N events of a path never end by it (default 0).
         void set_roulette_from(int n);
 
         // The most events a path has (default EVENTS_DEFAULT; 0: no cap): the camera's hit is event 1, the last event

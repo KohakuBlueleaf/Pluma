@@ -1,4 +1,4 @@
-// The count of the points of an emitting piece (docs/implementation.md 7.2). A piece of an
+// The count of the points of an emitting piece (docs/implementation/read.md 7.2). A piece of an
 // emitter is carried by HEMISPHERE pencils at the centres of a subdivision of its edges, and the
 // penumbra of its points is joined by a ramp that is first order in a / d_b: the points' spacing a
 // against the distance d_b to the nearest BLOCKER the emitter has. The blocker is read where it

@@ -37,7 +37,7 @@ namespace bolt {
         constexpr Real LOSS_SHARE_DEFAULT = 1e-3;
         constexpr int LOSS_ROUNDS_DEFAULT = 1;
         // The elements that lose the most and hold this part of the cell's loss together get them, for the loss lies in
-        // few of them (docs/implementation.md: what it keeps and what it costs).
+        // few of them (docs/implementation/unified_cell.md 5.5: what it keeps and what it costs).
         constexpr Real LOSS_HELD = 0.9;
         // The most sweeps of a balance after which elements may still ask for more lines: enough to see that a cell
         // loses.

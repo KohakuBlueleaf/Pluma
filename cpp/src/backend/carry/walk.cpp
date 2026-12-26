@@ -337,7 +337,7 @@ namespace bolt {
                             // The smooth line (i = n) is what the connection stood for (a cell that gives
                             // no kernel made none). A line that passes the surface straight (a partly
                             // covered surface's pass line, weight 1 - a) is the line that arrived, still
-                            // unturned: it keeps the flag it had (implementation 13.5).
+                            // unturned: it keeps the flag it had (docs/implementation/materials.md 13.5).
                             child.connected =
                                 (i == a.lines && static_cast<bool>(c.rays.kernel)) || (straight && p.connected);
                             child.key = mix64(p.key ^ (KEY_LINE * (i + 1)));
@@ -375,11 +375,6 @@ namespace bolt {
         };
 
     }  // namespace
-
-    Colour carry_sample(const Carrier& carrier, const CarryCamera& camera, int i, int j, int s,
-                        const WalkOptions& options, Ledger* ledger) {
-        return Walk(carrier, options).sample(camera, i, j, s, ledger);
-    }
 
     CarryPicture carry_render(const Carrier& carrier, const CarryCamera& camera, int samples,
                               const WalkOptions& options) {

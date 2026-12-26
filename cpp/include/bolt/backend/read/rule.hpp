@@ -1,4 +1,4 @@
-// The boundary between field and rays (docs/implementation.md 7): where a line that
+// The boundary between field and rays (docs/implementation/read.md 7): where a line that
 // would read an in-entry stops being a ray, by the one number e.
 #pragma once
 

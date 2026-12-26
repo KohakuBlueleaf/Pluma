@@ -1,5 +1,5 @@
-// The caustic's truth by light tracing (docs/implementation.md 11): the family F of
-// read/estimator.hpp's Count where the camera sees its vertex D directly (L S+ D E),
+// The caustic's truth by light tracing (docs/implementation/sharp_events.md 11): the family F of
+// pathtracer/estimator.hpp's Count where the camera sees its vertex D directly (L S+ D E),
 // estimated from the light's side. Particles leave the smoothing emitters as the
 // lamps' particles do (a point by area, a direction by cos / pi); a particle whose
 // first smoothing event D has met a sharp surface on the way is connected from D to the
@@ -42,7 +42,7 @@ namespace bolt {
     // to D estimates the irradiance by Phi at its point. So a particle adds to the
     // pixel that holds it
     //     Phi x rho / pi x cos_x / (d^2 cos_c^3 A_pix)
-    // (at a rough D, docs/implementation.md 13.1, rho / pi is the law's f from the eye's
+    // (at a rough D, docs/implementation/materials.md 13.1, rho / pi is the law's f from the eye's
     // direction and the particle's),
     // and the sum over particles is the picture in the picture's own units (Phi = pi x
     // total emitting area x Le / particles, times the sharp surfaces' weights on its
@@ -51,9 +51,5 @@ namespace bolt {
     // outline this one is the antialiased mean).
     CausticPicture trace_caustic(const Scene& scene, const ControlTracer& control, const World& world, long particles,
                                  int batches = 16);
-    // The same with the pinhole's lines followed by the control itself (a scene whose
-    // cells are not built: a smooth dielectric, 13.2).
-    CausticPicture trace_caustic(const Scene& scene, const ControlTracer& control, const ControlTracer& seen,
-                                 long particles, int batches = 16);
 
 }  // namespace bolt

@@ -1,4 +1,4 @@
-// The cells' operators on the assembly's entries (docs/implementation.md 6.4): each
+// The cells' operators on the assembly's entries (docs/implementation/solve.md 6.4): each
 // cell's field part expressed on the entries the assembly gave it, and applied as one
 // operator F on the scene's unknowns. The solve sees nothing of a cell but its blocks.
 //

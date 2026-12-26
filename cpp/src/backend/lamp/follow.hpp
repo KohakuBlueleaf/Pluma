@@ -1,5 +1,5 @@
 // The module's private part: the plan of a source's lines and the follower that carries
-// one line of LIGHT from cell to cell (docs/implementation.md 6.5, 6.6). Not a header of the
+// one line of LIGHT from cell to cell (docs/implementation/solve.md 6.5, 6.6). Not a header of the
 // module's interface.
 #pragma once
 
@@ -74,12 +74,9 @@ namespace bolt {
 
         // One line of LIGHT in the world.
         struct Packet {
-            PathHistory history = PathHistory::UNKNOWN;
-            // Independent of the optional crossing log. A straight transmission may
-            // increment events but still belongs to the lamp's first flight.
+            // A straight transmission may increment events but still belongs to the lamp's first flight.
             bool turned = false;
             bool before_response() const { return !turned && !mixed && !longer && turns.empty(); }
-            int preceding = -1;
             // EMPTY: travelling from `point` in the empty space with no bundle (it started
             // there: `cell` is -1); ENTER: entering `cell` through `face` at `st`; INSIDE:
             // starting inside `cell`; LEAVE: leaving the event `handle` of `cell`; SINK:
@@ -164,7 +161,7 @@ namespace bolt {
             Vec3 pass_from{};
         };
 
-        // The landing of one line of a lattice cell's corner (A5, docs/implementation.md 7.2): the
+        // The landing of one line of a lattice cell's corner (A5, docs/implementation/read.md 7.2): the
         // line followed through its turning events, ONE line of each event drawn by the cell's key
         // (the four corners of a cell share the key, so they draw alike), to the first event
         // that writes a row.
@@ -334,12 +331,8 @@ namespace bolt {
                 event_bundle_ = bundle;
             }
             // KEPT mode (the entry relation, 6.6): the follower carries the lines of an in-entry
-            // of a chosen cell. `cut_at_exit`: the line stops at its first exit from that cell
-            // and is binned there (the cell's own KEPT block; for the identity check).
-            void enable_kept(bool cut_at_exit) {
-                kept_ = true;
-                cut_at_exit_ = cut_at_exit;
-            }
+            // of a chosen cell.
+            void enable_kept() { kept_ = true; }
             // Follows one line of an in-entry: it enters `cell` through `face` at `st` (the
             // cell's frame), `direction` in the cell's frame, with weight and key.
             void follow_enter(int cell, int face, Vec2 st, Vec3 direction, Colour weight, std::uint64_t key);
@@ -349,9 +342,6 @@ namespace bolt {
             void take_row(std::vector<std::pair<int, Colour>>* row,
                           std::vector<std::pair<int, Colour>>* crossings = nullptr,
                           std::vector<std::pair<int, Colour>>* incident = nullptr);
-            // Each worker owns one origin during a stage. Only that worker
-            // may append to its path until the next stage barrier.
-            RelationPath* path = nullptr;
             // Suspend a home pass before crossing. Resume the same walk after
             // conditioning its departure weights on the cell's KEPT column.
             void collect_home(std::vector<HomeExit>* exits, std::vector<Packet>* rays = nullptr) {
@@ -474,6 +464,46 @@ namespace bolt {
             class Rows;
 
             void run(Packet p, std::optional<std::uint64_t> entry_hint = std::nullopt);
+            // ---- the steps of the run (follow/run.cpp)
+            // One visit of a line to a cell: the packet, the rows the cell wrote, its answer and the answer's key;
+            // `home_visit`: the first visit in KEPT mode, whose rows are the MIXED block's.
+            struct Visit {
+                Packet& p;
+                Rows& rows;
+                const UnifiedCell& c;
+                const Line& line;
+                const Answer& a;
+                std::uint64_t answer_key;
+                bool home_visit;
+            };
+            // The line through one cell; false: it ends there (its lines, if any, are on the stack).
+            bool step(Packet& p, Rows& rows, std::optional<std::uint64_t> entry_hint);
+            void enter_from_empty(Packet& p);
+            // Whether the line ends before it asks a cell: the sink, its weight, its counts.
+            bool cut(const Packet& p);
+            // The in-entry a line enters by (local, or -1), with the tally's label and counts there.
+            int label_entry(Packet& p, const UnifiedCell& c, Vec3 local_direction);
+            // Lays the line on the in-entry of a cell with no ray part.
+            void lay_in(const Packet& p, int in);
+            Line asked(const Packet& p, const UnifiedCell& c, Vec3 local_direction, std::uint64_t answer_key,
+                       std::optional<std::uint64_t> entry_hint) const;
+            // Retain arrivals AFTER an optical interaction; only lamp merge_into consumes this lane.
+            void record_incidence(const Packet& p, const Rows& rows, Real multiplier);
+            // The line leaves the cell by a pass; false: it stops at the exit.
+            bool pass(const Visit& visit);
+            void keep_home_exit(const Visit& visit, bool turns);
+            void hold_exit(const Visit& visit, Vec3 d);
+            // The rays-only walk: the crossing with its label, and the four blocks of the visit.
+            void label_exit(const Visit& visit, Vec3 d);
+            void book_blocks(Packet& p, int g, Colour leaving, Real r_f, Real r_r);
+            void event(const Visit& visit, Vec3 local);
+            // The share of an event with a row that goes on as its field-law line.
+            Real event_share(const Packet& p, const Answer& a, Vec3 local);
+            // The event's lines 0 to `last` into `lines_`; true: the line of the event's ray share is among them.
+            bool draw_lines(const Visit& visit, int last, Real event_r, Colour event_taken, int* field_law);
+            void choose_lines(const Packet& p, std::uint64_t answer_key, int* field_law);
+            // Puts the lines on the stack; returns the weight they carry.
+            Colour send_lines(const Packet& p, bool home_visit, int field_law);
             // The packet's beam advanced from the point `from` to its present point (a straight
             // stretch: the section grows by the growth times the length).
             static void advance_beam(Packet* p, Vec3 from);
@@ -529,7 +559,7 @@ namespace bolt {
             // The entry piece that holds the point of an event on a face's surface (the patch's
             // bin) and the point in the face's coordinates; -1 where the event is not on a face.
             int event_piece(int cell, Vec3 local_point, Vec3 direction, Vec2* st) const;
-            bool kept_ = false, cut_at_exit_ = false;
+            bool kept_ = false;
             std::vector<ExitRecord>* records_ = nullptr;
             std::vector<HomeExit>* home_exits_ = nullptr;
             std::vector<Packet>* home_rays_ = nullptr;

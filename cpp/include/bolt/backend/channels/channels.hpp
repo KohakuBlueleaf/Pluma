@@ -1,4 +1,4 @@
-// The channels (docs/implementation.md 6.8): the stored cell-to-cell step of a line. By
+// The channels (docs/implementation/solve.md 6.8): the stored cell-to-cell step of a line. By
 // geometry alone (it does not depend on the light), for every BUNDLE, one out position
 // piece of a face times one direction square (an out-entry of the assembly), the list of
 // the (cell, face) its lines can enter next:

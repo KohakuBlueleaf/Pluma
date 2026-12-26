@@ -1,5 +1,5 @@
-// The loss of the balance closed by more lines for the elements that lose (docs/implementation.md 5.5 H,
-// frontend/formula/formula_closed): the tables of every cell of a scene with round bodies, made with one line a side,
+// The loss of the balance closed by more lines for the elements that lose (docs/implementation/unified_cell.md 5.5 H,
+// frontend/formula/operator/formula_closed): the tables of every cell of a scene with round bodies, made with one line a side,
 // with the loss closed, and with nine times the places and nine times the directions as their truth. Held of the closed
 // tables, whose elements have different numbers of lines: they are reciprocal pair by pair in the elements' measures;
 // what an element sends, its sink and its loss add up to one; no element receives more than one of a uniform light; the
@@ -13,11 +13,11 @@
 #include <memory>
 #include <vector>
 
-#include "../../../src/frontend/formula/formula_closed.hpp"
+#include "../../../src/frontend/formula/operator/formula_closed.hpp"
 #include "bolt/backend/assembly/assemble.hpp"
 #include "bolt/core/numerics.hpp"
 #include "bolt/core/squares.hpp"
-#include "bolt/frontend/triangles/ownership.hpp"
+#include "bolt/frontend/triangles/pieces/ownership.hpp"
 #include "bolt/frontend/triangles/scene_unified.hpp"
 #include "bolt/scene/named_scenes.hpp"
 

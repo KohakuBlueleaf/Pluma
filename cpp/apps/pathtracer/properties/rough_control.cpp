@@ -1,5 +1,5 @@
 // Check: the control (path tracing over the scene's triangles) with surfaces of the
-// glTF metallic-roughness law (docs/implementation.md 13.1).
+// glTF metallic-roughness law (docs/implementation/materials.md 13.1).
 // (1) rough_furnace: a ball in a room whose every surface emits 1 and reflects nothing
 //     shows, at each of its pixels where the quadrature resolves the lobe, the
 //     directional albedo A(wo) of its material at that pixel's facet, by the quadrature

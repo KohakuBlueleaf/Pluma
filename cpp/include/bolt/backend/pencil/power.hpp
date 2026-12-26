@@ -1,5 +1,5 @@
 // The power a light's lattice lays on the first piece each line meets (docs/
-// implementation.md 7.2: the lamp end's first segment): the sum over the lattice points
+// implementation/read.md 7.2: the lamp end's first segment): the sum over the lattice points
 // of the power a point carries, by what its line met first.
 #pragma once
 
@@ -21,8 +21,6 @@ namespace bolt {
         Real escaped = 0.0;
         // The power of all lattice points.
         Real total = 0.0;
-        // The power on pieces and the power absorbed, together.
-        Real landed() const;
     };
 
     // The sum over lattice points of `weight(view, i, j)`, by the hit of the map there.

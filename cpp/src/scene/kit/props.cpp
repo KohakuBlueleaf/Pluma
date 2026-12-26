@@ -39,10 +39,6 @@ namespace bolt {
                 const Real c = std::cos(a), s = std::sin(a);
                 return {p.x, p.y * c - p.z * s, p.y * s + p.z * c};
             }
-            Vec3 rot_y(Vec3 p, Real a) {
-                const Real c = std::cos(a), s = std::sin(a);
-                return {p.x * c + p.z * s, p.y, -p.x * s + p.z * c};
-            }
             Vec3 rot_z(Vec3 p, Real a) {
                 const Real c = std::cos(a), s = std::sin(a);
                 return {p.x * c - p.y * s, p.x * s + p.y * c, p.z};
@@ -303,9 +299,6 @@ namespace bolt {
         }
         Shape turned_x(const Shape& s, Real a) {
             return map_points(s, [&](Vec3 p) { return rot_x(p, a); });
-        }
-        Shape turned_y(const Shape& s, Real a) {
-            return map_points(s, [&](Vec3 p) { return rot_y(p, a); });
         }
         Shape turned_z(const Shape& s, Real a) {
             return map_points(s, [&](Vec3 p) { return rot_z(p, a); });

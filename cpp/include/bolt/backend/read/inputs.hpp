@@ -1,4 +1,4 @@
-// What the read is given by the stages before it (docs/implementation.md 7.1): the
+// What the read is given by the stages before it (docs/implementation/read.md 7.1): the
 // assembled scene (the global numbering and each cell's entries) and the solve's
 // solution; the read looks at no other result of the solve.
 #pragma once
@@ -6,7 +6,7 @@
 #include <vector>
 
 #include "bolt/backend/assembly/assembled.hpp"
-#include "bolt/backend/carry/unfound.hpp"
+#include "bolt/backend/carry/unfound/unfound.hpp"
 #include "bolt/backend/pencil/visibility_map.hpp"
 #include "bolt/backend/solve/solution.hpp"
 
@@ -50,7 +50,7 @@ namespace bolt {
         // element of a product would hold of the light that radiance 1 brings to the unknowns nothing asked for, 0
         // where all of it was asked. A row on it gives the weight that was not answered. It must outlive the read.
         const FieldSolution* unanswered = nullptr;
-        // The part of the light that no line of the Ray or the Flight read finds (carry/unfound.hpp,
+        // The part of the light that no line of the Ray or the Flight read finds (carry/unfound/unfound.hpp,
         // docs/read_halves.md 3a); null: the world has none, or it is not to be read. It must outlive the read.
         const Unfound* unfound = nullptr;
         // By global in-entry: the power of never-mixed light that took at least one ray

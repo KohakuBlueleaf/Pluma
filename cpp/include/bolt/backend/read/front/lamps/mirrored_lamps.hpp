@@ -1,5 +1,5 @@
-// The lamps seen in perfect flat mirrors: an event asks for the image of one as for a lamp (docs/implementation.md 7.1,
-// "A lamp in a flat mirror is one more lamp"). Everything is in the world's frame.
+// The lamps seen in perfect flat mirrors: an event asks for the image of one as for a lamp
+// (docs/implementation/readers.md 7.1, "A lamp in a flat mirror is one more lamp"). Everything is in the world's frame.
 #pragma once
 
 #include <cstdint>
@@ -26,8 +26,6 @@ namespace bolt::front {
 
         // No mirror, or no lamp.
         bool empty() const { return mirrors_.empty() || lamps_.empty(); }
-        // Whether what the cell answers with this key (Visibility::key) is one of the mirrors.
-        bool is_mirror(int cell, std::uint64_t key) const { return pieces_.count({cell, key}) != 0; }
         // Whether the lamp of the cell is asked by its images.
         bool has(int lamp) const { return !flats_[static_cast<std::size_t>(lamp)].empty(); }
 

@@ -339,7 +339,7 @@ static int program_main(int argc, char** argv) {
                     sum += transport.H.vals[static_cast<std::size_t>(k)] *
                            scene.measure(transport.H.cols[static_cast<std::size_t>(k)]);
                 }
-                // The sky by the reversed out-entry's share that meets nothing (docs/implementation.md 4).
+                // The sky by the reversed out-entry's share that meets nothing (docs/implementation/empty_space.md 4).
                 const EntryRef ref = e.in_ref[static_cast<std::size_t>(i)];
                 const int back = e.out_group[static_cast<std::size_t>(ref.piece)].first +
                                  reversed_square(ref.square, cells[c].geometry.K);

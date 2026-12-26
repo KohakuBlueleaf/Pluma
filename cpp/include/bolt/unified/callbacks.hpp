@@ -1,4 +1,4 @@
-// The callbacks of a unified cell (docs/implementation.md 5.1): its private items, by
+// The callbacks of a unified cell (docs/implementation/unified_cell.md 5.1): its private items, by
 // name. Each declares when it runs, what it takes and which named products it makes;
 // the back end calls by the declaration and knows no content.
 #pragma once

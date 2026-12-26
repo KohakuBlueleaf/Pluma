@@ -2,7 +2,6 @@
 // not read them yet refuses with.
 #pragma once
 
-#include <string>
 
 #include "bolt/scene/types.hpp"
 
@@ -14,10 +13,5 @@ namespace bolt {
     // sky map whose array is not 3 x width x height or holds a negative or non-finite
     // value, a sky map together with a non-zero constant environment.
     void validate_lamps(const Scene& scene);
-
-    // "" when the scene has no lamp without geometry and no sky map; else one sentence
-    // naming what it carries ("scene S carries 1 spot light and a sky map: ...") for a tracer
-    // or a front end that does not read them yet to refuse with.
-    std::string unread_lamps(const Scene& scene);
 
 }  // namespace bolt

@@ -6,7 +6,7 @@
 #include <vector>
 
 #include "bolt/backend/gaze/sources.hpp"
-#include "../sources/light_line.hpp"
+#include "../sources/lines/light_line.hpp"
 
 namespace bolt::gaze {
 

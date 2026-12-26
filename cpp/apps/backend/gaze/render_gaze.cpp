@@ -34,7 +34,7 @@
 #include "bolt/backend/fused/lamp_maps.hpp"
 #include "bolt/backend/gaze/gaze.hpp"
 #include "bolt/backend/read/front/lamps/lamp_index.hpp"
-#include "bolt/backend/read/camera_read.hpp"
+#include "bolt/backend/read/camera/camera_read.hpp"
 #include "bolt/backend/read/reader.hpp"
 #include "bolt/core/numerics.hpp"
 #include "bolt/frontend/group/group_cell.hpp"
@@ -592,7 +592,7 @@ namespace {
         say_begin("the read");
         auto t0 = Clock::now();
         Reader reader(carrier, inputs, make_read_options(rf, rk));
-        reader.build_gather(rf.camera);
+        reader.prepare();
         const Real made = seconds_since(t0);
         t0 = Clock::now();
         LookupPicture picture =

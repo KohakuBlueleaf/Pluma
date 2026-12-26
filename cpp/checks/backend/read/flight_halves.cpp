@@ -15,11 +15,11 @@
 
 #include "bolt/backend/frame/frame.hpp"
 #include "bolt/backend/lamp/lamp_side.hpp"
-#include "bolt/backend/read/camera_read.hpp"
+#include "bolt/backend/read/camera/camera_read.hpp"
 #include "bolt/backend/read/flight_read.hpp"
 #include "bolt/backend/read/front/complement_of.hpp"
 #include "bolt/backend/read/front/flight_light.hpp"
-#include "bolt/backend/read/picture.hpp"
+#include "bolt/backend/read/camera/picture.hpp"
 #include "bolt/backend/read/reader.hpp"
 #include "bolt/core/numerics.hpp"
 #include "bolt/core/squares.hpp"

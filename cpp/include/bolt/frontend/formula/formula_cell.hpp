@@ -1,4 +1,4 @@
-// The cell in its mathematical form (docs/implementation.md 5.5): a kind of cell whose
+// The cell in its mathematical form (docs/implementation/unified_cell.md 5.5): a kind of cell whose
 // operator is COMPUTED BY THE DOCUMENT'S FORMULA, (MATFORM) and (SRC) of the formulation,
 // for the content of the triangle kind (every material below), by states that carry the light.
 //
@@ -46,7 +46,7 @@
 #include <string>
 #include <vector>
 
-#include "bolt/frontend/triangles/ownership.hpp"
+#include "bolt/frontend/triangles/pieces/ownership.hpp"
 #include "bolt/scene/types.hpp"
 #include "bolt/unified/build_field.hpp"
 #include "bolt/unified/unified_cell.hpp"
@@ -212,6 +212,5 @@ namespace bolt {
         LedgerReal measure_gap_max = 0.0, measure_gap_sum = 0.0;
     };
     FormulaLedger formula_ledger();
-    void formula_ledger_reset();
 
 }  // namespace bolt

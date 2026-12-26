@@ -1,4 +1,4 @@
-// The first scenes of docs/implementation.md section 10: the room and what stands in it, the furnace.
+// The first scenes of docs/implementation/scenes.md section 10: the room and what stands in it, the furnace.
 #include "bolt/scene/scenes.hpp"
 #include "bolt/material/dielectric.hpp"
 #include "bolt/material/gltf.hpp"

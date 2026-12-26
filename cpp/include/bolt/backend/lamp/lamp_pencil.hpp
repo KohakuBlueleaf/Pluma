@@ -1,4 +1,4 @@
-// A source whose lines are a PENCIL (docs/implementation.md 6.6, 7.2): one origin (a point
+// A source whose lines are a PENCIL (docs/implementation/solve.md 6.6, read.md 7.2): one origin (a point
 // or a spot) or one direction (a directional light), its lines laid on a regular lattice. The
 // lamp end need not walk such a source's first segment line by line: the visibility map of
 // the pencil gives, for every lattice point at once, what its line meets first.

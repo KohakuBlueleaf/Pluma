@@ -1,4 +1,4 @@
-// The law of a surface of the glTF 2.0 model (docs/implementation.md 13), as pure
+// The law of a surface of the glTF 2.0 model (docs/implementation/materials.md 13), as pure
 // functions of the material, the side met and two directions: no cell, no scene, no
 // tracer. `side` is the frame of the side met (its `m` the normal facing the line);
 // `wo` points toward the viewer and `wi` toward the light, both unit.
@@ -37,12 +37,6 @@ namespace bolt {
     // The metallic-roughness surface (13.1): f and the mixture's density; both 0 if
     // either direction is below the side.
     LawResponse rough_response(const Material& m, const Frame& side, Vec3 wo, Vec3 wi);
-
-    // The supremum, over every direction wi, of `rough_response(m, side, wo, wi).pdf` for a viewer at cos_o = side.m .
-    // wo: the sum of the three techniques' own suprema, each weighted by its share as the law draws it: the
-    // reflections' G1(mu_o) / (4 pi alpha^2 mu_o) (D's maximum at h = n), the scatter technique's exact supremum over
-    // its tabulated shape, the cosine technique's 1 / pi. Exact arithmetic: the caller rounds up. 0 where cos_o <= 0.
-    Real rough_density_bound(const Material& m, Real cos_o);
 
     // Draws wi by the mixture of 13.1: u_lobe chooses the technique, u the direction.
     LawSample rough_sample(const Material& m, const Frame& side, Vec3 wo, Real u_lobe, Vec2 u);
@@ -115,12 +109,12 @@ namespace bolt {
         Colour fms_metal, fms_dielectric;
     };
 
-    // THE LAW PREPARED for one (material, side, viewer wo): exactly what `rough_response`, `rough_sample` and
-    // `rough_density_bound` compute from the material and the viewer alone, made once (not per direction asked), in
+    // THE LAW PREPARED for one (material, side, viewer wo): exactly what `rough_response` and `rough_sample`
+    // compute from the material and the viewer alone, made once (not per direction asked), in
     // the same operations in the same order as the functions made them: every value of the overloads below is the one
     // the signatures with (m, side, wo) give, bit for bit. The viewer must be above the law's normal (`above`): a
     // prepared form of a viewer at or below it holds nothing and the overloads return what the plain functions return
-    // there (a zero response, a zero draw, a zero bound). Holds no cache across events: a new event, a new form.
+    // there (a zero response, a zero draw). Holds no cache across events: a new event, a new form.
     struct RoughPrepared {
         bool above = false;
         // cos_o = side.m . wo, and wo in the side's frame (the draw's visible normals).
@@ -174,14 +168,13 @@ namespace bolt {
 
     // The law prepared for the viewer wo above the side (all that `rough_response` and `rough_sample` need of it).
     RoughPrepared rough_prepare(const Material& m, const Frame& side, Vec3 wo);
-    // The law prepared for a cosine alone (what `rough_density_bound` needs): `wo_local` is not set.
+    // The law prepared for a cosine alone: `wo_local` is not set.
     RoughPrepared rough_prepare(const Material& m, Real cos_o);
     // The same values as the signatures with (m, side, wo, ...), from the prepared form of (m, side, wo).
     LawResponse rough_response(const RoughPrepared& p, const Frame& side, Vec3 wo, Vec3 wi);
     LawSample rough_sample(const RoughPrepared& p, const Frame& side, Vec3 wo, Real u_lobe, Vec2 u);
     // The same with one number for the technique and the direction: `u.x` chooses the technique and goes on within it.
     LawSample rough_sample(const RoughPrepared& p, const Frame& side, Vec3 wo, Vec2 u);
-    Real rough_density_bound(const RoughPrepared& p);
 
     // The law's tables as the law reads them (13.1), for a realisation that holds its own copy: 48 x 48 values A1 and
     // A5 (row j the roughness node (j / 47)^2, column i the cosine node (i / 47)^2), their means over the cosine by

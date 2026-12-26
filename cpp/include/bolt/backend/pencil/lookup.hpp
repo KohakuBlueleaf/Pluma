@@ -1,4 +1,4 @@
-// The kept map as a look-up (docs/implementation.md 7.2): is a point seen from the
+// The kept map as a look-up (docs/implementation/read.md 7.2): is a point seen from the
 // pencil's origin (or along its direction)? The answer has three values: SEEN, HIDDEN
 // and UNSURE (the map cannot say), and UNSURE points are RESOLVED by one line of the
 // general path, so that the map with its resolve is exact and the lattice's size is

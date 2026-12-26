@@ -1,4 +1,4 @@
-// A pencil of regular lines (docs/implementation.md 7.2): the lines that share one
+// A pencil of regular lines (docs/implementation/read.md 7.2): the lines that share one
 // origin (a point light, a spot, the camera) or one direction (a directional light),
 // laid on a regular lattice. A pencil is a list of VIEWS, each a lattice of width x
 // height lines: one view for a frustum (the camera, a spot), six for the full sphere
@@ -78,10 +78,6 @@ namespace bolt {
         Vec3 start(int i, int j) const { return start(coord_a(i), coord_b(j)); }
         Vec3 direction(int i, int j) const { return direction(coord_a(i), coord_b(j)); }
 
-        // The lattice's spacing as a length at unit forward distance (PERSPECTIVE) or
-        // across the lines (PARALLEL): half the diagonal of one lattice cell, which
-        // bounds how far any line is from its nearest lattice line.
-        Real half_diagonal() const;
         // What one lattice point stands for: the exact solid angle (PERSPECTIVE, the
         // sum over a pencil of a full sphere is 4 pi) or the area across the lines (PARALLEL) of
         // its cell cut to the face (a border cell's part outside the face is not its).
@@ -97,10 +93,6 @@ namespace bolt {
     // The pencil of a pinhole: exactly the lines of the camera's pixel centres
     // (CarryCamera::direction).
     Pencil camera_pencil(const CarryCamera& camera);
-
-    // A frustum from `origin` looking along `forward` with horizontal field of view
-    // fov_x_degrees, `up` any direction not parallel to it, a lattice width x height.
-    Pencil perspective_pencil(Vec3 origin, Vec3 forward, Vec3 up, Real fov_x_degrees, int width, int height);
 
     // The six faces of a cube about `origin` (each a frustum of 90 degrees with a
     // square lattice of `size`): every direction is on one face.

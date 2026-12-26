@@ -79,24 +79,4 @@ namespace bolt {
         }
     }
 
-    std::string unread_lamps(const Scene& s) {
-        std::string what;
-        auto add = [&](std::size_t n, const char* name) {
-            if (n > 0) {
-                what += (what.empty() ? "" : ", ") + std::to_string(n) + " " + name + (n > 1 ? "s" : "");
-            }
-        };
-        add(s.points.size(), "point light");
-        add(s.spots.size(), "spot light");
-        add(s.directionals.size(), "directional light");
-        if (!s.sky.empty()) {
-            what += (what.empty() ? "" : " and ") + std::string("a sky map");
-        }
-        if (what.empty()) {
-            return "";
-        }
-        return "scene " + s.name + " carries " + what +
-               ": lamps with no geometry and a sky map are not read yet by this stage";
-    }
-
 }  // namespace bolt

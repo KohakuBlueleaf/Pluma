@@ -1,5 +1,6 @@
-// What stands between places of the world, by proof and by no line (docs/implementation.md 7.1, "What neighbours know
-// of a lamp"): whether anything has a part in a shaft, and whether the surfaces of one plane stop every line.
+// What stands between places of the world, by proof and by no line (docs/implementation/readers.md 7.1, "What
+// neighbours know of a lamp"): whether anything has a part in a shaft, and whether the surfaces of one plane stop every
+// line.
 #pragma once
 
 #include <span>

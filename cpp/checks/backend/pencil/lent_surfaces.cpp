@@ -1,4 +1,4 @@
-// The surfaces of the lent triangles do not depend on how a scene is cut into cells, nor on the threads (docs/implementation.md
+// The surfaces of the lent triangles do not depend on how a scene is cut into cells, nor on the threads (docs/implementation/read.md
 // 7.2). One scene is cut into a row of cells and left whole: floors that go on from cell to cell over an edge both cells
 // have, an edge that three triangles share in two cells and that is no joint, and a folded mesh inside a cell. The hits and
 // the records of the lattice cells are equal to the bit, a component has the same number, also where a view meets only one

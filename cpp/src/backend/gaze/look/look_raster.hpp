@@ -7,8 +7,8 @@
 #include <vector>
 
 #include "bolt/backend/gaze/world.hpp"
-#include "../sources/piece_points.hpp"
-#include "../world/world_pieces.hpp"
+#include "../sources/points/piece_points.hpp"
+#include "../world/space/world_pieces.hpp"
 
 namespace bolt::gaze {
 

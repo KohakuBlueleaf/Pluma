@@ -1,5 +1,5 @@
 // A lamp whose light is all given by flat polygons of even radiance, and what such a polygon sends to a point in closed
-// form (docs/implementation.md 7.1, "What neighbours know of a lamp").
+// form (docs/implementation/readers.md 7.1, "What neighbours know of a lamp").
 #pragma once
 
 #include <span>

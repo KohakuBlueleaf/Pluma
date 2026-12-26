@@ -16,7 +16,7 @@
 #include "bolt/backend/read/front/scattered.hpp"
 #include "bolt/core/numerics.hpp"
 #include "bolt/core/squares.hpp"
-#include "bolt/frontend/triangles/ownership.hpp"
+#include "bolt/frontend/triangles/pieces/ownership.hpp"
 #include "bolt/frontend/triangles/scene_unified.hpp"
 #include "bolt/scene/types.hpp"
 

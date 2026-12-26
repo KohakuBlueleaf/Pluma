@@ -1,4 +1,4 @@
-// Light particles for the later stages' truth (docs/implementation.md 8): particles
+// Light particles for the later stages' truth (docs/implementation/truth.md 8): particles
 // from the emitters (a point by area, a direction by cos / pi) followed by the
 // control's own walk (weight rho at every surface event, no Russian roulette, cut after
 // the walk's cut), reporting every crossing of a region's face along the way.
@@ -54,7 +54,7 @@ namespace bolt {
         // For a crossing INTO a region these are 0, false and -1.
         int visit_events = 0;
         bool born_here = false;
-        // visit_sharp_events: the sharp surfaces (docs/implementation.md 11) met inside
+        // visit_sharp_events: the sharp surfaces (docs/implementation/sharp_events.md 11) met inside
         // the region in this visit; visit_events counts smoothing events only, so a
         // line that only met a sharp surface inside the region has visit_events 0 and
         // visit_sharp_events 1 or more.
@@ -84,7 +84,7 @@ namespace bolt {
     ParticleLedger trace_particles(const Scene& scene, long count, long first,
                                    const std::function<void(int, const Crossing&)>& on_crossing);
 
-    // Particles of the environment (docs/implementation.md 4.1): from a disc of radius
+    // Particles of the environment (docs/implementation/empty_space.md 4.1): from a disc of radius
     // R covering the scene (R the radius of the sphere about the regions' corners),
     // across a direction uniform on the sphere, each carrying L_env pi R^2 4 pi /
     // count; only those that enter a region are booked (`entered`), then followed as

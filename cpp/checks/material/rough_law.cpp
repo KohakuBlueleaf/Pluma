@@ -1,4 +1,4 @@
-// Check: the glTF metallic-roughness law (docs/implementation.md 13.1) against itself,
+// Check: the glTF metallic-roughness law (docs/implementation/materials.md 13.1) against itself,
 // as functions of the material and two directions alone.
 // (1) f is reciprocal, f(wo, wi) = f(wi, wo), to rounding, at a lattice of pairs.
 // (2) The literal mix of the glTF appendix, (1 - F(o.h)) diffuse + F(o.h) D V, by a

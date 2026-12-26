@@ -1,4 +1,4 @@
-// The cell contract, ray form (docs/implementation.md 5): a ray that enters the cell's
+// The cell contract, ray form (docs/implementation/unified_cell.md 5): a ray that enters the cell's
 // region at a face point, leaves one of its surface points or starts inside it is
 // followed to its first event; the cell also gives its emitters. This is all the rest
 // of the program may ask.
@@ -27,7 +27,7 @@ namespace bolt {
         Vec2 st;
     };
 
-    // What a line met between its start and the cell's answer (docs/implementation.md
+    // What a line met between its start and the cell's answer (docs/implementation/sharp_events.md
     // 11): sharp surfaces the cell followed by their branch. Its weight (the product of
     // their weights), their number, and the radiance they emit, each weighted by the
     // line's weight on arrival (a sharp surface's emission is never drawn by next-event
@@ -81,7 +81,7 @@ namespace bolt {
         Vec3 direction;
     };
 
-    // An emitter described (docs/implementation.md 5, the source): a flat polygon of
+    // An emitter described (docs/implementation/unified_cell.md 5, the source): a flat polygon of
     // uniform radiance, its vertices counter-clockwise about its normal, its area; when
     // it lies in a face of the region and looks out of it, the face and the vertices in
     // that face's coordinates (else face -1 and no st).
@@ -122,12 +122,12 @@ namespace bolt {
         virtual EmitterPolygon emitter_polygon(int i) const = 0;
 
         // A point of emitter i as seen from x, for next-event estimation
-        // (docs/implementation.md 7): uniform in the solid angle the emitter subtends
+        // (docs/implementation/read.md 7): uniform in the solid angle the emitter subtends
         // at x, with that solid angle (0, and no point, when x is not in front of it).
         virtual EmitterPoint emitter_seen(int i, Vec3 x, Vec2 u) const = 0;
 
         // The largest albedo of the cell's surfaces, a channel's (0 for none): what the
-        // walk's cut is taken from (docs/implementation.md 5).
+        // walk's cut is taken from (docs/implementation/unified_cell.md 5).
         virtual Real largest_albedo() const = 0;
 
         // True if the cell holds a sharp surface (one it follows by a branch).

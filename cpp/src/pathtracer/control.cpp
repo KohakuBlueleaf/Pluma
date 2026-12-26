@@ -11,9 +11,9 @@
 #include "bolt/frontend/triangles/guard.hpp"
 #include "bolt/frontend/common/triangle_barycentric.hpp"
 #include "bolt/scene/material_rules.hpp"
-#include "bolt/frontend/triangles/ownership.hpp"
-#include "bolt/frontend/triangles/primitive.hpp"
-#include "bolt/frontend/triangles/surface_law.hpp"
+#include "bolt/frontend/triangles/pieces/ownership.hpp"
+#include "bolt/frontend/triangles/pieces/primitive.hpp"
+#include "bolt/frontend/triangles/surface/surface_law.hpp"
 #include "bolt/core/numerics.hpp"
 #include "bolt/pathtracer/point_data.hpp"
 #include "bolt/material/clearcoat.hpp"
@@ -295,7 +295,7 @@ namespace bolt {
                 }
             }
             // Two events in one plane are at one distance (a ray meets a plane once):
-            // of them the one met from behind comes first (docs/implementation.md 2:
+            // of them the one met from behind comes first (docs/implementation/ownership.md 2:
             // each surface lies just behind its own plane), else the lower index.
             // Otherwise the nearer.
             bool better;

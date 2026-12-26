@@ -1,4 +1,4 @@
-// The visibility map of a pencil (docs/implementation.md 7.2): for every lattice point
+// The visibility map of a pencil (docs/implementation/read.md 7.2): for every lattice point
 // the first thing its line meets: the cell, the cell's key of what was met, the
 // distance along the line, the side. One map, two realisations of it with one
 // interface:
@@ -54,7 +54,7 @@ namespace bolt {
         Vec3 normal{};
     };
 
-    // What a map cost, by realisation (docs/implementation.md 7.2 gives the table).
+    // What a map cost, by realisation (docs/implementation/read.md 7.2 gives the table).
     struct PencilCounts {
         // Lattice points (lines) asked, and those the cell ended by a work budget (UNRESOLVED).
         long lattice_points = 0;

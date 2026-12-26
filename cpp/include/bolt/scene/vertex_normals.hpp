@@ -1,4 +1,4 @@
-// Vertex normals for smooth shading (docs/implementation.md 13.4).
+// Vertex normals for smooth shading (docs/implementation/materials.md 13.4).
 #pragma once
 
 #include "bolt/scene/types.hpp"

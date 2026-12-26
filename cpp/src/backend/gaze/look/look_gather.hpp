@@ -9,7 +9,7 @@ namespace bolt::gaze {
 
     // The part of an entry's measure that a point found on an out-entry, for `count` points alike; `slot` the
     // entry's place in the list.
-    struct Found {
+    struct MeasureFound {
         int slot = -1;
         Port out;
         Real measure = 0;
@@ -18,6 +18,6 @@ namespace bolt::gaze {
 
     // Adds to relations[slot].seen one term an out-entry found, in the order of the cells and entries. The sums do
     // not depend on the order of `found`.
-    void gather(const std::vector<Found>& found, std::vector<Relation>* relations);
+    void gather(const std::vector<MeasureFound>& found, std::vector<Relation>* relations);
 
 }  // namespace bolt::gaze

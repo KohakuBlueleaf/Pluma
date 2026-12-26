@@ -1,4 +1,4 @@
-// A lamp in a flat mirror is one more lamp of an event (docs/implementation.md 7.1), and no light is counted twice for it
+// A lamp in a flat mirror is one more lamp of an event (docs/implementation/readers.md 7.1), and no light is counted twice for it
 // (docs/read_halves.md 3b). A floor under a lamp, between two mirrors that face each other, and a board that hides a part
 // of the lamp from one of them. (a) An event's light, straight and by one mirror, is that of a quadrature over the lamp
 // unfolded in each, in the mean of the draws: with one lamp, and with the lamp in so many parts that few are drawn; with

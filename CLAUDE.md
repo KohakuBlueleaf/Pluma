@@ -5,7 +5,7 @@ scenes with its study, and `cpp/`, the C++ implementation on the CPU.
 
 ## cpp: rules
 
-- It is written from `docs/formulation.md` and `docs/implementation.md` and from nothing
+- It is written from `docs/formulation.md` and `docs/implementation.md` (the index of `docs/implementation/`) and from nothing
   else. No code is taken from any renderer. Where the documents do not say what to compute,
   the question goes back to the documents first: the answer is written there, then
   implemented.
@@ -63,7 +63,7 @@ scenes with its study, and `cpp/`, the C++ implementation on the CPU.
   correctness. There is no unit test of a cell, of a helper or of an earlier design's internal: such a test goes when the
   design it was written for changes. An exact identity (a sum, a ledger, the same thing computed twice) says the
   bookkeeping is right, never that a stage is right: a stage's evidence is a comparison with an independent truth with its
-  standard error and a measurement of each approximation's premise (docs/implementation.md 9).
+  standard error and a measurement of each approximation's premise (docs/implementation/checks.md 9).
 - A commit's subject is "Area: what changed" in sentence case. No machine names, local
   paths, credentials or names of people in tracked files.
 

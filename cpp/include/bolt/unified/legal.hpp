@@ -1,4 +1,4 @@
-// The legality of a unified cell (docs/implementation.md 5.1), checked on the object
+// The legality of a unified cell (docs/implementation/unified_cell.md 5.1), checked on the object
 // alone, whatever made it: its operator is linear, non-negative, creates no light
 // (every column of the field part sums to at most 1) and is reciprocal, all emission is
 // in the source, and where it gives both parts its field part is the bin average of its

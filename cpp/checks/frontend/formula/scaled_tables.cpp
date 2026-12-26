@@ -1,4 +1,4 @@
-// A scene's lengths are a unit and nothing else (docs/implementation.md 0.1): the same scene with every length multiplied
+// A scene's lengths are a unit and nothing else (docs/implementation/rules.md 0.2): the same scene with every length multiplied
 // by a power of two, in single precision, gives the same tables of its formula cells, to the bit, and the same count of
 // them: no absolute length or measure decides anything in a cell's tables or in the kind's own tests of them (a scale
 // of 1024 refused the desk of a hall for a transfer of a rounding step whose rounding the scale changed). The cells of

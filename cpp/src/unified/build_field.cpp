@@ -105,7 +105,7 @@ namespace bolt {
         // lines that take one at their next event); any other takes ONE of them at its
         // event, drawn in proportion to their weights (the largest channel) and carrying
         // their sum, so that no light is created or cut and a chain stays one line long
-        // (the lamp side's follower takes the same rule: docs/implementation.md 6.5). Every
+        // (the lamp side's follower takes the same rule: docs/implementation/solve.md 6.5). Every
         // exit is handed on (fate.exits): how it is shared between the field and the rays is
         // decided after all the cell's lines are walked (ray_share).
         void walk(const RayPart& rays, const EntryLocator& locator, const Line& start, int max_events, Fate& fate) {

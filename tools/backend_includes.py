@@ -5,7 +5,8 @@
 
 No source file of cpp/include/bolt/backend/, cpp/src/backend/, cpp/include/bolt/unified/ or cpp/src/unified/ includes a
 header of bolt/frontend/, bolt/scene/, bolt/material/ or bolt/pathtracer/, directly or through the headers it includes
-(docs/implementation.md 5, CLAUDE.md). Run it by hand before a commit that touches those folders. It prints each file that
+(docs/implementation/unified_cell.md 5, CLAUDE.md). Run it by hand before a commit that touches those folders.
+It prints each file that
 reaches a forbidden header and the counts, and its status is 1 if there is any (and 0 if there is none).
 """
 import os

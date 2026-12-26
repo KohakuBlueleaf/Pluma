@@ -1,8 +1,8 @@
-// The control (docs/implementation.md 7, picture 1): path tracing over one list of all
+// The control (docs/implementation/read.md 7, picture 1): path tracing over one list of all
 // surfaces, no cell. A ray's first event is the nearest triangle met for t > 0
 // strictly. A ray that LEAVES a plane on the side it came from meets nothing of that plane
 // again; a ray that CROSSES a plane at a point meets, at that point, the surfaces of the
-// plane that stand after the one it met in the plane's order (docs/implementation.md 2).
+// plane that stand after the one it met in the plane's order (docs/implementation/ownership.md 2).
 #pragma once
 
 #include <array>
@@ -18,7 +18,7 @@
 namespace bolt {
 
     // The roulette's N when a program is not given one: the best of N = 3, 4, 5 by the time for 1 % a pixel in the
-    // measured table (docs/implementation.md 7). The one place the number is written.
+    // measured table (docs/implementation/read.md 7). The one place the number is written.
     inline constexpr int ROULETTE_FROM_DEFAULT = 3;
     // The most events a path has by default (0: no cap). With a cap of N, the camera's hit is event 1, the last event
     // still takes its direct light and nothing goes on from it. The option of the path tracers, --events.
@@ -34,7 +34,7 @@ namespace bolt {
     std::string unread_by_control(const Scene& scene);
 
     // Where a line starts relative to the plane of the surface of its last event
-    // (docs/implementation.md 2). `plane` is that plane (-1: none). The surfaces of a plane lie at two
+    // (docs/implementation/ownership.md 2). `plane` is that plane (-1: none). The surfaces of a plane lie at two
     // depths about it, each just behind its own plane: those that face one way at one depth, those that
     // face the other way at the other. `past` -1: nothing of the plane is met again. `past` >= 0: the line
     // goes on from triangle `past` toward the side `past` faces, so the surfaces of the plane that face
@@ -110,8 +110,8 @@ namespace bolt {
                                Roulette* roulette = nullptr, ControlCounts* counts = nullptr) const;
         PathEvent trace_from(const PathEvent& from, Vec3 d, Real depth = TRANSMITTANCE, Real branch = 0.0,
                              Real carried = 0.0, Roulette* roulette = nullptr, ControlCounts* counts = nullptr) const;
-        // The roulette's N (docs/implementation.md 7): the first N events of a path never end by it. A count a program
-        // takes (--roulette-from): the value here is the one in force, set before a picture is made.
+        // The roulette's N (docs/implementation/read.md 7): the first N events of a path never end by it. A count a
+        // program takes (--roulette-from): the value here is the one in force, set before a picture is made.
         int roulette_from() const { return roulette_from_; }
         void set_roulette_from(int n) { roulette_from_ = n; }
         // Where a line leaving the event `from` along d starts relative to its plane.
@@ -130,9 +130,9 @@ namespace bolt {
         // media's transmittance times 1 - a of every partly covered surface crossed (13.5).
         Colour unoccluded(const PathEvent& from, Vec3 d, Real t_max, ControlCounts* counts = nullptr) const;
         Vec3 sample(const PathEvent& at, Vec2 u) const;
-        // pi times the density of sample toward a direction (cells/cell.hpp).
+        // pi times the density of sample toward a direction (frontend/triangles/cell.hpp).
         Real response(const PathEvent& at, Vec3 toward) const;
-        // The media along o + t d, 0 <= t <= t_max, in order (docs/implementation.md
+        // The media along o + t d, 0 <= t <= t_max, in order (docs/implementation/materials.md
         // 13): the medium where a flight of optical depth *depth scatters and its
         // distance *t; -1 when it passes them all, *depth then less what they consumed.
         // A closed solid that transmits displaces them. `from`: where the line starts relative
@@ -142,7 +142,7 @@ namespace bolt {
         Real transmittance(Vec3 o, Vec3 d, Real t_max, const Resume& from) const;
         // The event of a scattering in medium m at p, the line arriving along d.
         PathEvent scattering(int m, Vec3 p, Vec3 d) const;
-        // A glTF surface's answers by its law (docs/implementation.md 13): a direction
+        // A glTF surface's answers by its law (docs/implementation/materials.md 13): a direction
         // drawn from wo (unit, toward where the line came from) with its weight and
         // density, and the response to a pair of directions (wo toward the viewer, wi
         // toward the light).
@@ -155,7 +155,7 @@ namespace bolt {
         // is on none.
         Real light_pdf(const PathEvent& hit, Vec3 x) const;
         // A point of an emitter chosen by area (u) seen from x, uniform in its solid
-        // angle there (uv): next-event estimation's point (docs/implementation.md 7).
+        // angle there (uv): next-event estimation's point (docs/implementation/read.md 7).
         LightPoint light(Real u, Vec2 uv, Vec3 x) const;
         // A point of an emitter chosen in proportion to its power (area times the
         // channels' sum of its emission), uniform in area on it: the particles' start.
@@ -170,7 +170,7 @@ namespace bolt {
         Colour source_flux(const LightPoint& lp, long count) const;
         // True if the scene has a surface whose law answers its events (the glTF law, a clear
         // coat, a shading normal): its paths also end by the weight they carry
-        // (docs/implementation.md 7).
+        // (docs/implementation/read.md 7).
         bool cuts_by_weight() const { return cuts_by_weight_; }
         // The data a second realisation of this tracer reads: the emitters the connection draws (their triangles, their
         // cumulative areas, and per triangle its index among them or -1) and the count of sharp events a passage may

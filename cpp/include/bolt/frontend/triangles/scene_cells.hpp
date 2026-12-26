@@ -1,4 +1,4 @@
-// The scene's regions as the cells the assembly takes (docs/implementation.md 5.1): each
+// The scene's regions as the cells the assembly takes (docs/implementation/unified_cell.md 5.1): each
 // region with its own counts, its blocked set and its in-plane footprint, placed in the world as the scene gives it.
 #pragma once
 

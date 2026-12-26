@@ -1,5 +1,5 @@
 // What the path tracer reads of a material at a point of a triangle beside its base colour
-// (docs/implementation.md 13.4 to 13.7): the coverage, the clear coat and the shading normal,
+// (docs/implementation/materials.md 13.4 to 13.7): the coverage, the clear coat and the shading normal,
 // each from the scene's own data (the material, the corners' data, the textures' bytes) by the
 // shared laws of material/. No cell.
 #pragma once

@@ -1,4 +1,5 @@
-// The scenes of sharp surfaces (docs/implementation.md 11): mirrors in a wall, a mirror box, a tilted mirror.
+// The scenes of sharp surfaces (docs/implementation/sharp_events.md 11): mirrors in a wall, a mirror box, a tilted
+// mirror.
 #include "bolt/scene/scenes.hpp"
 #include "bolt/material/dielectric.hpp"
 #include "bolt/material/gltf.hpp"

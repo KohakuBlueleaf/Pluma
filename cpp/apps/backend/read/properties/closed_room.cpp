@@ -1,6 +1,6 @@
-// Property: the read of a closed room by lines (docs/implementation.md 7.1). A closed room of six diffuse slabs with no
-// source and a constant radiance L0 on every in-entry (flux L0 x measure), d = 0: every pixel of a surface is the
-// reflected radiance rho L0 of the surface it sees, whether the read reads the field (e = 0.02) or the lines run to
+// Property: the read of a closed room by lines (docs/implementation/read.md 7.1). A closed room of six diffuse slabs
+// with no source and a constant radiance L0 on every in-entry (flux L0 x measure), d = 0: every pixel of a surface is
+// the reflected radiance rho L0 of the surface it sees, whether the read reads the field (e = 0.02) or the lines run to
 // the end (e = infinity). Each line says the configuration, what was measured, the theoretical value and the error;
 // nothing is judged.
 #include <algorithm>

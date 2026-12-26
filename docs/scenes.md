@@ -10,7 +10,7 @@ the known names; `known_scene_names()` returns them.
 Three families of names are built in code, with one line each in `../cpp/README.md` ("The scenes", from the
 code's own comments):
 
-- the scenes of `cpp/include/bolt/scene/scenes.hpp` (section 10 of `implementation.md`; built in `cpp/src/scene/rooms/`, a
+- the scenes of `cpp/include/bolt/scene/scenes.hpp` (`implementation/scenes.md` 10; built in `cpp/src/scene/rooms/`, a
   family a file, found by name in `scene_registry.cpp`): `room`, `box`,
   `sphere`, the lamp, mirror, glass and rough-surface scenes, `grid_K`, `furnace`;
 - the scene kit (`cpp/src/scene/kit/`: `material_scenes.cpp`, `cell_scenes.cpp`, `glass_contact_scenes.cpp`,
@@ -50,7 +50,7 @@ the same way (see "glTF" below), and its two pictures are two cameras on one fil
 | `reading_room` | a shell with a window and a doorway in a partition, a dining table and chairs, the sun through the window and a sky map |
 
 A scene comes with its regions: cutting a found scene into cells lies outside the algorithm
-(`implementation.md` 1.2).
+(`implementation/scene.md` 1.2).
 
 ## The toy scenes
 
@@ -97,11 +97,12 @@ plane in `point_fog` use the edge variables of the kit.
 ## The street scenes
 
 `python3 cpp/scenes/street.py [--out FOLDER] [NAME ...]` writes them as glTF files with their regions (`cpp/out/scenes`
-unless told otherwise; they are generated, not committed), and their path is the `SCENE`. An arcade at night, lit by
-its own lamps only, with one camera for all but the last of the variants: `hall` (342 cells, 53 lamps); `district`, the hall in its street (2,399
-cells, 1,274 lamps); `district_x2`, `_x4`, `_x8`, the same with more blocks behind and beside the camera until it has 2, 4, 8 times
-the cells; and for the hall and the district the variants `_object` (a cart on the floor moved), `_lamp` (a lantern
-moved) and `_camera` (the camera moved). A larger world holds the smaller one cell for cell in its order, and a variant differs by the place of one cell or of the camera.
+unless told otherwise; they are generated, not committed), and their path is the `SCENE`. An arcade at night, lit by its
+own lamps only, with one camera for all but the last of the variants: `hall` (342 cells, 53 lamps); `district`, the hall
+in its street (2,399 cells, 1,274 lamps); `district_x2`, `_x4`, `_x8`, the same with more blocks behind and beside the
+camera until it has 2, 4, 8 times the cells; and for the hall and the district the variants `_object` (a cart on the
+floor moved), `_lamp` (a lantern moved) and `_camera` (the camera moved). A larger world holds the smaller one cell for
+cell in its order, and a variant differs by the place of one cell or of the camera.
 
 ## The swarm
 

@@ -1,4 +1,4 @@
-// The direction tent of a side of squares (docs/implementation.md 5.5, "The tables" and I): a leaving or arriving
+// The direction tent of a side of squares (docs/implementation/unified_cell.md 5.5, "The tables" and I): a leaving or arriving
 // direction is put on the squares of its patch by the tent, whose weights are non-negative and add to one wherever the
 // patch has a square for the direction (`leaving_state` and `arriving_state` give it); where it has none (straight
 // along the reverse of the mean normal) the tent holds nothing. A direction below the MEAN plane of a curved patch,
@@ -17,7 +17,7 @@
 #include "bolt/backend/assembly/assemble.hpp"
 #include "bolt/core/numerics.hpp"
 #include "bolt/core/squares.hpp"
-#include "bolt/frontend/triangles/ownership.hpp"
+#include "bolt/frontend/triangles/pieces/ownership.hpp"
 #include "bolt/frontend/triangles/scene_unified.hpp"
 #include "bolt/scene/named_scenes.hpp"
 

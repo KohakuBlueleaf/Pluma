@@ -1,4 +1,4 @@
-// Check: the sums over directions with which an event reads its places (front/place_sums.hpp), on arrays, against the
+// Check: the sums over directions with which an event reads its places (front/places/place_sums.hpp), on arrays, against the
 // same sums one direction at a time: the light of some places of all directions and of some of a quarter of them, joined
 // by weight, and its product with the event's answers. For counts of directions that the loops take whole and not.
 // Arguments: none.

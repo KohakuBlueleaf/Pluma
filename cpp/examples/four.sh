@@ -6,17 +6,9 @@ renderer=${1:?provide the path to the read_scene launcher}
 out=${2:?provide a new output directory}
 mkdir "$out"
 
-# Reader defaults: Rank uses correction order 2; Direct currently supports order 0.
-# Tags prevent the eight runs from overwriting one another.
-"$renderer" two_lamps 480 270 out="$out" tag=default_standard_rank
-"$renderer" two_lamps 480 270 out="$out" tag=default_standard_direct reader=direct
-"$renderer" two_lamps 480 270 out="$out" tag=default_compressed_rank solve=compressed
-"$renderer" two_lamps 480 270 out="$out" tag=default_compressed_direct solve=compressed reader=direct
-
-# Controlled comparison: identical correction order across all four runs.
+# Two solvers by two readers, on the defaults of each. Tags prevent the four runs from overwriting one another.
 for solver in standard compressed; do
-    for reader in rank direct; do
-        "$renderer" two_lamps 480 270 out="$out" tag="matched_${solver}_${reader}" \
-            solve="$solver" reader="$reader" order=0
+    for reader in rank flight; do
+        "$renderer" two_lamps 480 270 out="$out" tag="${solver}_${reader}" solve="$solver" reader="$reader"
     done
 done

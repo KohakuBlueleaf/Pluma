@@ -1,4 +1,4 @@
-// Direction squares (docs/implementation.md 3): the concentric map of the unit square
+// Direction squares (docs/implementation/interface.md 3): the concentric map of the unit square
 // onto the unit disc, lifted to the hemisphere. Area on the square is projected solid
 // angle over pi, so each of the K x K squares has mu = pi / K^2.
 #pragma once
@@ -69,7 +69,7 @@ namespace bolt {
         return std::clamp(static_cast<int>(std::floor(t * n)), 0, n - 1);
     }
 
-    // --- A face's own squares (docs/implementation.md 3, 3.1): f.t1, f.t2 the unit
+    // --- A face's own squares (docs/implementation/interface.md 3, 3.1): f.t1, f.t2 the unit
     // vectors of the face's two axes, f.m its outward normal. ---
 
     // The square (iu + K * iv) of a direction w through the face: the disc point

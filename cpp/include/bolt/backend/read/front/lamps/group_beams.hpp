@@ -5,7 +5,7 @@
 #include <unordered_map>
 #include <vector>
 
-#include "bolt/backend/carry/turned_beams.hpp"
+#include "bolt/backend/carry/turned/turned_beams.hpp"
 #include "bolt/backend/read/front/lamps/known_lamps.hpp"
 
 namespace bolt::front {

@@ -8,9 +8,9 @@
 #include "bolt/core/numerics.hpp"
 #include "bolt/core/squares.hpp"
 #include "bolt/frontend/empty/scene_sources.hpp"
-#include "bolt/frontend/triangles/blocked.hpp"
-#include "bolt/frontend/triangles/ownership.hpp"
-#include "bolt/frontend/triangles/triangle_region.hpp"
+#include "bolt/frontend/triangles/pieces/blocked.hpp"
+#include "bolt/frontend/triangles/pieces/ownership.hpp"
+#include "bolt/frontend/triangles/region/triangle_region.hpp"
 #include "bolt/geometry/slice.hpp"
 #include "bolt/material/medium.hpp"
 

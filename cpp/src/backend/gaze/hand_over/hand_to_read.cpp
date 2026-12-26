@@ -258,9 +258,9 @@ namespace bolt::gaze {
             return h;
         }
 
-        // What the Flight read takes of a cell (docs/implementation.md 6): the cell's own callback on the light `h` in
-        // the place of all light. Which states are open is not said yet. Whether the record is given depends on the
-        // cell and not on the light.
+        // What the Flight read takes of a cell (docs/implementation/solve.md 6): the cell's own callback on the light
+        // `h` in the place of all light. Which states are open is not said yet. Whether the record is given depends on
+        // the cell and not on the light.
         front::Complement::Cell scattered_products(const Asset& asset, const Held& h) {
             front::Complement::Cell out;
             const Abilities& abilities = asset.bound.abilities;

@@ -1,7 +1,7 @@
 // The monotone limiter of a linear light's slope (formulation 9.2, the first-moment form;
-// docs/implementation.md 4 and 5.5): one function, applied wherever a least-squares slope of
-// a solved light is taken (the empty table's second-order correction, the formula kind's
-// correction and arrival slopes, the read's reconstruction).
+// docs/implementation/empty_space.md 4 and unified_cell.md 5.5): one function, applied wherever a least-squares slope
+// of a solved light is taken (the empty table's second-order correction, the formula kind's correction and arrival
+// slopes, the read's reconstruction).
 //
 // An element holds the value `here`; the linear light u(x) = here + g . x about the place its
 // value stands for reaches, over the element, `here` plus or minus `spread` = the sum over

@@ -1,4 +1,4 @@
-// The coarse level of the two-level iteration on unified cells (docs/implementation.md
+// The coarse level of the two-level iteration on unified cells (docs/implementation/solve.md
 // 6.1, 6.4): one unknown for every block of out position pieces, R sums an out-entry's
 // value into its block, P gives each entry of a block the share of the block's measure
 // that is its own (R P = I); and one unknown for every private set of a cell (the private

@@ -1,4 +1,4 @@
-// The lamps a scene has with no geometry and its sky map (docs/implementation.md 1.3) as the
+// The lamps a scene has with no geometry and its sky map (docs/implementation/scene.md 1.3) as the
 // path tracer reads them: a connection from a point to each (next-event estimation), what a
 // line that leaves the scene finds of each, and the directions their particles are born with.
 // Written from 1.3's radiometry alone: no cell.

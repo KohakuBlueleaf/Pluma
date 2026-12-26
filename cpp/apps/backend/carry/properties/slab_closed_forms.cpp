@@ -1,10 +1,10 @@
 // Property: the radiance of a diffuse slab, by the rays-only walk on unified cells, against its closed forms
-// (docs/implementation.md 6). A diffuse slab of albedo rho under a point light of intensity I at height h has, at a
-// point x of its top face seen from above, the radiance L = rho I cos(theta) / (pi r^2) (r the distance to the
-// light, theta the angle at the slab); under a constant environment of radiance Le every point of the slab shows
-// rho Le and every direction that misses it Le. The pictures are compared with the closed form by blocks of
-// 8 x 8 pixels in standard errors. Each line says the arrangement, what was measured, the theoretical value and the
-// error; nothing is judged.
+// (docs/implementation/solve.md 6). A diffuse slab of albedo rho under a point light of intensity I at height h has, at
+// a point x of its top face seen from above, the radiance L = rho I cos(theta) / (pi r^2) (r the distance to the light,
+// theta the angle at the slab); under a constant environment of radiance Le every point of the slab shows rho Le and
+// every direction that misses it Le. The pictures are compared with the closed form by blocks of 8 x 8 pixels in
+// standard errors. Each line says the arrangement, what was measured, the theoretical value and the error; nothing is
+// judged.
 #include <algorithm>
 #include <cmath>
 #include <cstdio>

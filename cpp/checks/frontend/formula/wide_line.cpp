@@ -1,4 +1,4 @@
-// The one line of an event's wide response (formulation 9.1; docs/implementation.md I): a plate of dark plastic whose gloss is
+// The one line of an event's wide response (formulation 9.1; docs/implementation/unified_cell.md 5.5, I): a plate of dark plastic whose gloss is
 // wider than a direction square, bare and under a coat, and a coated matt one, seen at several angles. (a) The density of
 // the line, over the sphere, is 1 less what falls below the plate, and the mean of its weights is the integral of the
 // kernel. (b) Weight times density is the kernel at every draw. (c) Each part is drawn by its share of what the event

@@ -1,4 +1,4 @@
-// Check: the smooth dielectric's law (docs/implementation.md 13.2) as pure functions of
+// Check: the smooth dielectric's law (docs/implementation/materials.md 13.2) as pure functions of
 // two indices, a cosine and a direction.
 // (1) F by the amplitude coefficients of the Fresnel equations (r_s, r_p) against the law's,
 //     and F + T = 1 with T the transmitted share by the flux of t_s, t_p (an independent

@@ -1,5 +1,5 @@
 // Where the sky stands open to a cell, by what a solve found of it, for the read's own draws of a broad source
-// (docs/implementation.md 6.6). The read owns this form; whoever solved fills it.
+// (docs/implementation/solve.md 6.6). The read owns this form; whoever solved fills it.
 #pragma once
 
 #include <array>

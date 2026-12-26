@@ -1,5 +1,5 @@
-// The calibration of the scattered light C by the lines (docs/implementation.md 6, "Calibration of the complement"):
-// over the receivers of one repetition, each with C at its place and a second estimate of it by one line.
+// The calibration of the scattered light C by the lines (docs/implementation/readers.md 7.1, "Calibration of the
+// complement"): over the receivers of one repetition, each with C at its place and a second estimate of it by one line.
 #pragma once
 
 #include <array>

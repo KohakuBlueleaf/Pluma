@@ -1,4 +1,4 @@
-// The back end's frame and its one entry (docs/implementation.md 6, the frame): unified
+// The back end's frame and its one entry (docs/implementation/solve.md 6, the frame): unified
 // cells and the counts to the solved field, with every other operation of the back end a
 // stage that runs once before the loop or once after it.
 //
@@ -46,7 +46,6 @@ namespace bolt {
         // (the first-order field), else that many solves added, each with the cells' correction
         // as its source.
         int order = 0;
-        bool retain_paths = false;
         // The count of the points of the emitting pieces (emitter_points.hpp), set before the stages
         // from what each piece's own pilot raster sees.
         EmitterPointCounts emitter;
@@ -59,7 +58,6 @@ namespace bolt {
     // what the stages made) and the cost of each stage, in the order they ran.
     struct FrameResult {
         Products products;
-        OutSlopes accepted_slopes;  // Empty if no vacuum correction retained or not requested.
         std::vector<StageCost> costs;
         Real seconds = 0.0;
         // What the count of the emitting pieces' points came to (emitter_points.hpp).

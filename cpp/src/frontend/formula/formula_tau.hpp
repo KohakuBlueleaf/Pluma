@@ -194,7 +194,8 @@ namespace bolt {
         };
 
         // The lines of a cell's elements, each with the two ends of its gaps, so that some elements can have more of
-        // them while the lines of the others stand and are only weighed again (docs/implementation.md 5.5 H).
+        // them while the lines of the others stand and are only weighed again (docs/implementation/unified_cell.md 5.5
+        // H).
         class KeptLines {
         public:
             KeptLines();

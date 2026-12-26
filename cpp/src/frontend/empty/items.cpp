@@ -265,14 +265,13 @@ namespace bolt {
                 Real cos_half_, solid_;
             };
 
-            // The sky as a regular lattice of parallel pencils (docs/implementation.md 4.1, 6.6): 2 d^2
-            // directions over the sphere, equal in solid angle (d bands equal in z, 2 d equal azimuths,
-            // each node 2 pi / d^2). A node stands for its own DOMAIN, and what it carries are the
-            // EXACT moments of that domain: its solid angle Omega and the integral of the direction
-            // vector m = integral of omega dOmega, in closed form in the lattice's own parameters
-            // (z from z_b to z_t, azimuth from phi_0 to phi_1: m_z = (phi_1 - phi_0) (z_t^2 - z_b^2) / 2,
-            // m_x = R (sin phi_1 - sin phi_0), m_y = R (cos phi_0 - cos phi_1), R = integral of
-            // sqrt(1 - z^2) dz over [z_b, z_t]). The node's pencil has the direction m / |m| (its lines
+            // The sky as a regular lattice of parallel pencils (docs/implementation/empty_space.md 4.1, solve.md 6.6):
+            // 2 d^2 directions over the sphere, equal in solid angle (d bands equal in z, 2 d equal azimuths, each node
+            // 2 pi / d^2). A node stands for its own DOMAIN, and what it carries are the EXACT moments of that domain:
+            // its solid angle Omega and the integral of the direction vector m = integral of omega dOmega, in closed
+            // form in the lattice's own parameters (z from z_b to z_t, azimuth from phi_0 to phi_1: m_z = (phi_1 -
+            // phi_0) (z_t^2 - z_b^2) / 2, m_x = R (sin phi_1 - sin phi_0), m_y = R (cos phi_0 - cos phi_1), R =
+            // integral of sqrt(1 - z^2) dz over [z_b, z_t]). The node's pencil has the direction m / |m| (its lines
             // travel along the reverse) and the strength L |m|, L the sky's mean over the node (the
             // 4 x 4 midpoints of the node's own parameters): the irradiance on ANY plane of normal n
             // that the domain does not cross is L n . m, exact, where the strength L Omega with the

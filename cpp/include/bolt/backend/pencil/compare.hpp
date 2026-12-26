@@ -1,4 +1,4 @@
-// The identity of the two realisations (docs/implementation.md 7.2, 9): the map by
+// The identity of the two realisations (docs/implementation/read.md 7.2, checks.md 9): the map by
 // raster against the map by lines on the same lattice.
 #pragma once
 

@@ -1,13 +1,13 @@
-// The bench of the read's forms (docs/implementation.md 9): ONE frame is built and solved once, and the read is
+// The bench of the read's forms (docs/implementation/checks.md 9): ONE frame is built and solved once, and the read is
 // made on it many times, one setting each, so that the differences between the pictures are the read's alone.
 // Usage: read_bench [--numerics=FILE] SCENE WIDTH HEIGHT ref=SETTING list=SETTING;SETTING;... [box=x0,y0,x1,y1]
 //                   [the frame's keys and the read's common keys, as read_scene]
-//   ref=SETTING   the reference setting, read first (for example gather=lines,lat=4,reps=64 or gform=point,gk=32);
+//   ref=SETTING   the reference setting, read first (for example gather=lines,lat=4,reps=64);
 //                 printed with the table
 //   list=...      the settings to be tested, separated by `;` (quote the list in a shell)
 //   box=...       a region of the picture in pixels, x0 and y0 included, x1 and y1 excluded: the table is of it
 //                 only (a wall above an object, a penumbra); the pictures are whole
-// A SETTING is a comma list of read keys (`gform=share,gk=4`); the other keys of the command line are common to
+// A SETTING is a comma list of read keys (`g=4,reps=4`); the other keys of the command line are common to
 // all settings (they are the base the setting is put on). A key of the frame (the scene's cut, the lamp end, the
 // builder, the walks' counts) is one value for the whole run and is refused in a setting. The keys, their
 // defaults and the refusals are read_scene's (apps/common/read_keys.hpp). Only the read by look-up is benched.
@@ -29,7 +29,7 @@
 
 #include "bolt/backend/frame/cost.hpp"
 #include "bolt/backend/pencil/lookup.hpp"
-#include "bolt/backend/read/camera_read.hpp"
+#include "bolt/backend/read/camera/camera_read.hpp"
 #include "bolt/backend/read/reader.hpp"
 #include "bolt/core/numerics.hpp"
 #include "bolt/io/npy.hpp"
@@ -52,22 +52,18 @@ namespace {
     // the pixels), by the classes of the cost table's read rows.
     struct Made {
         std::vector<Real> mean;
-        long long segments_space = 0, segments_pixel = 0;
-        long long raster_space = 0, raster_pixel = 0;
-        long long lookups_space = 0, lookups_pixel = 0;
+        long long segments = 0, raster = 0, lookups = 0;
         long long geometry = 0, multiply_adds = 0, stored = 0;
-        long long lines_space = 0, lines_pixel = 0;
+        long long lines = 0;
         Real seconds = 0.0;
-        // The forms' counts a pixel: the gather's (nodes cut, undecided, sub-lines sent, finer look-ups) and the
-        // direct term's (bins summed, cut, undecided, lines sent).
-        Real gather_form[4] = {0.0, 0.0, 0.0, 0.0}, direct_form[4] = {0.0, 0.0, 0.0, 0.0};
+        // The counts a pixel of the direct term's forms (bins summed, cut, undecided, lines sent).
+        Real direct_form[4] = {0.0, 0.0, 0.0, 0.0};
     };
 
     // The look-ups of a read's stats, as the cost table books them (a field read of an in-entry, a table or a row,
     // and a lamp map's answer).
     long long lookups_of(const ReadStats& s) {
-        return static_cast<long long>(s.reads) + s.table_reads + s.row_reads + s.map_asked +
-               s.observation_query.node_reads;
+        return static_cast<long long>(s.reads) + s.table_reads + s.map_asked;
     }
 
     // The lines of a read's stats: the lattice lines drawn at events and the connections.
@@ -130,14 +126,14 @@ namespace {
         return true;
     }
 
-    // The read of one setting on the frame: the reader, its gather, the picture.
+    // The read of one setting on the frame: the reader, the picture.
     Made make_read(const ReadFrame& rf, const ReadKeys& sk, int width, int height) {
         const ReadInputs inputs = make_read_inputs(rf, sk, false);
         const ReadOptions options = make_read_options(rf, sk);
-        say_begin("a read: the reader and the gather's build");
+        say_begin("a read: the reader");
         const auto t0 = std::chrono::steady_clock::now();
         Reader reader(rf.carrier(), inputs, options);
-        reader.build_gather(rf.camera);
+        reader.prepare();
         say_begin("a read: the picture");
         const LookupPicture pic = lookup_render(reader, rf.carrier(), rf.camera, static_cast<int>(sk.key("lat")),
                                                 static_cast<int>(sk.key("reps")),
@@ -146,23 +142,11 @@ namespace {
         m.seconds = std::chrono::duration<Real>(std::chrono::steady_clock::now() - t0).count();
         m.mean = pic.mean;
         ReadCost cost;
-        if (options.observation) {
-            cost.observation = options.observation->build_cost();
-            m.seconds += Real(cost.observation.seconds);
-        }
         cost.stats = pic.stats;
-        // Include every executed repetition, but only one camera raster and gather build.
+        // Include every executed repetition, but only one camera raster.
         cost.stats.add(pic.repeated_stats);
         print_spatial_work(stdout, cost.stats);
-        if (options.observation) {
-            std::printf("DIRECT candidates=%ld used=%ld fallback=%ld\n", cost.stats.observation_candidates,
-                        cost.stats.observation_used, cost.stats.observation_fallback);
-            const bool first_ok = report_direct_samples("PRIMARY", pic.stats, pic.lines);
-            const bool repeat_ok = report_direct_samples("REPEAT", pic.repeated_stats, pic.repeated_lines);
-            if (!pic.stats.observation_used || !first_ok || !repeat_ok)
-                throw std::runtime_error("direct read unavailable or incomplete");
-        }
-        cost.built = reader.gather_stats();
+        cost.built = reader.prepared();
         cost.primary_lines = pic.lines;
         cost.camera_tests = pic.map_counts.points_tested + pic.map_counts.face_points_tested;
         cost.pixels = static_cast<long>(width) * height;
@@ -170,20 +154,11 @@ namespace {
         m.geometry = read.geometric_total();
         m.multiply_adds = read.multiply_adds;
         m.stored = read.stored_values;
-        const ReadSegments seg = read_segments(cost);
-        m.segments_space = seg.space;
-        m.segments_pixel = seg.pixel;
-        m.raster_space = cost.built.gather_raster_cells;
-        m.raster_pixel = pic.map_counts.points_tested;
-        m.lookups_space = lookups_of(cost.built);
-        m.lookups_pixel = lookups_of(cost.stats);
-        m.lines_space = lines_of(cost.built);
-        m.lines_pixel = static_cast<long long>(pic.lines) + lines_of(cost.stats);
+        m.segments = read_segments(cost).total();
+        m.raster = pic.map_counts.points_tested;
+        m.lookups = lookups_of(cost.stats);
+        m.lines = static_cast<long long>(pic.lines) + lines_of(cost.stats);
         const Accum pixels = static_cast<Accum>(cost.pixels);
-        m.gather_form[0] = cost.stats.gather_cut / pixels;
-        m.gather_form[1] = cost.stats.gather_undecided / pixels;
-        m.gather_form[2] = cost.stats.gather_sub_lines / pixels;
-        m.gather_form[3] = cost.stats.gather_fine_lookups / pixels;
         const DirectCounts d = reader.direct_counts();
         m.direct_form[0] = d.summed / pixels;
         m.direct_form[1] = d.cut / pixels;
@@ -353,9 +328,8 @@ static int program_main(int argc, char** argv) {
         setting_keys_list.push_back(sk);
     }
     // The reference and all actual settings, not an unused base reader,
-    // determine the common frame. Different readers can share the same default order.
+    // determine the common frame.
     bool flight = ref_keys.word("reader") == "flight";
-    bool retain = ref_keys.word("reader") == "direct";
     for (const auto& sk : setting_keys_list) {
         if (sk.word("gather") == "split" && sk.key("leaves") > 0 &&
             (ref_keys.word("gather") != "split" || ref_keys.key("leaves") != sk.key("leaves"))) {
@@ -363,12 +337,6 @@ static int program_main(int argc, char** argv) {
             return 2;
         }
         flight = flight || sk.word("reader") == "flight";
-        retain = retain || sk.word("reader") == "direct";
-        if (sk.key("order") != ref_keys.key("order")) {
-            std::fprintf(stderr, "different reader defaults require a shared order (direct=%ld, otherwise %ld)\n",
-                         direct_order, rank_order);
-            return 2;
-        }
     }
     report_read_selection(ref_keys);
     for (const auto& sk : setting_keys_list) {
@@ -385,7 +353,7 @@ static int program_main(int argc, char** argv) {
     // The one frame.
     say_begin("read_bench: the one frame");
     ReadFrame rf;
-    build_read_frame(rf, name, width, height, ref_keys, retain, flight);
+    build_read_frame(rf, name, width, height, ref_keys, flight);
     std::printf("bench: one frame (%.1f s), %zu settings, region %d,%d,%d,%d of %d x %d; reference: %s\n",
                 rf.frame_seconds, settings.size(), box.x0, box.y0, box.x1, box.y1, width, height, ref_text.c_str());
 
@@ -397,28 +365,23 @@ static int program_main(int argc, char** argv) {
         print_toy_measured(name, rf.scene->camera, ref.mean);
     }
     write_npy(files + "_ref.npy", ref.mean, shape);
-    std::printf("reference read: %.1f s; segments SPACE %lld PIXEL %lld\n", ref.seconds, ref.segments_space,
-                ref.segments_pixel);
+    std::printf("reference read: %.1f s; segments %lld\n", ref.seconds, ref.segments);
 
     char head[512];
-    std::snprintf(head, sizeof head,
-                  "%-3s %-9s %-9s %-9s %-9s %14s %14s %14s %14s %14s %14s %14s %14s %14s %14s %14s %9s  %s  %s", "no",
-                  "mean-ratio", "rms", "rms-low4", "worst-low4", "segments SP", "segments PX", "raster SP", "raster PX",
-                  "look-ups SP", "look-ups PX", "lines SP", "lines PX", "geometry", "mult-adds", "stored", "read s",
-                  "gather cut/undec/sub-lines/fine a px; direct summed/cut/undec/lines a px", "setting");
+    std::snprintf(head, sizeof head, "%-3s %-9s %-9s %-9s %-9s %14s %14s %14s %14s %14s %14s %14s %9s  %s  %s", "no",
+                  "mean-ratio", "rms", "rms-low4", "worst-low4", "segments", "raster", "look-ups", "lines", "geometry",
+                  "mult-adds", "stored", "read s", "direct summed/cut/undec/lines a px", "setting");
     std::vector<std::string> table;
     table.push_back(head);
     const auto row = [&](const char* number, const Errors& e, const Made& m, const std::string& text) {
         char line[768];
         std::snprintf(line, sizeof line,
-                      "%-3s %-9.5f %-9.3e %-9.3e %-9.3e %14lld %14lld %14lld %14lld %14lld %14lld %14lld %14lld %14lld "
+                      "%-3s %-9.5f %-9.3e %-9.3e %-9.3e %14lld %14lld %14lld %14lld %14lld "
                       "%14lld %14lld %9.2f  "
-                      "%.2f/%.2f/%.2f/%.2f; %.2f/%.2f/%.2f/%.2f  %s",
-                      number, e.mean_ratio, e.rms, e.rms_low, e.worst_low, m.segments_space, m.segments_pixel,
-                      m.raster_space, m.raster_pixel, m.lookups_space, m.lookups_pixel, m.lines_space, m.lines_pixel,
-                      m.geometry, m.multiply_adds, m.stored, m.seconds, m.gather_form[0], m.gather_form[1],
-                      m.gather_form[2], m.gather_form[3], m.direct_form[0], m.direct_form[1], m.direct_form[2],
-                      m.direct_form[3], text.c_str());
+                      "%.2f/%.2f/%.2f/%.2f  %s",
+                      number, e.mean_ratio, e.rms, e.rms_low, e.worst_low, m.segments, m.raster, m.lookups, m.lines,
+                      m.geometry, m.multiply_adds, m.stored, m.seconds, m.direct_form[0], m.direct_form[1],
+                      m.direct_form[2], m.direct_form[3], text.c_str());
         table.push_back(line);
     };
     Errors zero;
@@ -448,13 +411,13 @@ static int program_main(int argc, char** argv) {
     say_begin("read_bench: the table");
     print_toy_expected(name);
     // The table: printed and written. Errors are on the sum of the channels in the region; the costs are the
-    // read's SPACE and PIXEL counts (docs/implementation.md 6, the read's rows), the gather's build in SPACE.
+    // read's counts (docs/implementation/solve.md 6, the read's rows).
     std::printf("TABLE of the error against cost (region %d,%d,%d,%d; reference %s)\n", box.x0, box.y0, box.x1, box.y1,
                 ref_text.c_str());
     std::ofstream file(files + "_table.txt");
     file << "region " << box.x0 << "," << box.y0 << "," << box.x1 << "," << box.y1 << " of " << width << "x" << height
          << "; reference: " << ref_text << "; solve=" << ref_keys.word("solve") << " order=" << ref_keys.key("order")
-         << " order_source=" << (base.given("order") ? "explicit" : "reader_default") << "\n";
+         << " order_source=" << (base.given("order") ? "explicit" : "default") << "\n";
     for (const std::string& line : table) {
         std::printf("%s\n", line.c_str());
         file << line << "\n";

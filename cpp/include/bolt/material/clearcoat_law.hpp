@@ -1,4 +1,4 @@
-// A material's clear coat (docs/implementation.md 13.6): the numbers the scene's material
+// A material's clear coat (docs/implementation/materials.md 13.6): the numbers the scene's material
 // carries; the law is material/clearcoat.hpp's.
 #pragma once
 

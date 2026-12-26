@@ -1,5 +1,5 @@
-// The ray share of a line that leaves a cell through an out-entry (docs/implementation.md 5.2,
-// 6.6): every beam is carried by the field and by rays at once; at an exit (1 - r) of the
+// The ray share of a line that leaves a cell through an out-entry (docs/implementation/unified_cell.md 5.2,
+// solve.md 6.6): every beam is carried by the field and by rays at once; at an exit (1 - r) of the
 // line's weight is laid on the out-entry (the field part) and r goes on as the line (the ray
 // part). ray_share is the ONE function that decides r; every walk (the builder, the lamp end,
 // the entry relation, the tally's label) asks it.

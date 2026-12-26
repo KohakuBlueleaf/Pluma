@@ -1,4 +1,4 @@
-// The source of a unified cell (docs/implementation.md 5.1): its emitters' light, in
+// The source of a unified cell (docs/implementation/unified_cell.md 5.1): its emitters' light, in
 // both forms. Emission is only here and in the answers' EMIT; no operator creates
 // light.
 #pragma once
@@ -57,7 +57,7 @@ namespace bolt {
         Real radiance = 0;
     };
 
-    // A part of a source whose lines are a PENCIL (docs/implementation.md 7.2): one origin (a
+    // A part of a source whose lines are a PENCIL (docs/implementation/read.md 7.2): one origin (a
     // point or a spot) or one direction (a directional light), its lines laid on a regular
     // lattice that the back end may take the first segments of as one map. In the cell's
     // frame: SPHERE lines from `origin` in every direction; CONE lines from `origin` within
@@ -81,7 +81,7 @@ namespace bolt {
         // The angular width (radians) the pencil's direction stands for, PARALLEL: the node of a
         // lattice of directions it is the centre of (the square root of its solid angle). 0: a
         // true direction (a sun, a delta light): its shadow edge is hard in truth. The read turns
-        // the pencil's hard edge into the ramp of that width (docs/implementation.md 7.2).
+        // the pencil's hard edge into the ramp of that width (docs/implementation/read.md 7.2).
         Real width = 0.0;
         // The spacing (a length) of the lattice of points on an emitter that this point is one of
         // (SPHERE, CONE, HEMISPHERE): the width of the emitter it stands for. 0: a true point.
@@ -96,7 +96,7 @@ namespace bolt {
     // The pencils of one emitting piece (HEMISPHERE points on a subdivision of its edges): the
     // range of `Source::pencils` they fill and a generator of the same points at any count p of
     // the edge subdivision. The count is the back end's to set from what the piece's own pilot
-    // sees (docs/implementation.md 7.2); the declaration gives the least. Local to the cell.
+    // sees (docs/implementation/read.md 7.2); the declaration gives the least. Local to the cell.
     struct EmitterGroup {
         std::size_t first = 0, count = 0;
         Real longest = 0.0;
@@ -163,7 +163,7 @@ namespace bolt {
         // The sources that are the boundary value of the empty space (an environment: the
         // object beyond the face at infinity), as ONE function: the radiance a line that leaves
         // the scene along the unit direction d finds. Declared by the empty space when all its
-        // sources are such. Its field form is the empty space's table's (docs/implementation.md
+        // sources are such. Its field form is the empty space's table's (docs/implementation/empty_space.md
         // 4, 4.1): the flux a sky of radiance L(q) sends into the in-entry i of an exposed side
         // is L(q) nu(i) sink(rev(i)); the lamp side lays it there when the cell's source is
         // carried by the field, and draws no line for it.
@@ -184,8 +184,6 @@ namespace bolt {
         std::vector<SourcePencil> unmapped;
         // The emitting pieces whose points are the pencils (in the order of the ranges).
         std::vector<EmitterGroup> emitter_groups;
-        // Whether points can be taken of all its surfaces that emit.
-        bool gives_points() const { return !emitter_groups.empty(); }
         std::function<Line(int k, int of, Vec2 u, Vec2 v)> emit_rest;
         Colour rest_power{};
         // A part of the light is emitted in the cell's VOLUME (a medium that emits): it is in `emit` and in

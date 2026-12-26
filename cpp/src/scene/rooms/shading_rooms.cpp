@@ -1,4 +1,4 @@
-// The scenes of shading normals and of a ball of one material held on its own (docs/implementation.md 13.4).
+// The scenes of shading normals and of a ball of one material held on its own (docs/implementation/materials.md 13.4).
 #include "bolt/scene/scenes.hpp"
 #include "bolt/material/dielectric.hpp"
 #include "bolt/material/gltf.hpp"

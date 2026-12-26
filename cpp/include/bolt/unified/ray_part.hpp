@@ -1,4 +1,4 @@
-// The ray part of a unified cell (docs/implementation.md 5.1): what the operator does
+// The ray part of a unified cell (docs/implementation/unified_cell.md 5.1): what the operator does
 // to one line, as four callables. Everything here is in the cell's own frame. Every
 // weight, value and radiance an answer gives is proportional to the weight of the line
 // it answers (the operator is linear); channels are independent.
@@ -339,12 +339,10 @@ namespace bolt {
         LineSegment leaving;
     };
 
-    // The field-law line of an event, as a density over directions (docs/implementation.md 7.1,
-    // the read's gather): `value` is the density with which the line draws a direction (per unit
-    // solid angle) times the weight the line carries there, a channel each, per unit weight of the
-    // arriving line, so that `value` x dOmega summed over the directions is the mass the field-law
-    // line stands for. `known` is false where the cell cannot say (the answer is then not a
-    // density the read may use; the read takes the cell's lines instead: no refusal).
+    // The field-law line of an event, as a density over directions: `value` is the density with which the
+    // line draws a direction (per unit solid angle) times the weight the line carries there, a channel each,
+    // per unit weight of the arriving line, so that `value` x dOmega summed over the directions is the mass
+    // the field-law line stands for. `known` is false where the cell cannot say.
     struct LawDensity {
         bool known = false;
         Colour value{};
@@ -361,32 +359,6 @@ namespace bolt {
         Handle handle;
         // Additional traversals used to construct this draw, including failed attempts.
         int geometry_probes = 0;
-    };
-
-    // The boxes of a medium as gather nodes (formulation 9.5, 9.3.1): by box its centre (the cell's frame) and the
-    // index of its arriving state in the cell's product `arrival_field` (the unknown the rows of the box's in-scatter
-    // name); `isotropic` the phase function is isotropic, one state a box, holding the MEAN incident radiance (the
-    // read stores it by a gather at the centre); `albedo` the medium's. Empty: the cell holds no medium.
-    struct MediumBoxes {
-        std::vector<Vec3> centre;
-        std::vector<int> first;
-        // By box the number of its arriving states (1 for an isotropic phase function, else the squares of the
-        // sphere): the unknowns `first[b]` ... `first[b] + states[b] - 1` of the product are the box's.
-        std::vector<int> states;
-        bool isotropic = false;
-        Colour albedo{};
-    };
-
-    // A bound of the density of one public ray slot's law (RayPart::line_density_bound).
-    struct LineDensityBound {
-        // An upper bound, over every direction, of the density `line_kernel(handle, i, .)` returns: per unit
-        // solid angle, the whole continuous law's with the law's own mixing probabilities; not a value, not
-        // the probability of a stored direction, not divided by the slots.
-        Real upper = 0.0;
-        // How many public slots of this event hold that one complete lobe: 1 for a slot of its own, L for
-        // the L slots a lobe was expanded into (each holds 1/L of it). The slots of one lobe give the same
-        // bound and the same count.
-        int slots = 0;
     };
 
     // A patch of a side held by direction squares that a line of light falls on (Answer::patch), its area, and the
@@ -454,18 +426,14 @@ namespace bolt {
         std::function<LeavingDraw(const Unknown& unknown, int i, int n, Vec2 u)> leaving;
 
         // The density of the event's field-law line (the line `line(handle, n, u)` with n the
-        // number of lines the answer gave) toward a unit direction (the cell's frame): the
-        // question the gather of the read puts at an integrating event. Empty: the cell cannot say.
+        // number of lines the answer gave) toward a unit direction (the cell's frame):
+        // what the check of a surface point's certificate holds an event against. Empty: the cell cannot say.
         std::function<LawDensity(const Handle&, Vec3)> density;
 
-        // A medium's boxes (see MediumBoxes), and the handle of a collision at a point (the cell's frame) of a line
-        // along a direction: what a gather at a box asks of the cell (the kernel toward a source). Empty: no medium.
-        std::function<MediumBoxes()> medium_boxes;
-        std::function<Handle(Vec3, Vec3)> collision_handle;
-        // The medium's in-scatter along a straight segment (the cell's frame: origin, unit direction, length) as the
-        // row an answer would write for a line of weight `weight` that crosses it (the weights of the arriving states
-        // of the boxes crossed, the phase function toward the line included). Empty: no medium.
-        std::function<void(Vec3, Vec3, Real, Colour, Receiver&)> medium_row;
+        // Whether the cell holds a medium that scatters, so that a line can have an event at any point of it: a
+        // lamp's direct hits and its connections are not shared out there. Asked once the cell is made on its
+        // entries. Empty: it holds none.
+        std::function<bool()> holds_medium;
 
         // The continuous response represented by public ray slot i (0 <= i < answer.lines)
         // toward a point or direction in the cell frame. Empty or nullopt: this entire
@@ -475,11 +443,6 @@ namespace bolt {
         // density is the underlying law's solid-angle PDF, not a stored draw weight
         // or the probability mass of a quadrature node.
         std::function<std::optional<KernelValue>(const Handle&, int i, const Toward&)> line_kernel;
-        // Optional, beside line_kernel: a conservative bound of slot i's density (LineDensityBound), fixed by
-        // (handle, i) alone: never by a direction asked nor by what a line met. Empty or nullopt: the cell
-        // proves none and nothing is assumed. Rounded to the safe side (never below the true supremum) in
-        // either real type.
-        std::function<std::optional<LineDensityBound>(const Handle&, int i)> line_density_bound;
 
         // A cell with no ray part is legal (it has no edges): `answer` is empty then.
         bool present() const { return static_cast<bool>(answer); }

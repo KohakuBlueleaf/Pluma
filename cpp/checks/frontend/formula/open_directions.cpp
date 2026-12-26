@@ -1,5 +1,5 @@
 // The joining of arriving light across the patches of a sheet of squares, some of whose states are open
-// (docs/implementation.md 6, "What the solve hands to Flight"): away from an open patch the value is that of a sheet
+// (docs/implementation/readers.md 7.1, "What the solve hands to Flight"): away from an open patch the value is that of a sheet
 // without one, to the bit; what stands in an open state moves nothing; the value has no step at a border of patches,
 // open ones beside it or not; a state open in one direction takes nothing from the others; and in the middle of a wide
 // open field the query says no.
@@ -15,7 +15,7 @@
 #include "bolt/backend/assembly/assemble.hpp"
 #include "bolt/core/numerics.hpp"
 #include "bolt/core/squares.hpp"
-#include "bolt/frontend/triangles/ownership.hpp"
+#include "bolt/frontend/triangles/pieces/ownership.hpp"
 #include "bolt/frontend/triangles/scene_unified.hpp"
 #include "bolt/scene/types.hpp"
 

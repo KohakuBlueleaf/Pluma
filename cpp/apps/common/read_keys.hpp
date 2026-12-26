@@ -1,4 +1,4 @@
-// The keys of the read programs (docs/implementation.md 9): the table of keys with their defaults (the one list
+// The keys of the read programs (docs/implementation/checks.md 9): the table of keys with their defaults (the one list
 // the parser, the refusal of an unknown key, the usage and the printed keys read), the parsing of `key=value`
 // arguments and the refusals. Header only: every program is built twice (one real type each) from its own source.
 #pragma once
@@ -34,24 +34,16 @@ namespace bolt::setup {
         return std::to_string(v);
     }
 
-    // The word of a gather form (the key gform), in the order of the enumeration.
-    inline const char* gather_form_name(GatherForm f) {
-        return f == GatherForm::SHARE    ? "share"
-               : f == GatherForm::LEVELS ? "levels"
-               : f == GatherForm::LINES  ? "lines"
-                                         : "point";
-    }
-
     inline std::string text_of_real(Real v) {
         char buffer[32];
         std::snprintf(buffer, sizeof buffer, "%g", v);
         return buffer;
     }
 
-    inline constexpr long rank_order = 2, direct_order = 0;
+    inline constexpr long default_order = 2;
 
-    // Resolve defaults on the complete setting, not on the shared frame. An explicit legacy recipe
-    // without a reader still selects the original lookup, including its projected split default.
+    // Resolve defaults on the complete setting, not on the shared frame. Where the keys of the
+    // rank read are given without a reader they select it, with its projected split default.
     inline std::vector<KeyInfo> key_table(const std::map<std::string, std::string>& given) {
         const FieldBuildCounts build{};
         const KindChoice kind{};
@@ -59,27 +51,25 @@ namespace bolt::setup {
         const EmitterPointCounts emitter{};
         const ReadOptions reader{};
         const bool lookup = !given.contains("read") || given.at("read") == "lookup";
-        const bool raster = given.contains("gk") || given.contains("gr") || given.contains("gm") ||
-                            given.contains("gform") || given.contains("gdetect") || given.contains("nodes");
         // Quality controls must not change the observation strategy.
-        const bool legacy =
-            !lookup || raster || given.contains("push") || given.contains("gather") || given.contains("leaves");
-        const std::string default_reader = legacy ? "rank" : "flight";
+        const bool by_rank = !lookup || given.contains("push") || given.contains("gather") || given.contains("leaves");
+        const std::string default_reader = by_rank ? "rank" : "flight";
         const std::string selection = given.contains("reader") ? given.at("reader") : default_reader;
         const bool field = selection == "field";
         const bool ray_rule =
             selection == "ray" || selection == "hybrid" || selection == "flight" || selection == "quill";
         const long default_push = lookup && !field ? reader.push : 0;
         const long push = given.contains("push") ? std::atol(given.at("push").c_str()) : default_push;
-        std::string default_gather = "raster";
+        // (Where nothing is expanded, an event with no row takes its field part by the shifted grid.)
+        std::string default_gather = "lines";
         if (ray_rule) {
             default_gather = "split";
-        } else if (lookup && push > 0 && !raster) {
+        } else if (lookup && push > 0) {
             default_gather = push == 1 && !given.contains("reader") ? "split" : "rank";
         }
         const std::string gather = given.contains("gather") ? given.at("gather") : default_gather;
         const bool split = lookup && push > 0 && gather == "split";
-        const bool rank = lookup && push > 0 && (gather == "rank" || gather == "shared");
+        const bool rank = lookup && push > 0 && gather == "rank";
         const bool angular = lookup && push > 0 && gather == "angular";
         const bool shortcuts = !given.contains("shortcuts") || given.at("shortcuts") != "0";
         return {
@@ -89,7 +79,8 @@ namespace bolt::setup {
             {"solve", 'w', "standard", "standard | compressed: field iteration"},
             {"reader", 'w', default_reader,
              "flight | hybrid | ray | field: observations of one solution (read=lookup); quill: render_gaze by=fused "
-             "alone; rank | direct: legacy readers"},
+             "alone; rank: g squared shifted points of a "
+             "rank-one lattice over the hemisphere"},
             {"chart", 'i', "1",
              "surface reconstruction of the readers field and hybrid: 1 enabled, 0 raw; flight takes 1 only"},
             {"spatial", 'i', text_of(reader.spatial), "reader=field only: 1 spatial reconstruction, 0 raw event row"},
@@ -99,29 +90,14 @@ namespace bolt::setup {
              "the read's expansion count: the pixel's weight goes through K integrating events before a solved value "
              "is read (read=lookup; 0 the row of the camera's own event)"},
             {"gather", 'w', default_gather,
-             "split | shared | raster | lines | rank | angular: field part of a camera event (shared: indirect "
-             "observations "
-             "at sparse sites, push=1; raster: fixed frame directions; lines: shifted g x g grid in the cell's "
+             "split | lines | rank | angular: field part of a camera event (lines: shifted g x g grid in the cell's "
              "sample square; rank: g squared shifted rank-one points carried as lines)"},
-            {"spacing", 'i', text_of(reader.spacing), "shared only: site spacing on the camera lattice"},
-            {"lobes", 'i', split ? "1" : text_of(reader.lobes), "split or shared: lobe count (0: all)"},
+            {"lobes", 'i', split ? "1" : text_of(reader.lobes), "split only: lobe count (0: all)"},
             {"shell", 'i',
              selection == "flight" ? "1"
              : ray_rule            ? "2"
                                    : text_of(reader.shell),
              "split only: maximum inverse shell survival weight (1: trace all)"},
-            {"exchange", 'i', "0", "shared only: conditional exchange of distant indirect contributions"},
-            {"gform", 'w', gather_form_name(reader.gather_form),
-             "point | share | levels | lines: the form of the gather's sum over the direction nodes (point: a node "
-             "stands for the value along its centre; share: a node cut by one edge takes the share of its solid angle "
-             "on each side; levels: a cut node is replaced by its four children of the lattice of twice the side; "
-             "lines: a cut node sends gm x gm lines inside its solid angle); applies at the pixel's own point "
-             "(nodes=0)"},
-            {"gdetect", 'w', reader.gather_detect == GatherDetect::VALUE ? "value" : "map",
-             "map | value: how levels and lines find a node cut (map: the node's raster, the first fragment beyond the "
-             "point and its neighbours' are not one surface; value: the node differs from a neighbouring node by more "
-             "than e times the gathered sum)"},
-            {"gm", 'i', text_of(reader.gather_m), "the form lines: gm x gm regular lines inside a cut node"},
             {"dform", 'w', direct_form_name(reader.direct.form),
              "point | ramp | share | march | lines: the form of an area lamp's direct term at a pushed event (point: "
              "each bin by its centre's map; ramp: the edge ramp; share: the bin's exposed share by the edge's "
@@ -135,14 +111,8 @@ namespace bolt::setup {
             {"me", 'i', text_of(reader.max_read_events),
              "the most events a path of the read has, from the camera's event (0: none of its own, the scene's bound "
              "`events`); the solve is not touched"},
-            {"gk", 'i', text_of(reader.gather_k),
-             "the lattice of directions: N x N nodes on each face of the direction cube (96 nodes at 4)"},
-            {"gr", 'i', "0", "the raster's cells a side (0: the footprint of the median pixel, 64 to 256)"},
             {"leaves", 'i', split && !ray_rule ? "1024" : "0",
              "split or angular: projected support budget, 0 disables projection"},
-            {"nodes", 'i', "0",
-             "the points the gather is evaluated at: 0 every pixel's own point; M >= 2 a lattice of M x M points on a "
-             "visible patch interpolated to the pixels"},
             {"patch", 'i', "16", "the split of a visible patch's per-patch list (0: none)"},
             {"edge", 'i', "1", "0 | 1: the reader's edge handling of the patches"},
             {"recon", 'i', "1",
@@ -165,7 +135,7 @@ namespace bolt::setup {
              split  ? "2"
              : rank ? "8"
                     : text_of(reader.g),
-             "the lattice side at an event or a shared site"},
+             "the lattice side at an event"},
             {"gd", 'i', ray_rule ? "1" : text_of(reader.g_direct),
              "the lattice of points a source; of a sky with a sun, the sun's"},
             {"gs", 'i', text_of(reader.g_direct_surface),
@@ -246,9 +216,8 @@ namespace bolt::setup {
             {"bfine", 'i', "0",
              "with breport: the points along the polar angle of the fine quadrature of the law's integral printed "
              "beside each lobe's budget (0: none; 512: about a second an arrival)"},
-            {"order", 'i', text_of(selection == "direct" ? direct_order : rank_order),
-             "correction order (direct=" + text_of(direct_order) + ", otherwise " + text_of(rank_order) +
-                 "); give a shared order in read_bench when defaults differ"},
+            {"order", 'i', text_of(default_order),
+             "the first-moment corrections after the first solve, each a solve more (0: none)"},
             {"tent", 'i', "1", "1: the direction tent of the formula kind"},
             {"handon", 'w', "none",
              "none | bound | point: what the exits' hand-on weight is multiplied by, in the builder and the solve "
@@ -342,9 +311,8 @@ namespace bolt::setup {
     }
 
     // The keys that have no effect with read=lines, and the one with read=lookup.
-    inline const char* const DEAD_WITH_LINES[] = {"push",    "arrival", "recon", "lat",     "reps", "cammap",
-                                                  "compare", "gather",  "gform", "gdetect", "gm",   "dform",
-                                                  "dm",      "dq",      "gk",    "gr",      "nodes"};
+    inline const char* const DEAD_WITH_LINES[] = {"push",    "arrival", "recon", "lat", "reps", "cammap",
+                                                  "compare", "gather",  "dform", "dm",  "dq"};
     inline const char* const DEAD_WITH_LOOKUP[] = {"samples"};
 
     // (the scene by name is bolt::load_scene, scene/named_scenes.hpp: one function for every program)
@@ -377,12 +345,9 @@ namespace bolt::setup {
         std::string effective(int events, int steps, std::uint64_t stream) const {
             std::string out;
             for (const KeyInfo& k : table) {
-                const bool shared_only =
-                    k.name == "spacing" || (k.name == "lobes" && word("gather") != "split") || k.name == "exchange";
                 if ((k.name == "nk" && !key("nk")) || (k.name == "spatial" && word("reader") != "field") ||
                     (k.name == "gather" && word("reader") == "field") ||
-                    (k.name == "shell" && word("gather") != "split") || result_free(k.name) ||
-                    (shared_only && word("gather") != "shared")) {
+                    ((k.name == "shell" || k.name == "lobes") && word("gather") != "split") || result_free(k.name)) {
                     continue;
                 }
                 std::string v = keys.count(k.name) ? keys.at(k.name) : k.value;
@@ -406,7 +371,7 @@ namespace bolt::setup {
 
     inline void report_read_selection(const ReadKeys& k) {
         std::printf("SETTINGS solve=%s reader=%s order=%ld order_source=%s", k.word("solve").c_str(),
-                    k.word("reader").c_str(), k.key("order"), k.given("order") ? "explicit" : "reader_default");
+                    k.word("reader").c_str(), k.key("order"), k.given("order") ? "explicit" : "default");
         if (k.word("reader") == "field") {
             std::printf(" push=%ld spatial=%ld reps=%ld", k.key("push"), k.key("spatial"), k.key("reps"));
         } else if (k.word("read") == "lookup") {
@@ -414,8 +379,6 @@ namespace bolt::setup {
                         k.key("g"), k.key("reps"), k.key("gd"));
             if (k.word("gather") == "split") {
                 std::printf(" leaves=%ld lobes=%ld shell=%ld", k.key("leaves"), k.key("lobes"), k.key("shell"));
-            } else if (k.word("gather") == "shared") {
-                std::printf(" spacing=%ld lobes=%ld exchange=%ld", k.key("spacing"), k.key("lobes"), k.key("exchange"));
             }
         }
         std::printf("\n");
@@ -473,8 +436,8 @@ namespace bolt::setup {
                           share = rk.word("share"), gather = rk.word("gather");
         const std::string reader = rk.word("reader");
         const bool ray_rule = reader == "ray" || reader == "hybrid" || reader == "flight" || reader == "quill";
-        if (!ray_rule && reader != "field" && reader != "rank" && reader != "direct") {
-            std::fprintf(err, "reader is hybrid, flight, ray, field, quill, rank or direct\n");
+        if (!ray_rule && reader != "field" && reader != "rank") {
+            std::fprintf(err, "reader is hybrid, flight, ray, field, quill or rank\n");
             return false;
         }
         if (ray_rule && (read != "lookup" || gather != "split" || rk.key("push") != 1 || rk.key("leaves") != 0)) {
@@ -495,16 +458,6 @@ namespace bolt::setup {
             std::fprintf(err, "spatial requires reader=field\n");
             return false;
         }
-        if (reader == "direct" &&
-            (read != "lookup" || gather != "rank" || rk.key("push") != 1 || rk.word("sources") == "rays")) {
-            std::fprintf(err, "reader=direct needs read=lookup gather=rank push=1 and field sources\n");
-            return false;
-        }
-        if (reader == "direct" && rk.key("order") > direct_order) {
-            std::fprintf(err, "reader=direct supports at most order=%ld; corrected source separation is unavailable\n",
-                         direct_order);
-            return false;
-        }
         if (rk.word("solve") != "standard" && rk.word("solve") != "compressed") {
             std::fprintf(err, "solve is standard or compressed\n");
             return false;
@@ -513,22 +466,20 @@ namespace bolt::setup {
             std::fprintf(err, "read=lines e=0 bypasses the solver\n");
             return false;
         }
-        if (gather != "split" && gather != "shared" && gather != "raster" && gather != "lines" && gather != "rank" &&
-            gather != "angular") {
-            std::fprintf(err, "gather is split, shared, raster, lines, rank or angular\n");
+        if (gather != "split" && gather != "lines" && gather != "rank" && gather != "angular") {
+            std::fprintf(err, "gather is split, lines, rank or angular\n");
             return false;
         }
         if (rk.given("shell") && gather != "split") {
             std::fprintf(err, "shell requires gather=split\n");
             return false;
         }
-        if ((gather == "split" || gather == "shared") && (read != "lookup" || rk.key("push") != 1)) {
-            std::fprintf(err, "split and shared require read=lookup push=1\n");
+        if (gather == "split" && (read != "lookup" || rk.key("push") != 1)) {
+            std::fprintf(err, "split requires read=lookup push=1\n");
             return false;
         }
-        if (gather != "shared" &&
-            (rk.given("spacing") || (gather != "split" && rk.given("lobes")) || rk.given("exchange"))) {
-            std::fprintf(err, "spacing and exchange require shared; lobes requires split or shared\n");
+        if (gather != "split" && rk.given("lobes")) {
+            std::fprintf(err, "lobes requires gather=split\n");
             return false;
         }
         if (gather == "angular" && (read != "lookup" || rk.key("push") < 1)) {
@@ -544,20 +495,10 @@ namespace bolt::setup {
             std::fprintf(err, "positive leaves requires split or angular push=2\n");
             return false;
         }
-        if (rk.key("nodes") < 0 || rk.key("nodes") == 1) {
-            std::fprintf(err, "nodes is 0 (every pixel's own point) or M >= 2 (an M x M lattice on each patch)\n");
-            return false;
-        }
         if ((read != "lookup" && read != "lines") || (arrival != "map" && arrival != "connect") ||
             (cammap != "raster" && cammap != "lines") || (share != "rays" && share != "field" && share != "needed")) {
             std::fprintf(err, "read is lookup or lines; arrival map or connect; cammap "
                               "raster or lines; share needed, field or rays\n");
-            return false;
-        }
-        if ((rk.word("gform") != "point" && rk.word("gform") != "share" && rk.word("gform") != "levels" &&
-             rk.word("gform") != "lines") ||
-            (rk.word("gdetect") != "map" && rk.word("gdetect") != "value") || rk.key("gm") < 1) {
-            std::fprintf(err, "gform is point, share, levels or lines; gdetect map or value; gm 1 or more\n");
             return false;
         }
         DirectForm dform_checked;
@@ -583,10 +524,7 @@ namespace bolt::setup {
             const char* name;
             long least, most;
         };
-        static const Range ranges[] = {{"gk", 1, 1000000},
-                                       {"gr", 0, 1000000},
-                                       {"push", 0, 1000},
-                                       {"nodes", 0, 1000000},
+        static const Range ranges[] = {{"push", 0, 1000},
                                        {"leaves", 0, 1000000},
                                        {"patch", 0, 1000000},
                                        {"edge", 0, 1},
@@ -624,9 +562,7 @@ namespace bolt::setup {
                                        {"diag", 0, 1},
                                        {"cost", 0, 1},
                                        {"shell", 1, 16},
-                                       {"spacing", 1, 1000},
                                        {"lobes", 0, 1000000},
-                                       {"exchange", 0, 1},
                                        {"spatial", 0, 1},
                                        {"chart", 0, 1},
                                        {"lampdraws", 0, 4096},
@@ -688,16 +624,6 @@ namespace bolt::setup {
         }
         // A key with no effect in the chosen read is refused, not accepted and ignored.
         const bool lookup = read == "lookup";
-        const bool nodes_gathered = gather == "raster" && rk.key("push") > 0;
-        for (const char* control : {"gk", "gr", "gm", "gform", "gdetect"}) {
-            if (lookup && rk.given(control) && !nodes_gathered) {
-                std::fprintf(err,
-                             "the key %s is the raster gather's (gather=raster, push 1 or more): it has no effect "
-                             "here\n",
-                             control);
-                return false;
-            }
-        }
         if (lookup && rk.given("skyn") && (rk.key("skyd") > 0 || rk.key("push") == 0)) {
             std::fprintf(err, "the key skyn has no effect here: %s\n",
                          rk.key("skyd") > 0 ? "with skyd above 0 the sky is laid as pencils, not drawn"

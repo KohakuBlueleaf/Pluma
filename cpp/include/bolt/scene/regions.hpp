@@ -1,4 +1,4 @@
-// Regions as convex polyhedra (docs/implementation.md 1.1): a region made from its
+// Regions as convex polyhedra (docs/implementation/scene.md 1.1): a region made from its
 // faces, each face's polygon its plane clipped by the other planes; and helpers for the
 // usual shapes. A box given as a box (scene/types.hpp) keeps every member it always
 // had.

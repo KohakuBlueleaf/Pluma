@@ -47,7 +47,7 @@ namespace bolt {
                         throw std::invalid_argument("pencil: a parallel pencil needs the sphere");
                     }
                     // A circular aperture has no preferred transverse axis. Stagger
-                    // successive intercepts of aligned strips (transport_binding.md).
+                    // successive intercepts of aligned strips (docs/implementation/transport_binding.md).
                     Pencil pencil = directional_pencil(d.axis, d.centre, d.radius, d.size);
                     const Real slope = (std::sqrt(Real(5)) - 1) / 2;
                     const Real c = 1 / std::sqrt(1 + slope * slope);

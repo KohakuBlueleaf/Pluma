@@ -1,5 +1,6 @@
 # backend/carry: the carrier, the rays-only walk, the table-only ray part.
 bolt_module(backend/carry bolt_unified bolt_geometry)
+bolt_folders(backend/carry turned unfound)
 
 bolt_app(backend/carry trace_handmade bolt_backend_carry bolt_frontend_handmade bolt_io)
 bolt_app(backend/carry arrangement_legal bolt_backend_carry bolt_frontend_handmade)

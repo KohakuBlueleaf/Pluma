@@ -1,4 +1,4 @@
-// The registry of the back end's named products (docs/implementation.md 6, the frame): one
+// The registry of the back end's named products (docs/implementation/solve.md 6, the frame): one
 // place where a stage puts what it made under a name and a later stage, or the read,
 // looks it up. A product is a typed value: it is asked for by name and by type, and a
 // name nobody made or a type that is not the one stored is refused by name.

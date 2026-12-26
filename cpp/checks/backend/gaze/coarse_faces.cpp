@@ -17,7 +17,7 @@
 #include "../../../apps/backend/gaze/truth_cases.hpp"
 #include "../../../src/backend/gaze/demand/entry_groups.hpp"
 #include "../../../src/backend/gaze/demand/operator_levels.hpp"
-#include "../../../src/backend/gaze/demand/telling_apart.hpp"
+#include "../../../src/backend/gaze/demand/waves/telling_apart.hpp"
 #include "bolt/frontend/group/world_tree.hpp"
 #include "bolt/backend/carry/carrier.hpp"
 #include "bolt/backend/gaze/drive.hpp"

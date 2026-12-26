@@ -1,4 +1,4 @@
-// The unified cell (docs/implementation.md 5.1): the one concrete type that every kind
+// The unified cell (docs/implementation/unified_cell.md 5.1): the one concrete type that every kind
 // of cell produces and the back end consumes. The back end sees only this: abilities,
 // placement, geometry and the operator.
 #pragma once

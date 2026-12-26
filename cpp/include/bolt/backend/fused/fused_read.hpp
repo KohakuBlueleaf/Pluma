@@ -7,7 +7,7 @@
 #include "bolt/backend/fused/lamp_maps.hpp"
 #include "bolt/backend/fused/turned_lines.hpp"
 #include "bolt/backend/gaze/gaze.hpp"
-#include "bolt/backend/read/camera_read.hpp"
+#include "bolt/backend/read/camera/camera_read.hpp"
 #include "bolt/backend/read/front/places/places.hpp"
 #include "bolt/backend/read/reader.hpp"
 

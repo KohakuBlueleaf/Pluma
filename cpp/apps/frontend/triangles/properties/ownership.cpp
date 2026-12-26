@@ -7,8 +7,8 @@
 #include <string>
 #include <vector>
 
-#include "bolt/frontend/triangles/ownership.hpp"
-#include "bolt/frontend/triangles/primitive.hpp"
+#include "bolt/frontend/triangles/pieces/ownership.hpp"
+#include "bolt/frontend/triangles/pieces/primitive.hpp"
 #include "bolt/core/keyed.hpp"
 #include "bolt/core/numerics.hpp"
 #include "bolt/scene/kit_scenes.hpp"

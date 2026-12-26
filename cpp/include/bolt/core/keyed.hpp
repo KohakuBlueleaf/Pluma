@@ -1,4 +1,4 @@
-// Random numbers keyed by what they decide (docs/implementation.md 0.6): a
+// Random numbers keyed by what they decide (docs/implementation/rules.md 0.6): a
 // counter-based generator, a pure function of its key, so two estimators that decide
 // the same thing draw the same number.
 #pragma once
@@ -40,7 +40,7 @@ namespace bolt {
     }
 
     // What a number decides: the emitter, the point on it (two), the direction (two),
-    // a line's flight (its optical depth, docs/implementation.md 13).
+    // a line's flight (its optical depth, docs/implementation/materials.md 13).
     enum Purpose : std::uint64_t {
         PURPOSE_EMITTER = 1,
         PURPOSE_EMITTER_U = 2,
@@ -49,11 +49,11 @@ namespace bolt {
         PURPOSE_DIRECTION_V = 5,
         PURPOSE_FLIGHT = 6,
         // Which technique a surface of the glTF model draws its direction by
-        // (docs/implementation.md 13).
+        // (docs/implementation/materials.md 13).
         PURPOSE_LOBE = 7,
-        // Which branch a smooth dielectric takes (docs/implementation.md 13.2).
+        // Which branch a smooth dielectric takes (docs/implementation/materials.md 13.2).
         PURPOSE_BRANCH = 8,
-        // The offset of a pencil's lattice along its two coordinates (docs/implementation.md 7.2).
+        // The offset of a pencil's lattice along its two coordinates (docs/implementation/read.md 7.2).
         PURPOSE_PENCIL_SHIFT_A = 9,
         PURPOSE_PENCIL_SHIFT_B = 10,
         // Whether the reference path continues after an event.

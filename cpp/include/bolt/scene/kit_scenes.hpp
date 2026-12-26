@@ -1,4 +1,4 @@
-// The scenes of the scene kit, made of the repository's own parts (docs/implementation.md
+// The scenes of the scene kit, made of the repository's own parts (docs/implementation/scenes.md
 // 10.1), and a glTF file given by its path.
 #pragma once
 

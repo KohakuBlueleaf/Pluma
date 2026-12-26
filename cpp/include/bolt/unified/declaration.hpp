@@ -1,4 +1,4 @@
-// The declaration of a unified cell (docs/implementation.md 5.1): which parts it gives,
+// The declaration of a unified cell (docs/implementation/unified_cell.md 5.1): which parts it gives,
 // on what premise, at what cost.
 #pragma once
 

@@ -1,4 +1,4 @@
-// The frame of a read program (docs/implementation.md 7): the scene cut into cells, assembled and solved once (or,
+// The frame of a read program (docs/implementation/read.md 7): the scene cut into cells, assembled and solved once (or,
 // with read=lines and e=0, assembled and bound for path tracing by the cells), and the read's inputs and options made
 // from the keys (read_keys.hpp). Header only: every program is built twice (one real type each) from its own source.
 #pragma once
@@ -26,7 +26,7 @@
 #include "bolt/backend/read/angular.hpp"
 #include "bolt/backend/lamp/lamp_side.hpp"
 #include "bolt/backend/lamp/turning_sheets.hpp"
-#include "bolt/backend/carry/unfound_light.hpp"
+#include "bolt/backend/carry/unfound/unfound_light.hpp"
 #include "bolt/backend/pencil/lookup.hpp"
 #include "bolt/backend/pencil/visibility_map.hpp"
 #include "bolt/backend/read/front/complement_of.hpp"
@@ -183,9 +183,9 @@ namespace bolt::setup {
         rf.effective = effective;
     }
 
-    // Builds the frame of the keys (docs/implementation.md 7): the one frame every read of a run is made on.
+    // Builds the frame of the keys (docs/implementation/read.md 7): the one frame every read of a run is made on.
     inline void build_read_frame(ReadFrame& rf, const std::string& name, int width, int height, const ReadKeys& rk,
-                                 bool retain_paths = false, bool want_flight = false) {
+                                 bool want_flight = false) {
         const auto key = [&](const char* k) { return rk.key(k); };
         const auto real = [&](const char* k) { return rk.real(k); };
         const auto word = [&](const char* k) { return rk.word(k); };
@@ -251,12 +251,10 @@ namespace bolt::setup {
             fc.solve.max_rounds = rounds;
             fc.solve.compressed = word("solve") == "compressed";
             fc.order = static_cast<int>(key("order"));
-            fc.retain_paths = retain_paths || word("reader") == "direct";
-            // The lamp end may launch a finite source by its lines, except where the light must stay a
-            // right-hand side (the paths kept for the direct read, the comparison setting, a hand-written
-            // arrangement, the lines kind, an explicit share).
-            lamp.area_first_flight = lookup && !fc.retain_paths && !arrangement && !rays && word("kind") == "formula" &&
-                                     share == ShareSetting::NEEDED;
+            // The lamp end may launch a finite source by its lines, except where the light must stay a right-hand
+            // side (the comparison setting, a hand-written arrangement, the lines kind, an explicit share).
+            lamp.area_first_flight =
+                lookup && !arrangement && !rays && word("kind") == "formula" && share == ShareSetting::NEEDED;
             fc.emitter.join = static_cast<Real>(key("ejoin")) / 100.0;
             fc.emitter.max_points = static_cast<int>(key("emax"));
             fc.emitter.pilot = rays;
@@ -398,15 +396,6 @@ namespace bolt::setup {
         return inputs;
     }
 
-    inline bool report_direct_samples(const char* group, const ReadStats& stats, long count) {
-        const auto tried = stats.observation_candidates;
-        const auto used = stats.observation_used;
-        const auto fallback = stats.observation_fallback;
-        std::printf("DIRECT_%s calls=%ld ineligible=%ld rejected=%ld used=%ld fallback=%ld\n", group, count,
-                    count - tried, tried - used, used, fallback);
-        return used <= tried && tried <= count && used + fallback == count;
-    }
-
     // The read's options from the keys on the frame's resolved walk counts and stream.
     inline ReadOptions make_read_options(const ReadFrame& rf, const ReadKeys& rk) {
         const std::string arrival = rk.word("arrival");
@@ -437,28 +426,14 @@ namespace bolt::setup {
         options.push = static_cast<int>(rk.key("push"));
         const std::string gather = rk.word("gather");
         options.gather = gather == "split"     ? GatherMode::SPLIT
-                         : gather == "shared"  ? GatherMode::SHARED
                          : gather == "angular" ? GatherMode::ANGULAR
-                         : gather == "raster"  ? GatherMode::RASTER
                          : gather == "rank"    ? GatherMode::RANK
                                                : GatherMode::LINES;
         options.shell = static_cast<int>(rk.key("shell"));
-        options.spacing = static_cast<int>(rk.key("spacing"));
-        options.exchange = rk.key("exchange") != 0;
         options.lobes = static_cast<int>(rk.key("lobes"));
-        options.gather_k = static_cast<int>(rk.key("gk"));
-        const std::string gform = rk.word("gform");
-        options.gather_form = gform == "share"    ? GatherForm::SHARE
-                              : gform == "levels" ? GatherForm::LEVELS
-                              : gform == "lines"  ? GatherForm::LINES
-                                                  : GatherForm::POINT;
-        options.gather_detect = rk.word("gdetect") == "value" ? GatherDetect::VALUE : GatherDetect::MAP;
-        options.gather_m = static_cast<int>(rk.key("gm"));
         direct_form_from_name(rk.word("dform"), &options.direct.form);
         options.direct.lines = static_cast<int>(rk.key("dm"));
         options.direct.queries = static_cast<int>(rk.key("dq"));
-        options.gather_cells = static_cast<int>(rk.key("gr"));
-        options.nodes = static_cast<int>(rk.key("nodes"));
         options.max_events = rf.events;
         options.max_read_events = static_cast<int>(rk.key("me"));
         options.max_steps = rf.steps;
@@ -466,15 +441,6 @@ namespace bolt::setup {
         options.arrival = arrival == "map" ? ArrivalMode::MAP : ArrivalMode::CONNECT;
         options.reconstruct = recon_value != 0;
         options.edge = recon_value == 2 ? Reconstruction::EdgeMode::HELD : Reconstruction::EdgeMode::EXTRAPOLATED;
-        if (reader == "direct") {
-            if (!rf.solved) {
-                throw std::invalid_argument("direct needs a retained solution");
-            }
-            options.observation = make_observation(*rf.frame);
-            if (!options.observation) {
-                throw std::runtime_error("direct observation unavailable");
-            }
-        }
         options.skip_ray_only = false;
         return options;
     }

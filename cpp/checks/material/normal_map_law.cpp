@@ -1,4 +1,4 @@
-// Check: the normal map's function (docs/implementation.md 13.7) as pure functions.
+// Check: the normal map's function (docs/implementation/materials.md 13.7) as pure functions.
 // (1) A flat map (the texel x = y = 0.5, z = 1) gives the normal before the map, bit for bit,
 //     at every scale; the texel of a chosen unit vector gives that vector in the frame
 //     (scale 1) and the vector with x and y times the scale, renormalised, otherwise; the

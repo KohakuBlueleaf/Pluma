@@ -1,5 +1,5 @@
 // Check: the light of a sun that a flat mirror turns onto a floor reaches the floor whether the mirror stands in a
-// cell of its own or in the floor's (docs/implementation.md 6.5). A sun (irradiance 3 across, 45 degrees down), a
+// cell of its own or in the floor's (docs/implementation/solve.md 6.5). A sun (irradiance 3 across, 45 degrees down), a
 // floor of albedo .1 (2 x 2, facing up), a black sheet that keeps the sun's own light off the floor, and a mirror of
 // reflectance .9 (at x = 2, facing the sun, wide enough to send its light over the whole floor): the lamp side's
 // right-hand side on the floor is the closed form rho E cos(45) A k, by cells of their own and by one cell that

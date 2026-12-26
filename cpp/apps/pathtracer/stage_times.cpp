@@ -9,7 +9,7 @@
 
 #include "bolt/frontend/triangles/guard.hpp"
 #include "bolt/frontend/triangles/make_cells.hpp"
-#include "bolt/frontend/triangles/ownership.hpp"
+#include "bolt/frontend/triangles/pieces/ownership.hpp"
 #include "bolt/core/numerics.hpp"
 #include "bolt/pathtracer/world.hpp"
 #include "bolt/scene/named_scenes.hpp"

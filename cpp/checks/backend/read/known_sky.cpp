@@ -1,4 +1,4 @@
-// What groups of neighbouring events know of the sky and of a sun, and the light they take by it (docs/implementation.md
+// What groups of neighbouring events know of the sky and of a sun, and the light they take by it (docs/implementation/readers.md
 // 7.1, "What neighbours know of the sky"). (a) The moments of the parts are their integrals, and the polygon of a square
 // holds it. (b) A floor of Lambert's law under an open even sky takes albedo x radiance, to rounding and with no line. (c)
 // Under a board that ends over its middle, and under a sky with a bright spot, level or tilted, Lambert's or rough: the

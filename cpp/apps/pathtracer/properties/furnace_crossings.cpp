@@ -1,14 +1,15 @@
-// Property: the furnace of crossings (docs/implementation.md 2, 13.5, 11). A CLOSED room whose every surface reflects
-// rho and emits the same radiance E: every camera line reads E / (1 - rho), whatever stands inside that loses nothing.
-// Variants (scene/toy_scenes.hpp, toy_furnace_crossings): (a) a perforated plate (MASK) with its back face in the plane
-// of the back wall, (b) the same plate with BLEND coverage 0.5, (c) a lossless glass block standing on the floor and a
-// second one against the side wall, (d) a glass ball with smooth normals, (e) the empty room. For each and each rho:
-// the picture's mean with its standard error against E / (1 - rho), and the worst 8 x 8 block of pixels (its mean
-// against the value, in the block's standard errors). For the glass ball also the branches dropped at smooth normals
-// (13.4), the number and the weight, and for every variant the weight the stop of the sharp chains absorbed (a cut of
-// the walk), as a share of the camera weight. Each is rendered twice, by next-event estimation (the estimator) and by
-// the walk's own form of the direct light (the emission counted wherever the walk meets it). Arguments: [WIDTH HEIGHT
-// SAMPLES [ROULETTE_FROM]] (96 54 64 0). The lines are in the form of apps/common/property_line.hpp.
+// Property: the furnace of crossings (docs/implementation/ownership.md 2, materials.md 13.5, sharp_events.md 11). A
+// CLOSED room whose every surface reflects rho and emits the same radiance E: every camera line reads E / (1 - rho),
+// whatever stands inside that loses nothing. Variants (scene/toy_scenes.hpp, toy_furnace_crossings): (a) a perforated
+// plate (MASK) with its back face in the plane of the back wall, (b) the same plate with BLEND coverage 0.5, (c) a
+// lossless glass block standing on the floor and a second one against the side wall, (d) a glass ball with smooth
+// normals, (e) the empty room. For each and each rho: the picture's mean with its standard error against E / (1 - rho),
+// and the worst 8 x 8 block of pixels (its mean against the value, in the block's standard errors). For the glass ball
+// also the branches dropped at smooth normals (13.4), the number and the weight, and for every variant the weight the
+// stop of the sharp chains absorbed (a cut of the walk), as a share of the camera weight. Each is rendered twice, by
+// next-event estimation (the estimator) and by the walk's own form of the direct light (the emission counted wherever
+// the walk meets it). Arguments: [WIDTH HEIGHT SAMPLES [ROULETTE_FROM]] (96 54 64 0). The lines are in the form of
+// apps/common/property_line.hpp.
 #include <algorithm>
 #include <cmath>
 #include <cstdio>

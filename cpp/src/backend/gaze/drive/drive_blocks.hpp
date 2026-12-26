@@ -7,7 +7,7 @@
 
 #include "bolt/backend/gaze/drive.hpp"
 #include "../demand/operator_levels.hpp"
-#include "../demand/wave_links.hpp"
+#include "../demand/waves/wave_links.hpp"
 
 namespace bolt::gaze {
 

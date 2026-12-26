@@ -1,5 +1,5 @@
 // Check: the medium of a triangle region does not exist inside the closed solids that stand in it (docs/
-// implementation.md 5.2). (1) The share of lines that cross the region without a collision, through a solid of clear
+// implementation/unified_cell.md 5.2). (1) The share of lines that cross the region without a collision, through a solid of clear
 // glass of index 1, against exp(-s x the way outside it): entering by a face and starting inside the solid; and the
 // transmittance of a segment that lies in the solid, 1. (2) The light a medium that emits gives, 4 pi x extinction x
 // emission x the volume left, and no point of it in a solid: a solid inside the region, one cut by a face, one cut by

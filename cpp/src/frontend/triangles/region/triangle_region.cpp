@@ -1,0 +1,629 @@
+#include "bolt/frontend/triangles/region/triangle_region.hpp"
+
+#include <algorithm>
+#include <array>
+#include <atomic>
+#include <cmath>
+#include <cstring>
+#include <functional>
+#include <optional>
+#include <stdexcept>
+
+#include "region_content.hpp"
+#include "region_id.hpp"
+#include "bolt/frontend/triangles/pieces/footprint.hpp"
+#include "region_emission.hpp"
+#include "region_emitters.hpp"
+#include "region_medium.hpp"
+#include "region_solids.hpp"
+#include "../surface/surface_event.hpp"
+#include "bolt/core/numerics.hpp"
+#include "bolt/geometry/region.hpp"
+#include "bolt/material/dielectric.hpp"
+#include "bolt/material/gltf.hpp"
+#include "bolt/material/medium.hpp"
+
+namespace bolt {
+
+    namespace {
+
+        using namespace detail;
+
+        // The region as unified geometry in the cell's frame: each face its rectangle (the
+        // region's own, origin and axes), its polygon, its grid by the rule of section 3
+        // (one side for the whole cell: the largest extent of any face along either of its
+        // axes over n; max(1, round(extent / side)) cells along each), its blocked set and
+        // its in-plane footprint.
+        CellGeometry region_geometry(const Region& region, Vec3 origin, int n, int K, std::vector<ConvexSet> blocked,
+                                     std::vector<ConvexSet> footprint) {
+            CellGeometry g;
+            g.K = K;
+            Real largest = 0.0;
+            for (int f = 0; f < region.face_count(); ++f) {
+                const RegionFace rf = region.face(f);
+                largest = std::max({largest, length(rf.eu), length(rf.ev)});
+            }
+            const Real side = largest / static_cast<Real>(n);
+            for (int f = 0; f < region.face_count(); ++f) {
+                const RegionFace rf = region.face(f);
+                FaceGeometry fg;
+                fg.origin = rf.origin - origin;
+                fg.eu = rf.eu;
+                fg.ev = rf.ev;
+                fg.hand = dot(cross(rf.eu, rf.ev), rf.normal) >= 0.0 ? 1 : -1;
+                fg.polygon = face_polygon_st(region, f);
+                fg.grid.nu = std::max(1, static_cast<int>(std::lround(length(rf.eu) / side)));
+                fg.grid.nv = std::max(1, static_cast<int>(std::lround(length(rf.ev) / side)));
+                fg.blocked = std::move(blocked[static_cast<std::size_t>(f)]);
+                fg.footprint = std::move(footprint[static_cast<std::size_t>(f)]);
+                g.faces.push_back(std::move(fg));
+            }
+            return g;
+        }
+
+    }  // namespace
+
+    namespace {
+
+        std::uint64_t next_serial() {
+            static std::atomic<std::uint64_t> counter{1};
+            return counter.fetch_add(1);
+        }
+
+    }  // namespace
+
+    struct TriangleRegion::Parts {
+        std::shared_ptr<const Scene> scene;
+        RegionContent content;
+        std::shared_ptr<const EmitterSet> emitters;
+        std::optional<MediumLaw> medium;
+        // What displaces the medium; null without one.
+        std::shared_ptr<const RegionSolids> solids;
+        // By face, the sections of the glass bodies that reach it (a line entering inside one
+        // is inside that body); whether any face has one.
+        std::vector<std::vector<BodySection>> bodies;
+        bool has_bodies = false;
+        RegionId id;
+        // This region's serial among every region ever made in the process (never reused, whatever the addresses):
+        // the part of the event memo's key that says which region a handle belongs to.
+        std::uint64_t serial = next_serial();
+        // Why the certificate of the source (Source::toward_complete) is not given, or "" (region_emitters.hpp).
+        std::string toward_gap;
+
+        // The pieces of a dielectric are met from both sides (the back of a closed mesh is its
+        // inside): they are two-sided in the cell. A transmitting surface that is not built is
+        // refused here (surface_kind throws).
+        static std::vector<Piece> met_both_sides(const Scene& scene, std::vector<Piece> pieces) {
+            for (Piece& pc : pieces) {
+                const Material& m = scene.materials[static_cast<std::size_t>(pc.material)];
+                line_layout(m);  // refuses what is not built (a coat over a mirror, ...)
+                pc.two_sided = pc.two_sided || transmits(surface_kind(m)) || m.opacity.partial();
+            }
+            return pieces;
+        }
+
+        // By piece: whether its surface is partly covered (13.5): 2 for an alpha-tested (MASK)
+        // surface, whose coverage is 0 or 1 and whose two outcomes lie finer than any entry.
+        static std::vector<char> partial_pieces(const Scene& scene, const std::vector<Piece>& pieces) {
+            std::vector<char> out;
+            for (const Piece& pc : pieces) {
+                const OpacityLaw& law = scene.materials[static_cast<std::size_t>(pc.material)].opacity;
+                out.push_back(law.mode == AlphaMode::MASK ? 2 : law.partial() ? 1 : 0);
+            }
+            return out;
+        }
+
+        // The coverage of a piece at a point of the cell's frame.
+        static std::function<Real(const Piece&, Vec3)> cover_function(const std::shared_ptr<const Scene>& scene,
+                                                                      Vec3 origin) {
+            return [scene, origin](const Piece& pc, Vec3 point) { return coverage_at(*scene, pc, origin, point); };
+        }
+
+        Parts(std::shared_ptr<const Scene> s, const std::vector<Piece>& pieces, Vec3 origin, CellGeometry geometry,
+              Real tolerance, const std::vector<std::uint64_t>& texture_numbers, const Medium* in_region,
+              std::vector<std::vector<BodySection>> in_bodies)
+            : scene(std::move(s)), content(met_both_sides(*scene, pieces), origin, std::move(geometry), tolerance,
+                                           partial_pieces(*scene, pieces), cover_function(scene, origin)),
+              emitters(std::make_shared<const EmitterSet>(*scene, content)),
+              medium(in_region ? std::optional<MediumLaw>(medium_law(*in_region, content.geometry().K)) : std::nullopt),
+              bodies(std::move(in_bodies)), id(region_id(*scene, content, medium, bodies, texture_numbers)) {
+            for (const std::vector<BodySection>& face : bodies) {
+                has_bodies = has_bodies || !face.empty();
+            }
+            if (medium) {
+                solids = std::make_shared<const RegionSolids>(*scene, content.geometry(), origin);
+            }
+            toward_gap = toward_gap_of(*scene, content, *emitters, medium && emits(*medium));
+        }
+
+        // THE EVENT'S STATE, made once for an event and read by every later call on it: the surface met_surface
+        // builds from a handle (the texture reads, the base colour, the coverage, the coat, the shading normal, the
+        // frames) and, for a metallic-roughness surface, the law prepared for its viewer (rough_prepare). A
+        // one-entry memo per thread (no sharing, no lock): a hit returns the state a miss built, the same values
+        // made once, stored, looked up; the references stay valid until the thread's next call of this function.
+        // THE KEY IS COMPLETE: met_surface(scene, content, handle) reads (1) the scene, the region's content (its
+        // pieces, its origin) and the scene's textures: all immutable for the life of the region, which the SERIAL
+        // names (a counter, unique for the process: a region built at the address of a destroyed one has another
+        // serial); (2) the handle's four words and nothing else of the handle (`lines`, `collision`, `carried`,
+        // `narrow`, `shift`, `lattice` are the back end's and never read by it): in the key bit for bit; (3) the
+        // numerics: shading_raise_fraction, shading_raise_height and shading_bend_cosine (material/shading.cpp), and
+        // rough_prepare reads rough_alpha_min (alpha_of) and the law's tables, made once from numerics at the first
+        // use: the four values are in the key (a program that sets other numerics between scenes does not meet an
+        // old entry). Nothing else of the process is read.
+        struct EventState {
+            MetSurface surface;
+            RoughPrepared law;
+            bool has_law = false;
+        };
+
+        const EventState& event(const Handle& h) const {
+            struct Key {
+                std::uint64_t serial = 0;
+                std::array<std::uint64_t, 4> word{};
+                std::array<Real, 4> numbers{};
+                bool operator==(const Key& o) const {
+                    return serial == o.serial && word == o.word &&
+                           std::memcmp(numbers.data(), o.numbers.data(), sizeof numbers) == 0;
+                }
+            };
+            struct Memo {
+                bool valid = false;
+                Key key;
+                EventState state;
+            };
+            static thread_local Memo memo;
+            const Numerics& n = numerics();
+            const Key key{serial,
+                          h.word,
+                          {n.shading_raise_fraction, n.shading_raise_height, n.shading_bend_cosine, n.rough_alpha_min}};
+            if (memo.valid && memo.key == key) {
+                return memo.state;
+            }
+            memo.valid = false;
+            memo.state.surface = met_surface(*scene, content, h);
+            memo.state.has_law = memo.state.surface.kind == SurfaceKind::ROUGH;
+            if (memo.state.has_law) {
+                memo.state.law =
+                    rough_prepare(memo.state.surface.material, memo.state.surface.law, -1.0 * memo.state.surface.along);
+            }
+            memo.key = key;
+            memo.valid = true;
+            return memo.state;
+        }
+        const RoughPrepared* law_of(const EventState& e) const { return e.has_law ? &e.law : nullptr; }
+
+        // The material of the glass body the line is inside at its start, or -1: a line that
+        // enters inside the section of a body is inside it; a line that leaves a transmitting
+        // surface toward its back (the side of the closed mesh's inside) is inside the body that
+        // surface bounds, reflected from inside or refracted in.
+        int body_at_start(const Line& line) const {
+            switch (line.start) {
+                case Line::Start::ENTER:
+                    if (line.face >= 0 && static_cast<std::size_t>(line.face) < bodies.size()) {
+                        for (const BodySection& b : bodies[static_cast<std::size_t>(line.face)]) {
+                            for (const Polygon& poly : b.section) {
+                                if (inside_margin(poly, line.st) > 0.0) {
+                                    return b.material;
+                                }
+                            }
+                        }
+                    }
+                    return -1;
+                case Line::Start::LEAVE:
+                    if (!is_scatter(line.handle)) {
+                        const Piece& pc = content.pieces()[static_cast<std::size_t>(piece_of(line.handle))];
+                        if (transmits(surface_kind(scene->materials[static_cast<std::size_t>(pc.material)])) &&
+                            dot(line.direction, pc.frame.m) < 0.0) {
+                            return pc.material;
+                        }
+                    }
+                    return -1;
+                case Line::Start::INSIDE:
+                    return -1;
+            }
+            return -1;
+        }
+
+        // The first meeting of the line and what the cell answers to it.
+        Answer answer(const Line& line) const {
+            Meeting m;
+            Vec3 start = line.origin;
+            switch (line.start) {
+                case Line::Start::ENTER:
+                    start = content.geometry().faces[static_cast<std::size_t>(line.face)].point(line.st);
+                    m = content.enter(line.face, line.st, line.direction, line.visibility_hint);
+                    break;
+                case Line::Start::LEAVE:
+                    m = is_scatter(line.handle) ? content.start(line.origin, line.direction)
+                                                : content.leave(piece_of(line.handle), line.origin, line.direction);
+                    break;
+                case Line::Start::INSIDE:
+                    // A line that starts ON a face (an emitter that lies in it looks out of the
+                    // region) goes out by that face at once; it does not meet the surface it
+                    // starts from.
+                    m = line.face >= 0 ? content.start_on_face(line.face, line.origin, line.direction)
+                                       : content.start(line.origin, line.direction);
+                    break;
+            }
+            Answer a;
+            if (medium) {
+                // The medium cuts the line where its flight ends before its first meeting.
+                Real flight = flight_of(*medium, line, start, content.geometry().reach());
+                if (solids->on_the_way() && flight < m.distance) {
+                    flight = solids->reached(start, line.direction, flight, m.distance);
+                }
+                a.drawn = medium->sigma > 0.0;
+                if (flight < m.distance) {
+                    a.kind = Answer::Kind::EVENT;
+                    a.distance = flight;
+                    a.point = start + flight * line.direction;
+                    a.handle = pack_scatter(a.point, line.direction);
+                    a.lines = medium->sharp ? 1 : 0;
+                    if (emits(*medium)) {
+                        a.value = line.weight * medium->emitted;
+                    }
+                    a.visibility = {a.point, {}, {}, 1, 0};
+                    return a;
+                }
+            }
+            a.distance = m.distance;
+            a.fine.passes = m.holes;
+            a.fine.blocked = m.board;
+            switch (m.kind) {
+                case Meeting::Kind::ABSORBED:
+                    a.kind = Answer::Kind::ENDED;
+                    return a;
+                case Meeting::Kind::EXIT:
+                    a.kind = Answer::Kind::PASS;
+                    a.face = m.face;
+                    a.st = m.st;
+                    a.point = m.point;
+                    a.direction = line.direction;
+                    a.weight = line.weight;
+                    // A line inside a glass body takes the body's volume along its path in
+                    // this cell (a surface it meets takes the same factor over the same
+                    // path: the whole path inside the body is attenuated, cell after cell).
+                    if (has_bodies || line.start == Line::Start::LEAVE) {
+                        const int body = body_at_start(line);
+                        if (body >= 0) {
+                            a.weight =
+                                a.weight * volume_factor(scene->materials[static_cast<std::size_t>(body)], m.distance);
+                        }
+                    }
+                    return a;
+                case Meeting::Kind::SURFACE:
+                    break;
+            }
+            surface_event(line, m,
+                          line.start == Line::Start::LEAVE && !is_scatter(line.handle) ? chain_of(line.handle) : 0, &a);
+            return a;
+        }
+
+        // What the cell answers to a line that has met an owned surface, into `a`. `before`: the events of the chain
+        // the line has had.
+        void surface_event(const Line& line, const Meeting& m, int before, Answer* answer) const {
+            Answer& a = *answer;
+            a.distance = m.distance;
+            const Piece& pc = content.pieces()[static_cast<std::size_t>(m.piece)];
+            const Material& mat = scene->materials[static_cast<std::size_t>(pc.material)];
+            // The chain of a line inside a transmitting body: the consecutive events of such
+            // surfaces since the line left the last event of another kind (it counts across the
+            // events of this cell only; a pass out of the cell starts it again). A line that has
+            // had the budget of them is ended, its weight booked as unresolved (a work budget:
+            // total internal reflection has weight 1, nothing bounds it, nothing is absorbed).
+            const bool in_body = transmits(surface_kind(mat));
+            int chain = 0;
+            if (in_body) {
+                if (before >= static_cast<int>(numerics().glass_chain_budget)) {
+                    a.kind = Answer::Kind::ENDED;
+                    a.unresolved = line.weight;
+                    return;
+                }
+                chain = before + 1;
+            }
+            a.kind = Answer::Kind::EVENT;
+            a.point = m.point;
+            a.handle =
+                pack_surface(pc, m.piece, m.back, m.point, line.direction, line.carries == Line::Carries::RADIANCE,
+                             m.distance, chain, line_layout(mat).straight);
+            a.lines = event_lines(mat);
+            if (mat.emitted.x > 0.0 || mat.emitted.y > 0.0 || mat.emitted.z > 0.0) {
+                a.value = surface_cover(*scene, content.pieces()[static_cast<std::size_t>(m.piece)], content.origin(),
+                                        m.point, m.back) *
+                          (line.weight * mat.emitted);
+            }
+            const Frame side = side_frame(pc.frame, m.back);
+            a.visibility = {m.point, side.m, side.m, m.back ? -1 : 1, static_cast<std::uint64_t>(m.piece)};
+            // A transmitting surface alone answers toward its other side (surface_kernel, surface_line_kernel).
+            a.front_side_only = !(mat.transmission > 0.0);
+        }
+    };
+
+    TriangleRegion::TriangleRegion(std::shared_ptr<const Scene> scene, int region, const std::vector<Piece>& pieces,
+                                   int n, int K, std::vector<ConvexSet> blocked, Real plane_tolerance,
+                                   const std::vector<std::uint64_t>& texture_numbers, const Medium* medium,
+                                   std::vector<std::vector<BodySection>> bodies) {
+        if (n < 1 || K < 1) {
+            throw std::invalid_argument("TriangleRegion: n and K are counts of 1 or more");
+        }
+        const Region& r = scene->regions.at(static_cast<std::size_t>(region));
+        if (blocked.size() != static_cast<std::size_t>(r.face_count())) {
+            throw std::invalid_argument("TriangleRegion: a blocked set a face");
+        }
+        const Vec3 origin = r.centre;
+        parts_ = std::make_shared<const Parts>(
+            scene, pieces, origin, region_geometry(r, origin, n, K, std::move(blocked), footprints(pieces, r)),
+            plane_tolerance, texture_numbers, medium, std::move(bodies));
+    }
+
+    LobeBudgetFn TriangleRegion::lobe_of() const {
+        const std::shared_ptr<const Parts> p = parts_;
+        // The tables of the coated budgets are made here, once, outside the parallel regions of the cell's tables.
+        for (const Material& m : p->scene->materials) {
+            if (m.coat.present()) {
+                make_coat_tables();
+                break;
+            }
+        }
+        return [p](const Handle& h, int i, const std::vector<Vec2>& us, Colour* budget, std::vector<LineDraw>* draws,
+                   std::vector<Colour>* raw, Colour* reference, int fine) {
+            if (is_scatter(h)) {
+                return false;
+            }
+            const auto& e = p->event(h);
+            return surface_lobe(e.surface, h, i, us, budget, draws, raw, reference, fine, p->law_of(e));
+        };
+    }
+
+    EventPlaceFn TriangleRegion::event_place() const {
+        const std::shared_ptr<const Parts> p = parts_;
+        return [p](const Handle& h, EventPlace* out) {
+            if (is_scatter(h)) {
+                return false;
+            }
+            const MetSurface& s = p->event(h).surface;
+            out->piece = s.piece;
+            out->back = s.back;
+            out->point = s.point;
+            out->along = s.along;
+            out->geometric_normal = s.side.m;
+            out->law_normal = s.law.m;
+            out->shaded = s.shaded;
+            return true;
+        };
+    }
+
+    LobeKernelFn TriangleRegion::lobe_kernel_of() const {
+        const std::shared_ptr<const Parts> p = parts_;
+        return [p](const Handle& h, int line, Vec3 w, LobeKernel* out) {
+            if (is_scatter(h)) {
+                return false;
+            }
+            // The law's own answer (surface_line_kernel: one realisation of the formulas): the slot `line` of the
+            // event toward the direction; a slot it does not support is no lobe here either.
+            const auto& e = p->event(h);
+            const std::optional<KernelValue> k =
+                surface_line_kernel(e.surface, p->content, h, line, Toward{false, w}, p->law_of(e));
+            if (!k) {
+                return false;
+            }
+            out->value = k->value;
+            out->density = k->density;
+            return true;
+        };
+    }
+
+    LobeKernelsFn TriangleRegion::lobe_kernels_of() const {
+        const std::shared_ptr<const Parts> p = parts_;
+        return [p](const Handle& h, const std::vector<int>* lines, std::span<const Vec3> directions,
+                   std::span<Colour> values) {
+            if (is_scatter(h)) {
+                for (std::size_t k = 0; k < directions.size(); ++k) {
+                    values[k] = p->medium->sharp
+                                    ? Colour{}
+                                    : scatter_kernel(*p->medium, p->content, h, Toward{false, directions[k]}).value;
+                }
+                return;
+            }
+            const auto& e = p->event(h);
+            surface_kernels(e.surface, p->content, h, lines, directions, values, p->law_of(e));
+        };
+    }
+
+    WholeLineFn TriangleRegion::whole_line_of() const {
+        const std::shared_ptr<const Parts> p = parts_;
+        return [p](const Handle& h, Vec2 u, LineDraw* out) {
+            if (is_scatter(h)) {
+                return false;
+            }
+            const auto& e = p->event(h);
+            return surface_whole_line(e.surface, u, p->law_of(e), out);
+        };
+    }
+
+    EventStartFn TriangleRegion::event_start() const {
+        const std::shared_ptr<const Parts> p = parts_;
+        return [p](int piece) {
+            const Piece& pc = p->content.pieces()[static_cast<std::size_t>(piece)];
+            return pack_surface(pc, piece, false, pc.p[0], pc.frame.m, false, 0.0, 0, false);
+        };
+    }
+
+    EventAtFn TriangleRegion::event_at() const {
+        const std::shared_ptr<const Parts> p = parts_;
+        return [p](int piece, Vec3 point, Vec3 along, int start, Real path, Answer* out) {
+            const Piece& pc = p->content.pieces()[static_cast<std::size_t>(piece)];
+            const Real across = dot(along, pc.frame.m);
+            const bool back = across > 0.0;
+            if ((back && !pc.two_sided) || (start >= 0 && path * std::abs(across) <= p->content.plane_tolerance()) ||
+                !(p->content.cover(piece, point) > 0.0)) {
+                return false;
+            }
+            Line line;
+            line.origin = point - path * along;
+            line.direction = along;
+            line.carries = Line::Carries::LIGHT;
+            line.weight = {1.0, 1.0, 1.0};
+            Meeting met;
+            met.kind = Meeting::Kind::SURFACE;
+            met.piece = piece;
+            met.back = back;
+            met.point = point;
+            met.distance = path;
+            *out = Answer{};
+            p->surface_event(line, met, 0, out);
+            return true;
+        };
+    }
+
+    int TriangleRegion::piece_count() const {
+        return static_cast<int>(parts_->content.pieces().size());
+    }
+
+    int TriangleRegion::emitter_count() const {
+        return static_cast<int>(parts_->emitters->list().size());
+    }
+
+    UnifiedCell TriangleRegion::unified_cell() const {
+        const std::shared_ptr<const Parts> p = parts_;
+        UnifiedCell c;
+        c.placement.origin = p->content.origin();
+        c.geometry = p->content.geometry();
+
+        c.abilities.set(Ability::LENDS_TRIANGLES);
+        // A line the cell does not meet passes unchanged unless a medium fills the region (it
+        // takes weight off the line and scatters it) or a glass body reaches a face (its
+        // volume takes weight off a line inside it): then the cell is a meeting at its face.
+        if (!p->medium && !p->has_bodies) {
+            c.abilities.set(Ability::PASSES_UNCHANGED);
+        }
+        c.abilities.triangles = LentTriangles(c.placement.origin);
+        for (std::size_t i = 0; i < p->content.pieces().size(); ++i) {
+            const Piece& pc = p->content.pieces()[i];
+            LentTriangle lent{pc.p, pc.two_sided, static_cast<std::uint64_t>(i)};
+            // A partly covered surface (13.5) is lent with its coverage: one constant for a BLEND
+            // surface with no texture that passes straight (a line goes on with the share 1 - a),
+            // else it varies over the triangle and the map cannot decide it.
+            const Material& covered_by = p->scene->materials[static_cast<std::size_t>(pc.material)];
+            if (covered_by.opacity.partial()) {
+                if (covered_by.opacity.mode == AlphaMode::BLEND && covered_by.opacity.texture < 0 &&
+                    line_layout(covered_by).straight) {
+                    lent.cover = coverage(covered_by.opacity, surface_alpha(covered_by.opacity, 1.0));
+                } else {
+                    lent.cover_varies = true;
+                }
+            }
+            c.abilities.triangles.push_back(lent);
+            // A perfect mirror on a flat triangle is a flat mirror piece: one reflected line, no
+            // spread, the weight of its constant reflectance. It is listed only where the
+            // event's law IS that constant mirror: a flat triangle (no shading normal), a base
+            // colour that is the constant rho (no base texture), no normal map, no partial
+            // opacity, no coat; a mirror that reads any of those, a smooth (curved) or a rough
+            // one, is answered line by line.
+            const Material& m = p->scene->materials[static_cast<std::size_t>(pc.material)];
+            if (m.mirror && !m.gltf && pc.triangle >= 0 && m.base_texture < 0 && !m.normal.present() &&
+                !m.opacity.partial() && !m.coat.present() &&
+                !p->scene->triangles[static_cast<std::size_t>(pc.triangle)].smooth()) {
+                c.abilities.mirrors.push_back({pc.p, m.rho, static_cast<std::uint64_t>(i), pc.two_sided});
+                c.abilities.set(Ability::FLAT_MIRRORS);
+            }
+        }
+        if (!p->emitters->empty()) {
+            c.abilities.set(Ability::ANALYTIC_SOURCE);
+            p->emitters->describe(&c.abilities);
+            c.source = p->emitters->source(p->emitters);
+            // The certificate: the source toward stands for all and only the surface emission a line can meet here
+            // (region_emitters.hpp, toward_gap_of: the conditions; empty: all hold).
+            c.source.toward_complete = p->toward_gap.empty();
+            // Given with the certificate only: a lower bound of the density with which `toward` proposes a point.
+            if (c.source.toward_complete) {
+                const std::shared_ptr<const detail::EmitterSet> emitters = p->emitters;
+                c.source.toward_density_lower = [emitters](Vec3 x) { return emitters->density_lower(x); };
+            }
+        }
+        if (p->medium && emits(*p->medium)) {
+            c.source = with_medium(std::move(c.source), c.geometry, *p->medium, p->solids);
+        }
+
+        c.rays.answer = [p](const Line& line, Receiver&) { return p->answer(line); };
+        c.rays.line = [p](const Handle& h, int i, Vec2 u) {
+            if (is_scatter(h)) {
+                return scatter_line(*p->medium, h, i, u);
+            }
+            const auto& e = p->event(h);
+            return surface_line(e.surface, h, i, u, p->law_of(e));
+        };
+        c.abilities.law = [p](const Handle& h) -> EventLaw {
+            if (is_scatter(h)) {
+                return {};
+            }
+            const MetSurface& s = p->event(h).surface;
+            return {s.law.m, s.kind == SurfaceKind::LAMBERT && !s.layout.coat};
+        };
+        // A sharp lobe of the medium is followed by lines: no connection draws it (the
+        // kernel of a scattering is then 0), a surface's kernel is its own.
+        c.rays.kernel = [p](const Handle& h, const Toward& to) {
+            if (is_scatter(h)) {
+                return p->medium->sharp ? KernelValue{} : scatter_kernel(*p->medium, p->content, h, to);
+            }
+            const auto& e = p->event(h);
+            return surface_kernel(e.surface, p->content, to, p->law_of(e));
+        };
+        c.rays.by_cosine = [p](const Handle& h, CosineResponse* out) {
+            if (is_scatter(h)) {
+                return false;
+            }
+            const auto& e = p->event(h);
+            return surface_by_cosine(e.surface, p->law_of(e), out);
+        };
+        c.rays.kernels = [of_lines = lobe_kernels_of()](const Handle& h, std::span<const Vec3> directions,
+                                                        std::span<Colour> values) {
+            of_lines(h, nullptr, directions, values);
+        };
+        // The continuous response of a ray slot toward a given direction (RayPart::line_kernel): the surface's
+        // lobes (surface_line_kernel says which slots); a scattering in a medium is not supported in this
+        // version (std::nullopt: the old path, the connection through the field-law kernel, goes on).
+        c.rays.line_kernel = [p](const Handle& h, int i, const Toward& to) -> std::optional<KernelValue> {
+            if (is_scatter(h)) {
+                return std::nullopt;
+            }
+            const auto& e = p->event(h);
+            return surface_line_kernel(e.surface, p->content, h, i, to, p->law_of(e));
+        };
+        c.rays.transmit = [p](const LineSegment& s) {
+            const Real pass = p->content.passes(s);
+            if (!(pass > 0.0)) {
+                return Colour{};
+            }
+            if (!p->medium) {
+                return Colour{pass, pass, pass};
+            }
+            const auto [t0, t1] = p->content.part_inside(s);
+            const Real way = p->solids->on_the_way() && t1 > t0 ? p->solids->outside(s.origin, s.direction, t0, t1)
+                                                                : p->content.length_inside(s);
+            const Real t = pass * transmittance(p->medium->sigma, way);
+            return Colour{t, t, t};
+        };
+
+        c.declaration.content = p->id.content;
+        c.declaration.form = p->id.form;
+        c.declaration.lengths = p->id.lengths;
+        c.declaration.gives = Gives::RAYS_ONLY;
+        c.declaration.premise = "the field part is the framework's builder's, from the ray part";
+        // An event: its ray lines (the law's branches, the coat's lobe, the straight pass of a
+        // partly covered surface: line_layout) and the field-law line, which comes after them;
+        // the most of any surface of the cell, and of a scattering in its medium (one ray line
+        // where the phase lobe is sharp). It writes no row.
+        int most = 1;
+        for (const Piece& pc : p->content.pieces()) {
+            most = std::max(most, 1 + event_lines(p->scene->materials[static_cast<std::size_t>(pc.material)]));
+        }
+        if (p->medium) {
+            most = std::max(most, p->medium->sharp ? 2 : 1);
+        }
+        c.declaration.costs.max_event_lines = most;
+        c.declaration.costs.max_row_entries = 0;
+        return c;
+    }
+
+}  // namespace bolt

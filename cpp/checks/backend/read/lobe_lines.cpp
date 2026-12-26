@@ -1,5 +1,5 @@
 // Of the lines of a narrow lobe one goes on, picked by its weight, or a few where the lobe is most of the response
-// (docs/implementation.md 7.1; one_by_weight, by_weight). A plate of
+// (docs/implementation/read.md 7.1; one_by_weight, by_weight). A plate of
 // rough metal, whose lobe is narrower than a direction square, seen steeply and at a flat angle. (a) The pick alone: every
 // line has the chance of its weight, one that weighs nothing none, and chance times factor is 1; of several picks the
 // factors bring every line its weight in the mean and all their weight at every time. (b) In a sky of radiance 1

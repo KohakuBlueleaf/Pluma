@@ -1,4 +1,4 @@
-// The interface (docs/implementation.md 3): faces, parts, open supports, position pieces,
+// The interface (docs/implementation/interface.md 3): faces, parts, open supports, position pieces,
 // direction squares, entries, the entry of a face point and direction, and the hand-over
 // across a shared part (HAND).
 #pragma once
@@ -161,7 +161,7 @@ namespace bolt {
     // polygons and rectangles. The identity leaves it as it is.
     Region place_region(const Region& r, const AssemblyPose& pose);
 
-    // One cell as the assembly takes it (docs/implementation.md 5.1, geometry): its region
+    // One cell as the assembly takes it (docs/implementation/unified_cell.md 5.1, geometry): its region
     // (faces, each with its own two axes) in the cell's own frame, its placement, its own
     // grid (the count n, and the leaves where a face's grid is refined) and K x K direction
     // squares, its blocked set and its in-plane footprint a face. Nothing else of the cell
@@ -235,15 +235,6 @@ namespace bolt {
     std::vector<std::pair<int, Real>> squares_holding(const Frame& f, Vec3 w, int K);
     // The same into `out` (room for 4): the number of squares, with no allocation.
     int squares_holding_into(const Frame& f, Vec3 w, int K, std::pair<int, Real>* out);
-
-    // The direction part of the hand-over across a shared part (section 3.2, Q): out of the
-    // face of side a (a_to_b) or of side b, element [k' + K_r^2 k] the share of square k of the
-    // sending face (its cell's K_s) that the receiving face names k' (its cell's K_r), from an
-    // m x m lattice of midpoints in
-    // each sending square. `on_boundary` (if given) counts the lattice points whose image
-    // lies within 1e-12 of a square's boundary (settled by the half-open interval rule).
-    std::vector<Real> direction_hand_over(const Interface& itf, const Part& part, bool a_to_b, int m,
-                                          long* on_boundary = nullptr);
 
     // (HAND) in entries: out-entry (piece i of c, square k) to in-entry (the twin j of the piece
     // on the other cell, square k'); the position part is the identity: the value is 1

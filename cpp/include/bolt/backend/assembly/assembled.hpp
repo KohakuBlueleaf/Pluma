@@ -1,7 +1,6 @@
-// The assembled scene (docs/implementation.md 3, 3.2, 4, 5.1): what the back end's first
-// stage returns and every later stage (the lamp side, the solve, the read) is given. It
-// is made from the cells' placements and geometry alone; no scene, no triangle, no
-// material, no kind of cell is behind it.
+// The assembled scene (docs/implementation/interface.md 3, 3.2, empty_space.md 4, unified_cell.md 5.1): what the back
+// end's first stage returns and every later stage (the lamp side, the solve, the read) is given. It is made from the
+// cells' placements and geometry alone; no scene, no triangle, no material, no kind of cell is behind it.
 //
 // Four things, in one numbering of entries:
 //   - each cell's ENTRIES (the type's CellEntries: its final pieces a face, grouped, in

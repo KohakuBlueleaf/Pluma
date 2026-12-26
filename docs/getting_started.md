@@ -2,7 +2,8 @@
 
 This page takes you from a clone to a picture: what the build needs, how to run the program that reads a scene,
 what it prints and writes, and how to turn runs into the gallery and the results table. Every command was run
-as written, from the root of a clone, on 16 cores.
+as written, from the root of a clone, with 9 to 26 threads on a machine shared with
+other work. The times are wall clock time of those runs unless they say otherwise.
 
 ## Prerequisites
 
@@ -28,11 +29,11 @@ double-precision programs and so exist only in it:
     cmake --build cpp/out/build -j 8
     ctest --test-dir cpp/out/build
 
-The 17 checks pass in about four minutes, one after another (the clear-coat check takes 64 seconds of them on its own).
+The 66 checks pass in about 26 minutes, one after another (`turned_light` takes 270 seconds of them, the clear-coat check 85).
 
-From nothing, `read_scene` with the libraries it needs takes about 6 minutes of one core's time (1.7 minutes on 16 cores
-shared with other work); the rest of the single-precision tree adds about 3.5 minutes of one core's time. The build with
-`-DBOLT_RESEARCH_FP64=ON` is the whole tree in both types: about 18 minutes of one core's time (1.5 minutes on 16 cores, measured on this release).
+From nothing, `read_scene` with the libraries it needs takes about 10 minutes of one core's time (1.5 minutes with 11
+jobs); the rest of the single-precision tree adds about 9 minutes of one core's time (1.5 minutes with 8 jobs). The build with
+`-DBOLT_RESEARCH_FP64=ON` is the whole tree in both types: about 25 minutes of one core's time (2 minutes with 24 jobs).
 The build is incremental after that and ends with no error and no warning.
 
 ## The two real types and the numerics file
@@ -74,8 +75,9 @@ wraps the body of every program and nothing else catches an exception.
     cpp/out/build/read_scene room 160 90
 
 reads the scene `room` (a closed room with a lamp, in `cpp/src/scene/rooms/`) into a picture of 160 x 90 pixels. It
-takes about a second on 16 cores, nearly all of it the frame (the stages before the read). The usage is `read_scene SCENE WIDTH HEIGHT [key=value ...]`; `read_scene` with no argument
-prints the usage and every key with its default (and exits with status 2).
+takes about 3 seconds with 9 threads, nearly all of it the frame (the stages before the read). The usage is `read_scene
+SCENE WIDTH HEIGHT [key=value ...]`; `read_scene` with no argument prints the usage and every key with its default (and
+exits with status 2).
 
 It prints each stage as it begins (`[seconds] begin: ...`), the kinds of cells the scene's regions became, the counts of
 the frame and of the read, the cost by class (below) and, last of the run's own lines, one `SUMMARY` line that
@@ -86,10 +88,10 @@ The programs one runs after it:
 
 - `legal_scene SCENE`: every cell of a scene as an operator alone, checked for the properties a cell must have
   (non-negative, no light created, reciprocal, linear, the field part against the ray part); no picture. For `room`, in
-  12 s: six cells run, none failing.
+  3 s: six cells run, none failing.
 - `solve_truth SCENE`: the solve against light particles counted on the faces of a scene, with no read: a table of
   rows (the lamp end, the cells' operators alone, the transport alone, the solve, the total of field and rays), each
-  held against the particles' tally, and the ledgers of the lamp end and of the solve. For `room`, 16 s.
+  held against the particles' tally, and the ledgers of the lamp end and of the solve. For `room`, 10 s.
 - `read_bench`, `read_combine`, `read_stats`, `read_table`: the bench of the read's forms, the averaging of batches into
   a reference, the statistics of repeated runs and the error-against-cost table; they are the tools of the accuracy studies.
 - `control_segments SCENE WIDTH HEIGHT SAMPLES`: what path tracing without cells traces for the same picture, in line
@@ -98,9 +100,29 @@ The programs one runs after it:
 `../cpp/README.md` lists every program with its usage line. To choose the solve, see
 [`backend_choices.md`](backend_choices.md).
 
-The read has four readers of one solution (README, "Reading the field at a point"): `reader=flight`, the default,
-`reader=hybrid`, `reader=ray` and `reader=field`. `read_scene small_lamp 160 90 reader=field` reads the same scene with
-another one. For a cleaner picture from the same solution raise the two sampling keys: `read_scene room 960 540 g=4 reps=4`.
+One solution can be read in several ways ([`readers.md`](implementation/readers.md) says what each does with the light that
+the one before it does not): `reader=rank`, `field`, `ray`, `hybrid` and `flight`, the default; `quill` belongs to
+`render_gaze`. `read_scene small_lamp 160 90 reader=field` reads the same scene with another one. For a cleaner picture from the same solution raise the two sampling keys: `read_scene room 960 540 g=4 reps=4`.
+
+## Settings
+
+Settings follow the size as `key=value`, for example `read_scene blog_spheres 960 540 g=4 reps=4`.
+
+| Key | Default | What it changes |
+| --- | --- | --- |
+| `reader` | `flight` | `rank`, `field`, `ray`, `hybrid` or `flight` |
+| `g` | `2` | rays sent on from a point, as `g × g`; raise it for mirrors, glass and rough metal |
+| `reps` | `1` | how often the whole read is repeated and averaged; raise it for soft shadows |
+| `lat` | `1` | camera lines a pixel, as `lat × lat`; smoother edges |
+| `n` | `8` | position bins along the longest side of a face |
+| `K` | `4` | direction bins at each position, as `K × K` |
+| `out`, `tag` | `cpp/out`, none | where the files go, and a suffix for their names |
+
+`g` and `reps` are the sampling budget of the read:
+
+<img src="../blog/res/res-read-budget.png" width="960" alt="Crops of four spheres, a mirror ball, the workshop and the arcade at g=1 and g=4, each with reps=1 and reps=4, next to the reference. More of either removes grain; the bright spot under the glass ball appears with g.">
+
+`read_scene` with no argument prints every key. [`../cpp/README.md`](../cpp/README.md) describes them all.
 
 ## What a run writes and how to look at it
 
@@ -131,7 +153,7 @@ clone:
 `render_gallery.sh` runs `read_scene` at its defaults once a scene into `gallery_run/<scene>/` (a `run.log` and the
 files above); with no scene names it makes the gallery's pictures, at 1920 x 1080 unless `--size` says otherwise (the
 dining room's two pictures need `--dining FILE`, a glTF file that is not in this repository, and without it the script
-says so and leaves them out). The two scenes above take about 25 seconds on 16 cores. The eighteen pictures at 1920 x 1080 are longer runs: the
+says so and leaves them out). The two scenes above take about 7 seconds with 9 threads. The eighteen pictures at 1920 x 1080 are longer runs: the
 largest scenes (`arcade`, `reading_room`, `workshop`) take minutes even on many cores. `gallery.py` writes
 `gallery_pictures/<scene>.jpg` with one tone rule (its text says it; with no reference folder the exposure is the
 picture's own). The gallery in `pictures/` is `gallery.py RUN REFERENCES --width 960`, and `results_table.py RUN
@@ -145,7 +167,7 @@ their counts, their seconds and their notes. The columns of the class table, as 
 
 | column | what it counts |
 | --- | --- |
-| `stage` | the frame's stage (assembly, builder, channels, lamp end, read maps, kept relation, loop, correction, differences) or one of the read's rows (gather build, camera raster, events, look-ups, lines, area visibility) |
+| `stage` | the frame's stage (assembly, builder, channels, lamp end, read maps, kept relation, loop, correction, differences) or one of the read's rows (`read: ` and camera raster, events, look-ups, lines, area visibility, and where they were at work spatial fit and angular projection) |
 | `grows with` | `FIXED` (made once for the scene) or `PER PIXEL` (grows with the pixels of the picture) |
 | `frames` | `cacheable` (kept from frame to frame while the scene and the lamps stand) or `not` (it reads the camera) |
 | `raster cells` | the cells of the rasters tested |
@@ -161,4 +183,4 @@ their counts, their seconds and their notes. The columns of the class table, as 
 The table ends with the sums of the combined column (fixed or per pixel, cacheable or not) and the line
 `MEASURED SEGMENTS: SPACE ... PIXEL ... TOTAL ...`. The run does not print path tracing's count: it is made by
 `control_segments` for the same scene and size, and `../tools/results_table.py` sets the two side by side.
-`implementation.md` section 6 (the frame) says what each stage counts.
+`implementation/solve.md` section 6 (the frame) says what each stage counts.

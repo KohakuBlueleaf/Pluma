@@ -1,4 +1,4 @@
-// A scene as unified cells (docs/implementation.md 5.1): one cell of the triangle kind
+// A scene as unified cells (docs/implementation/unified_cell.md 5.1): one cell of the triangle kind
 // for each of its regions (the pieces the region owns, their materials, its blocked set)
 // and the empty space's cell, which the hand-written kind provides as it is, with the
 // scene's environment as its source. The camera as the back end's.
@@ -18,7 +18,7 @@ namespace bolt {
 
     // Which kind of cell a region gets.
     struct KindChoice {
-        // The formula kind (frontend/formula, docs/implementation.md 5.5) for every region
+        // The formula kind (frontend/formula, docs/implementation/unified_cell.md 5.5) for every region
         // whose content it accepts; false: the line-built kind for every region (the
         // side-by-side run).
         bool formula = true;

@@ -1,5 +1,5 @@
-// The empty space as a unified cell, with its sources (docs/implementation.md 4, 4.1,
-// 5.3).
+// The empty space as a unified cell, with its sources (docs/implementation/empty_space.md 4, 4.1,
+// unified_cell.md 5.3).
 // The cell owns no region: its operator is geometry alone (the assembly's table), so it
 // has
 // the ability EMPTY, no face and no entries. It holds the sink and the sources that

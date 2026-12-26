@@ -2,7 +2,7 @@
 bolt_module(backend/read bolt_backend_carry bolt_backend_assembly bolt_backend_solve
             bolt_backend_pencil bolt_backend_frame bolt_backend_channels bolt_unified)
 
-bolt_folders(backend/read front front/lamps front/places spatial)
+bolt_folders(backend/read camera front front/lamps front/places lights run sky spatial)
 
 bolt_app(backend/read render_unified bolt_backend_read bolt_backend_frame bolt_backend_solve bolt_backend_lamp
          bolt_backend_carry bolt_backend_assembly bolt_frontend_handmade bolt_io)

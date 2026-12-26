@@ -2,7 +2,7 @@
 // sheet, larger and smaller than a tile, whose light turned or did not, and the same for lines with a place and a
 // direction; and a lit sheet, even or with one thin dark strip. The light of all rounds is right in the mean, and none is counted twice: the weights of all lines that
 // stand for one place add up to one.
-#include "../../../src/backend/gaze/sources/line_tiles.hpp"
+#include "../../../src/backend/gaze/sources/lines/line_tiles.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -58,7 +58,7 @@ namespace {
         FirstRound first;
         Sums out;
         for (std::uint64_t round = 0; !tiles.empty(); ++round) {
-            std::vector<Found> found(tiles.size());
+            std::vector<LineFound> found(tiles.size());
             for (std::size_t k = 0; k < tiles.size(); ++k) {
                 const auto u = [&](int draw) { return keyed_uniform(stream, round, k, draw); };
                 const Real f = density(tiles[k].place.at({u(0), u(1)})) * by_turn(tiles[k].turn.at({u(2), u(3)}));

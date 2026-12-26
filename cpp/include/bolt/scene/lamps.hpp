@@ -1,4 +1,4 @@
-// The lamps a scene has with no geometry of their own, and its sky (docs/implementation.md
+// The lamps a scene has with no geometry of their own, and its sky (docs/implementation/scene.md
 // 1.3): data only. Each is the front end's description of a source of the empty space
 // (5.3): a point, a spot, a directional lamp, and an environment map. Colour is three
 // independent channels; every quantity is radiometric in the scene's units (a length is a

@@ -14,42 +14,10 @@ namespace bolt {
         UnifiedCell cell;
         CellEntries entries;
         std::vector<Triplet> triplets;
-        Kernel kernel;
         Arrival arrival = Arrival::MIXED;
     };
 
     namespace {
-
-        TableEntry entry_of(const CellGeometry& g, const CellEntries& e, int index, bool in) {
-            const EntryRef ref =
-                in ? e.in_ref[static_cast<std::size_t>(index)] : e.out_ref[static_cast<std::size_t>(index)];
-            const EntryPiece& piece = e.pieces[static_cast<std::size_t>(ref.piece)];
-            const FaceGeometry& face = g.faces[static_cast<std::size_t>(piece.face)];
-            // The centroid of the piece's polygons by area.
-            Vec2 c{};
-            Real total = 0.0;
-            for (const Polygon& poly : piece.polygons) {
-                const Real a = area(poly);
-                Vec2 m{};
-                for (const Vec2& v : poly) {
-                    m = m + v;
-                }
-                c = c + (a / static_cast<Real>(poly.size())) * m;
-                total += a;
-            }
-            c = (1.0 / total) * c;
-            const int K = g.K;
-            TableEntry t;
-            t.face = piece.face;
-            t.st = c;
-            t.position = face.point(c);
-            t.direction = face_square_direction(
-                face.frame(), {Real((ref.square % K + 0.5) / K), Real((ref.square / K + 0.5) / K)}, !in);
-            t.area = piece.area;
-            t.measure =
-                in ? e.in_measure[static_cast<std::size_t>(index)] : e.out_measure[static_cast<std::size_t>(index)];
-            return t;
-        }
 
         // The block of triplets kept by the piece of the in-entry (the column's group).
         Block table_block(const std::vector<int>& rows, const std::vector<int>& cols, const std::vector<Colour>& vals,
@@ -70,24 +38,22 @@ namespace bolt {
 
     // The cell of a region with no operator yet, and the entries of the region alone.
     std::shared_ptr<TableCell::State> TableCell::make_state(const Region& region, int n, int K, Arrival arrival) {
-        {
-            auto s = std::make_shared<State>();
-            const RegionCell rc = region_cell(region, n, K);
-            s->cell.placement = rc.placement;
-            s->cell.geometry = rc.geometry;
-            s->cell.declaration.gives = Gives::FIELD_ONLY;
-            s->cell.declaration.premise = "the cell has no ray part of its own: a line that reaches it lands in "
-                                          "its "
-                                          "bins";
-            s->cell.declaration.premise_test = "none: the cell is a table";
-            s->cell.declaration.premise_bound = 0.0;
-            s->arrival = arrival;
-            // The entries of the region alone: a lone cell through the assembly.
-            std::vector<UnifiedCell> lone{s->cell};
-            const AssembledScene scene = assemble(lone, 1, 1);
-            s->entries = scene.cell_entries[0];
-            return s;
-        }
+        auto s = std::make_shared<State>();
+        const RegionCell rc = region_cell(region, n, K);
+        s->cell.placement = rc.placement;
+        s->cell.geometry = rc.geometry;
+        s->cell.declaration.gives = Gives::FIELD_ONLY;
+        s->cell.declaration.premise = "the cell has no ray part of its own: a line that reaches it lands in "
+                                      "its "
+                                      "bins";
+        s->cell.declaration.premise_test = "none: the cell is a table";
+        s->cell.declaration.premise_bound = 0.0;
+        s->arrival = arrival;
+        // The entries of the region alone: a lone cell through the assembly.
+        std::vector<UnifiedCell> lone{s->cell};
+        const AssembledScene scene = assemble(lone, 1, 1);
+        s->entries = scene.cell_entries[0];
+        return s;
     }
 
     TableCell TableCell::from_triplets(const Region& region, int n, int K, std::vector<Triplet> triplets,
@@ -105,20 +71,6 @@ namespace bolt {
         return t;
     }
 
-    TableCell TableCell::from_kernel(const Region& region, int n, int K, Kernel kernel, Arrival arrival) {
-        if (!kernel) {
-            throw std::invalid_argument("table: no kernel");
-        }
-        TableCell t;
-        t.state_ = make_state(region, n, K, arrival);
-        t.state_->kernel = std::move(kernel);
-        return t;
-    }
-
-    const CellEntries& TableCell::own_entries() const {
-        return state_->entries;
-    }
-
     const CellGeometry& TableCell::geometry() const {
         return state_->cell.geometry;
     }
@@ -127,26 +79,7 @@ namespace bolt {
         const State& s = *state_;
         std::vector<int> rows, cols;
         std::vector<Colour> vals;
-        if (s.kernel) {
-            std::vector<TableEntry> ins, outs;
-            for (int i = 0; i < e.in_count(); ++i) {
-                ins.push_back(entry_of(s.cell.geometry, e, i, true));
-            }
-            for (int o = 0; o < e.out_count(); ++o) {
-                outs.push_back(entry_of(s.cell.geometry, e, o, false));
-            }
-            for (int i = 0; i < e.in_count(); ++i) {
-                for (int o = 0; o < e.out_count(); ++o) {
-                    const Colour k = s.kernel(ins[static_cast<std::size_t>(i)], outs[static_cast<std::size_t>(o)]);
-                    const Colour v = outs[static_cast<std::size_t>(o)].measure * k;
-                    if (v.x != 0.0 || v.y != 0.0 || v.z != 0.0) {
-                        rows.push_back(o);
-                        cols.push_back(i);
-                        vals.push_back(v);
-                    }
-                }
-            }
-        } else {
+        {
             // By area: the bin a piece lies in is its (face, grid cell); an in-entry
             // takes the column of its bin's in-entry of the same square, and each value
             // is shared among the pieces of the out-entry's bin by their areas, so a

@@ -1,5 +1,5 @@
 // Check: next-event estimation and the walk's own form of the direct light are the same
-// integral (docs/implementation.md 7), compared on the light of the paths with at most
+// integral (docs/implementation/read.md 7), compared on the light of the paths with at most
 // three surface events before the emitter: next-event estimation cut after 3 events
 // (the camera's emission and one estimate at each event) and the walk's form cut after
 // 4 (the emission met at each) hold exactly those classes, where the two forms differ.

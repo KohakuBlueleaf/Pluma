@@ -1,4 +1,4 @@
-// The lamps an event takes by place (docs/implementation.md 6) where its broad law answers from both sides: a pane of
+// The lamps an event takes by place (docs/implementation/readers.md 7.1) where its broad law answers from both sides: a pane of
 // frosted glass met from within, a lamp outside it. (a) The mean of the draws is that of a connection to every lamp,
 // for a lamp taken for itself and for one that is drawn, and it is not 0; and where an event may spend a connection on
 // every lamp, it does, and the light is the same to the bit. (b) Where the cell says that an event answers

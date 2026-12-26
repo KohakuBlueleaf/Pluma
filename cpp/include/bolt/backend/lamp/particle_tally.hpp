@@ -1,4 +1,4 @@
-// The truth of the lamp side by particles (docs/implementation.md 8, 6.5): light
+// The truth of the lamp side by particles (docs/implementation/truth.md 8, solve.md 6.5): light
 // particles from the same sources, followed by the WHOLE ray form (of every event one
 // line, drawn among all its lines, the field-law line included, and carrying their sum:
 // the rays-only walk carrying light), counted where they cross faces. It is independent of the lamp side's rows and of

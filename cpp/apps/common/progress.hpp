@@ -1,4 +1,4 @@
-// The run's own log of its stages (docs/implementation.md 9): every stage of a program says it begins, with the
+// The run's own log of its stages (docs/implementation/checks.md 9): every stage of a program says it begins, with the
 // seconds since the program's first line, so that a run that dies is placed. Header only.
 #pragma once
 
@@ -17,7 +17,7 @@ namespace bolt::setup {
     }
 
     // Every stage of a program says it begins: one line, flushed, with the seconds since the program's first line,
-    // so that a run that dies is placed (docs/implementation.md 9).
+    // so that a run that dies is placed (docs/implementation/checks.md 9).
     // The stage the program said last (empty before the first): what a refusal names as the stage it was in.
     inline std::string& current_stage() {
         static std::string stage;

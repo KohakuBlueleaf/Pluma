@@ -502,30 +502,4 @@ namespace bolt {
         return c;
     }
 
-    BlockCost cost_of(const FieldPart& part) {
-        BlockCost total;
-        for (const Block& b : part.blocks) {
-            if (b.from.kind == SetKind::PRODUCT || b.to.kind == SetKind::PRODUCT) {
-                continue;
-            }
-            const BlockCost c = cost_of(b);
-            total.stored += c.stored;
-            total.multiply_adds += c.multiply_adds;
-        }
-        return total;
-    }
-
-    RankHistogram ranks_of(const Block& block) {
-        RankHistogram h;
-        if (block.format() != BlockFormat::LOW_RANK) {
-            return h;
-        }
-        const LowRankBlock& lr = std::get<LowRankBlock>(block.payload);
-        for (const LowRankGroup& g : lr.groups) {
-            h.ranks.push_back(g.rank);
-        }
-        h.dense_pairs = static_cast<long>(lr.dense.size());
-        return h;
-    }
-
 }  // namespace bolt

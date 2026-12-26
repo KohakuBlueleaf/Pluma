@@ -1,4 +1,4 @@
-// The scenes of docs/implementation.md section 10, built in code. Every surface lies in
+// The scenes of docs/implementation/scenes.md section 10, built in code. Every surface lies in
 // a region (A3); the camera is a pinhole of width x height pixels.
 #pragma once
 
@@ -30,7 +30,7 @@ namespace bolt {
     // the vertical.
     Scene scene_wall_box(int width, int height);
 
-    // The second set (docs/implementation.md 10): rooms of slab regions, every object a
+    // The second set (docs/implementation/scenes.md 10): rooms of slab regions, every object a
     // tight region of its own, every lamp a rectangle lying in the ceiling's inner
     // face.
 
@@ -70,7 +70,7 @@ namespace bolt {
     // open to a constant environment of radiance 1.
     Scene scene_open_sky(int width, int height);
 
-    // Regions that are not boxes (docs/implementation.md 1.1).
+    // Regions that are not boxes (docs/implementation/scene.md 1.1).
 
     // Scene sphere with the ball's region a box with its eight corners cut, each as
     // close as leaves the ball inside (14 faces).
@@ -85,7 +85,7 @@ namespace bolt {
     // slanted face (a face on no axis), others in its back and its two ends.
     Scene scene_ramp(int width, int height);
 
-    // Sharp surfaces (docs/implementation.md 11).
+    // Sharp surfaces (docs/implementation/sharp_events.md 11).
 
     // Scene 1's room with a mirror lying in the back wall's face.
     Scene scene_mirror_wall(int width, int height);
@@ -104,13 +104,13 @@ namespace bolt {
     // outline soft, wide enough that 256 samples a pixel resolve it.
     Scene scene_mirror_tilt_wide(int width, int height);
 
-    // A medium (docs/implementation.md 13).
+    // A medium (docs/implementation/materials.md 13).
 
     // Scene 1's room and a block of fog standing on the floor under the lamp, its own
     // region (extinction 1.2, albedo 0.8, g 0.3).
     Scene scene_fog(int width, int height);
 
-    // Rough surfaces (docs/implementation.md 13.1).
+    // Rough surfaces (docs/implementation/materials.md 13.1).
 
     // A room with two rows of five balls by roughness 0.05, 0.15, 0.3, 0.5 and 0.8: metal
     // (white) in front, plastic (red) behind, under a ceiling panel and a small bright
@@ -126,7 +126,7 @@ namespace bolt {
     // floor: a point of the ball shows the law's directional albedo.
     Scene scene_rough_furnace(int width, int height);
 
-    // The smooth dielectric (docs/implementation.md 13.2).
+    // The smooth dielectric (docs/implementation/materials.md 13.2).
 
     // A glass ball under a small ceiling lamp (the bright spot on the floor below it,
     // seen with the lamp's light bent through it), a red ball and a blue one beside it.
@@ -143,7 +143,7 @@ namespace bolt {
     Scene scene_glass_furnace(int width, int height);
     Scene scene_glass_slab_furnace(int width, int height);
 
-    // The frosted dielectric (docs/implementation.md 13.3).
+    // The frosted dielectric (docs/implementation/materials.md 13.3).
 
     // Three frosted glass balls (roughness 0.1, 0.3, 0.6) before a red box and a green
     // ball, under a ceiling panel.
@@ -169,7 +169,7 @@ namespace bolt {
     // a time on it.
     Scene scene_law_ball(int width, int height, const Material& ball, int n_lat = 16, int n_lon = 32);
 
-    // The fault page's second group (docs/implementation.md 10.1): glint_ball (a rough metal
+    // The fault page's second group (docs/implementation/scenes.md 10.1): glint_ball (a rough metal
     // ball lit by a small lamp over a diffuse floor), mirror_patch (a mirror throwing a
     // sharp patch of light onto a diffuse wall), colour_balls_wall (coloured diffuse balls
     // close to a wall).
@@ -177,7 +177,7 @@ namespace bolt {
     Scene scene_mirror_patch(int width, int height);
     Scene scene_colour_balls_wall(int width, int height);
 
-    // Shading normals (docs/implementation.md 13.4).
+    // Shading normals (docs/implementation/materials.md 13.4).
 
     // A coarse smooth-shaded Lambert ball, a smooth-shaded cylinder and a smooth-shaded
     // rough ball in a lit room.
@@ -216,14 +216,14 @@ namespace bolt {
     // scenes' are listed by their own headers.
     std::vector<std::string> scene_names();
 
-    // The walk's cut (docs/implementation.md 5): the least N with rho_max^N <= weight
+    // The walk's cut (docs/implementation/unified_cell.md 5): the least N with rho_max^N <= weight
     // (numerics' walk_cut_weight unless given), for the largest albedo rho_max (1 when
     // rho_max is 0). Throws std::invalid_argument for rho_max outside [0, 1): the walk
     // would never be cut.
     int walk_cut(Real rho_max);
     int walk_cut(Real rho_max, Real weight);
 
-    // The cut of a chain of sharp events (docs/implementation.md 11): walk_cut with
+    // The cut of a chain of sharp events (docs/implementation/sharp_events.md 11): walk_cut with
     // numerics' sharp_chain_cut_weight.
     int sharp_chain_cut(Real k_max);
 

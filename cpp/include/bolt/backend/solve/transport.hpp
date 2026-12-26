@@ -1,7 +1,6 @@
-// The transport between the cells (docs/implementation.md 3.2, 4, 6.4): T's first half, H,
-// the light an out-entry sends on arriving as the in-field of another cell: the
-// hand-over across the shared parts and the empty space's table, in one table by global
-// entry, with the shares that go to no in-entry.
+// The transport between the cells (docs/implementation/interface.md 3.2, empty_space.md 4, solve.md 6.4): T's first
+// half, H, the light an out-entry sends on arriving as the in-field of another cell: the hand-over across the shared
+// parts and the empty space's table, in one table by global entry, with the shares that go to no in-entry.
 #pragma once
 
 #include <vector>

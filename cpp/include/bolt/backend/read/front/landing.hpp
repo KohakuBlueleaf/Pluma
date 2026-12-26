@@ -8,7 +8,7 @@
 
 #include "bolt/backend/read/front/record.hpp"
 #include "bolt/backend/read/front/way.hpp"
-#include "bolt/backend/read/sky_certificate.hpp"
+#include "bolt/backend/read/sky/sky_certificate.hpp"
 #include "bolt/unified/ray_part.hpp"
 
 namespace bolt::front {

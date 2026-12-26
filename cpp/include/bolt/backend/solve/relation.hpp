@@ -1,4 +1,4 @@
-// The entry relation G (docs/implementation.md 6, the definition's second term of A): the
+// The entry relation G (docs/implementation/solve.md 6, the definition's second term of A): the
 // light that is already in the field, enters a cell and leaves it WITHOUT being mixed (a
 // pass, a mirror's reflection, refracted light, a narrow lobe: no field-law line taken
 // in that cell) is RAYS: it goes on by lines, across cells, through every pass and ray
@@ -10,15 +10,13 @@
 //   (uniform in its bin, the builder's measure), the share that leaves the entry's cell as
 //   lines and first is written in a row by a cell onto that unknown (anywhere in the scene).
 //   Targets are OUT and private unknowns, or the IN itself when a line stops on a
-//   field-only cell before the response (docs/field_in.md).
+//   field-only cell before the response (docs/implementation/field_in.md).
 //
-// It is made ONCE BEFORE THE LOOP (by the lamp side's lines, or from the cells' own KEPT
-// blocks: relation_from_kept_blocks) and applied IN THE LOOP in place of the KEPT blocks of
+// It is made ONCE BEFORE THE LOOP (by the lamp side's lines) and applied IN THE LOOP in place of the KEPT blocks of
 // the cells chosen: u_out = (MIXED blocks, private blocks) x + G x_in + S. The cells that
 // are chosen are a vector by cell: the empty space never (its passage stays its table).
 #pragma once
 
-#include <memory>
 #include <vector>
 
 #include "bolt/backend/assembly/assembled.hpp"
@@ -40,26 +38,9 @@ namespace bolt {
         Colour weight{};
     };
 
-    enum class PathHistory : unsigned char { UNKNOWN, STRAIGHT, CHANGED };
-
-    // One crossing before reduction by entry. Incoming records also retain the
-    // preceding outgoing entry; a terminal arrival is not a transit crossing.
-    struct RelationVisit {
-        int entry, preceding;
-        Colour weight;
-        PathHistory history;
-        bool terminal;
-    };
-    struct RelationPath {
-        int origin = -1;
-        std::vector<RelationVisit> visits;
-    };
-    using RelationPaths = std::vector<RelationPath>;
-
     struct EntryRelation {
         bool tagged = false;
         std::vector<RelationValue> straight_inc, straight_out;
-        std::shared_ptr<const RelationPaths> paths;
         // The number of global entries (in and out together: the assembly's numbering), and
         // the number of unknowns of the field (the entries, then the cells' private unknowns).
         int entries = 0, unknowns = 0;
@@ -144,13 +125,5 @@ namespace bolt {
     // y += C x: the rays' crossings of the relation (by global entry) of the sources' flux x
     // (by unknown: the in-field on the in-entries, the private solution on the private ones).
     void apply_crossings(const EntryRelation& relation, const std::vector<Colour>& x, std::vector<Colour>& y);
-
-    // The relation that holds exactly the chosen cells' own KEPT blocks: each column of a
-    // chosen cell's KEPT blocks (IN -> OUT, any stored format) lands on the same cell's
-    // out-entries with the same values, lost = 0, kept = the column's sum. Solving with it
-    // (those blocks skipped, G applied) is today's solve. `by_lines` is a vector by cell
-    // (an entry for every cell of the scene; a cell with no region is never chosen).
-    EntryRelation relation_from_kept_blocks(const Operators& ops, const AssembledScene& scene,
-                                            const std::vector<char>& by_lines);
 
 }  // namespace bolt

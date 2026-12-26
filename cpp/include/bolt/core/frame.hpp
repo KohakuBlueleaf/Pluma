@@ -1,4 +1,4 @@
-// The frame of a face (docs/implementation.md 3.1): the unit vectors of the face's own two
+// The frame of a face (docs/implementation/interface.md 3.1): the unit vectors of the face's own two
 // axes and its outward normal.
 #pragma once
 

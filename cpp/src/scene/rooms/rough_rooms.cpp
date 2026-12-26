@@ -1,4 +1,4 @@
-// The scenes of rough surfaces (docs/implementation.md 13.1).
+// The scenes of rough surfaces (docs/implementation/materials.md 13.1).
 #include "bolt/scene/scenes.hpp"
 #include "bolt/material/dielectric.hpp"
 #include "bolt/material/gltf.hpp"

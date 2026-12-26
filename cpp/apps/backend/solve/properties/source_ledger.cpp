@@ -1,8 +1,8 @@
-// Property: the ledger of the whole source's energy into the field (docs/implementation.md 6). What the sources emitted
-// is what the lamp side sent to the sink, absorbed, cut or lost before the field (or left unresolved: a line a cell's
-// work budget ended), plus what the field absorbed in the cells (by the builders' losses, or by the cell's own sum),
-// sent to the sink, lost in transport or left unresolved. The field's input is the lamp side's S and laid_in. Each
-// line below says the scene, what was measured (every term as a share of the emitted power), the theoretical value
+// Property: the ledger of the whole source's energy into the field (docs/implementation/solve.md 6). What the sources
+// emitted is what the lamp side sent to the sink, absorbed, cut or lost before the field (or left unresolved: a line a
+// cell's work budget ended), plus what the field absorbed in the cells (by the builders' losses, or by the cell's own
+// sum), sent to the sink, lost in transport or left unresolved. The field's input is the lamp side's S and laid_in.
+// Each line below says the scene, what was measured (every term as a share of the emitted power), the theoretical value
 // (the shares add to 1) and the error; nothing is judged.
 #include <algorithm>
 #include <cmath>

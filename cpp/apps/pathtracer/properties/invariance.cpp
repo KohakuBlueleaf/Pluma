@@ -17,7 +17,7 @@ using namespace bolt;
 namespace {
 
     // The walks are cut after 32 events in this comparison, as in traced = control
-    // (docs/implementation.md 9): beyond that it would measure the growth of rounding.
+    // (docs/implementation/checks.md 9): beyond that it would measure the growth of rounding.
     constexpr int CHECK_CUT = 32;
 
     Real difference(const Rendering& a, const Rendering& b, Real* mean, long* parted) {

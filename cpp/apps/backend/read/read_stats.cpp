@@ -424,8 +424,9 @@ static int program_main(int argc, char** argv) {
         std::ostringstream t;
         char line[400];
         t << "configuration " << label << ": R = " << R << " runs, " << width << " x " << height << " pixels, "
-          << static_cast<long>(dof) << " degrees of freedom; reference SE in z: "
-          << (have_pixel_se ? "measured" : "upper bound from RGB") << '\n';
+          << static_cast<long>(dof)
+          << " degrees of freedom; reference SE in z: " << (have_pixel_se ? "measured" : "upper bound from RGB")
+          << '\n';
         std::snprintf(line, sizeof line, "%-34s %10s %10s %10s | %10s %10s %10s\n", "share of pixels with |z| below",
                       "1", "2", "3", "t(1)", "t(2)", "t(3)");
         t << line;

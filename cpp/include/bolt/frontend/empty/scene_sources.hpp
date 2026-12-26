@@ -1,4 +1,4 @@
-// A scene's empty space (docs/implementation.md 1.3, 5.3): the cell whose sources are the
+// A scene's empty space (docs/implementation/scene.md 1.3, unified_cell.md 5.3): the cell whose sources are the
 // scene's lamps without geometry and its sky, one source each, in the order point lights,
 // spot lights, directional lights, then the sky map or the constant environment.
 #pragma once

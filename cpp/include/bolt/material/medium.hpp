@@ -1,4 +1,4 @@
-// The law of a homogeneous medium (docs/implementation.md 13): pure functions of the
+// The law of a homogeneous medium (docs/implementation/materials.md 13): pure functions of the
 // medium's numbers, with no dependence on a cell, a scene's geometry or a tracer. The
 // free flight by the exponential law, the transmittance, and the Henyey-Greenstein
 // phase function with its sampler. The path tracer and any later cell kind ask these.

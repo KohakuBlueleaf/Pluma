@@ -1,4 +1,4 @@
-// What the solve of the field returns (docs/implementation.md 6.4). Every vector by
+// What the solve of the field returns (docs/implementation/solve.md 6.4). Every vector by
 // unknown has the assembly's numbering (EntryNumbering): the global entries, then each
 // cell's private unknowns.
 #pragma once

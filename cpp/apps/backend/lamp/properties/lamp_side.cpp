@@ -1,4 +1,4 @@
-// Property: the lamp side on unified cells (docs/implementation.md 6.5, 6.6): the right-hand side S of the field
+// Property: the lamp side on unified cells (docs/implementation/solve.md 6.5, 6.6): the right-hand side S of the field
 // equation that the sources' lines make. Each line below says the arrangement, what was measured, the theoretical
 // value and the error; nothing is judged.
 //   (a) closed forms: a diffuse slab under a point light has, at every piece of its top face, S = rho I Omega (Omega

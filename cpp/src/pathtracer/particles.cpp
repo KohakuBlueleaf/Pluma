@@ -9,9 +9,9 @@
 #include <omp.h>
 
 #include "bolt/frontend/triangles/guard.hpp"
-#include "bolt/frontend/triangles/ownership.hpp"
-#include "bolt/frontend/triangles/primitive.hpp"
-#include "bolt/frontend/triangles/surface_law.hpp"
+#include "bolt/frontend/triangles/pieces/ownership.hpp"
+#include "bolt/frontend/triangles/pieces/primitive.hpp"
+#include "bolt/frontend/triangles/surface/surface_law.hpp"
 #include "bolt/core/keyed.hpp"
 #include "bolt/core/numerics.hpp"
 #include "bolt/geometry/region.hpp"

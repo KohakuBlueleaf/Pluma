@@ -1,13 +1,13 @@
-// Check: a homogeneous medium in the path tracer, the control (docs/implementation.md
+// Check: a homogeneous medium in the path tracer, the control (docs/implementation/materials.md
 // 13). The cell side of a medium is not built, so every identity is of the control and
 // of the particles that share its walk.
 // (1) The medium furnace: scene furnace with a block of medium inside, the medium and
 //     every surface emitting Le and returning the share rho. The control's walk ends by the unbiased roulette
-//     (docs/implementation.md 7), so a pixel is a random number whose mean is exact, and the identity is stated twice:
-//     path by path with the roulette off, every pixel is Le (1 - rho^N) / (1 - rho) to rounding (the walk cut after N
-//     events), and with the roulette the picture's mean is the uncut series Le / (1 - rho) within 4 standard errors
-//     (picture_mean.hpp), the camera outside the medium and inside it; and the same furnace with the medium's albedo
-//     changed is NOT the exact value, in either form (the furnace sees the medium).
+//     (docs/implementation/read.md 7), so a pixel is a random number whose mean is exact, and the identity is stated
+//     twice: path by path with the roulette off, every pixel is Le (1 - rho^N) / (1 - rho) to rounding (the walk cut
+//     after N events), and with the roulette the picture's mean is the uncut series Le / (1 - rho) within 4 standard
+//     errors (picture_mean.hpp), the camera outside the medium and inside it; and the same furnace with the medium's
+//     albedo changed is NOT the exact value, in either form (the furnace sees the medium).
 // (2) The particles' ledger on fog and fog_pair: emitted = absorbed in surfaces +
 //     absorbed in the medium + sink + cut, and every region's net flux out is its
 //     emission less its absorption, to rounding; the crossings reported add up to the
@@ -35,7 +35,7 @@
 #include <omp.h>
 
 #include "bolt/frontend/triangles/make_cells.hpp"
-#include "bolt/frontend/triangles/ownership.hpp"
+#include "bolt/frontend/triangles/pieces/ownership.hpp"
 #include "bolt/core/numerics.hpp"
 #include "bolt/pathtracer/control.hpp"
 #include "bolt/pathtracer/particles.hpp"

@@ -1,4 +1,4 @@
-// The cost of a run by stage (docs/implementation.md 6, the frame): counts, each class
+// The cost of a run by stage (docs/implementation/solve.md 6, the frame): counts, each class
 // apart (lines and segments; matrix multiply-adds; stored values), the time beside.
 #pragma once
 
@@ -14,10 +14,8 @@ namespace bolt {
     struct ReadCost {
         // What the pixels' own walks counted (PIXEL: grows with the pixels).
         ReadStats stats;
-        // What the gather's build counted (SPACE: made once for the frame, the rasters' cells and
-        // fragments and the lines taken from them), the reader's gather_stats().
+        // What the preparation of the read counted once for the frame (Reader::prepared).
         ReadStats built;
-        ObservationBuild observation;
         long primary_lines = 0;
         // Point tests of submitted triangles and cell faces. A line-based camera makes none.
         OpCount camera_tests = 0;
@@ -58,7 +56,7 @@ namespace bolt {
     // Whole-picture coverage and projection arithmetic, including all repetitions.
     void print_spatial_work(std::FILE* out, const ReadStats& stats);
 
-    // Prints the cost of a frame by CLASS, each class in a column of its own (docs/implementation.md
+    // Prints the cost of a frame by CLASS, each class in a column of its own (docs/implementation/solve.md
     // 6, the cost table): raster cells, vector operations (the geometric units), events, drawn
     // samples, matrix multiply-adds, line segments (SPACE: made once for the scene; PIXEL: a pixel's),
     // look-ups (SPACE, PIXEL) and the values stored; a row a stage, marked FIXED or PER PIXEL and

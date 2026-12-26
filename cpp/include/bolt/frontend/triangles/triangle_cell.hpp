@@ -8,8 +8,8 @@
 #include <vector>
 
 #include "bolt/frontend/triangles/cell.hpp"
-#include "bolt/frontend/triangles/ownership.hpp"
-#include "bolt/frontend/triangles/piece_tree.hpp"
+#include "bolt/frontend/triangles/pieces/ownership.hpp"
+#include "bolt/frontend/triangles/pieces/piece_tree.hpp"
 
 namespace bolt {
 

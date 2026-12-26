@@ -1,4 +1,4 @@
-// Check: the opacity law (docs/implementation.md 13.5) as pure functions: the coverage of
+// Check: the opacity law (docs/implementation/materials.md 13.5) as pure functions: the coverage of
 // OPAQUE, MASK and BLEND by alpha, the alpha of a factor and a texture's alpha, and that the
 // covered and the empty part of a point sum to 1 (a + (1 - a) = 1 for every mode).
 // Arguments: none.

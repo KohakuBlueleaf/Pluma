@@ -1,4 +1,4 @@
-// What the read counted of the receiver's own shadows of a parallel beam (docs/implementation.md 7.2).
+// What the read counted of the receiver's own shadows of a parallel beam (docs/implementation/read.md 7.2).
 #pragma once
 
 #include "bolt/core/sum.hpp"
