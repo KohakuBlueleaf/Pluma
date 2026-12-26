@@ -1800,7 +1800,7 @@ places near it. It is made in the fused frame of the gaze alone ([`read_halves.m
 every lamp). Where the world has no more than N, each is taken once. Else a lamp that spans at least `lampnear` of the
 event's hemisphere is taken for itself, and the others share what is left of the N as draws from the index of the sources
 (`carry/source_index.hpp`), each divided by its whole probability; half of them go to the lamps the cell's faces saw,
-where the solve says so ([`gaze.md`](gaze.md) 7), and a near lamp that is drawn counts 0. So the mean is that of all lamps
+where the solve says so ([`gaze.md`](gaze.md) 7) and not all of these are near, and a near lamp that is drawn counts 0. So the mean is that of all lamps
 for every N, and N decides the grain. The lamps behind the surface are left out only where the cell says that its event
 answers nothing from there (`Answer::front_side_only`; frosted glass does answer). Ray takes its lamps in the same way.
 A lamp seen in a *narrow lobe* is found by the lobe's line or by a connection, and the two part its light by `p / (p + b)`
@@ -1921,7 +1921,8 @@ there, 4 at least.
 
 Where the law is not Lambert's a gloss may count as broad and still be far narrower than a square of the sky. Its peak is
 then come upon by one draw in hundreds, which knows nothing of the gloss and weighs forty times the others: a bright
-pixel. So one draw in three goes along the event's own law instead (the field-law line, `line(handle, lines, u)`). A
+pixel. So one draw in three goes along the event's own law instead (the field-law line, `line(handle, lines, u)`). Their
+numbers are laid evenly, so each part of the answer, a matt ground and a gloss, gets its share of them to within one (I below). A
 direction `w` is weighed by how often either kind comes to it, together: `K(w) L(w) / (n_s p_s(w) + n_o p_o(w))`, `p_s` the
 chance of its square times the sky's density there (`BroadParts::along`), `p_o` the density of the law
 (`KernelValue::density`). No draw then weighs more than the smaller of what the two would give it alone, and the mean

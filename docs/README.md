@@ -55,7 +55,7 @@ claimed. The programs and their arguments are in [`../cpp/README.md`](../cpp/REA
 | [`architecture.md`](architecture.md) | the chain as data flow, the answer of each kind of cell to each question of the cell contract, the folder rules. |
 | [`cells.md`](cells.md) | how a kind of cell is written. |
 | [`gaze.md`](gaze.md) | the solve that starts from the camera: which cells join, which sources give light, the waves of demand and of light, what the read is given, the gaze and the read in one frame. |
-| [`read_halves.md`](read_halves.md) | the Ray and the Flight read in two halves, what asks the world and what reads the light, the record between them, the instrument. |
+| [`read_halves.md`](read_halves.md) | the Ray and the Flight read in two halves, the Quill read, what asks the world and what reads the light, the record between them, the instrument. |
 | [`read_presets.md`](read_presets.md) | the presets of the two reads, and how they were found. |
 | [`scenes.md`](scenes.md) | the eighteen scenes of the gallery, the other named scenes, the toy scenes with their closed forms, how two regions share a face, what of glTF is read and what is not. |
 | [`results.md`](results.md) | the eighteen pictures against their reference and the toy scenes against their closed forms, with the method and the tools that make the tables. |

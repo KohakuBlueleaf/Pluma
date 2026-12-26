@@ -8,7 +8,8 @@
 // connection to every one, and so have those of an event that knows nothing, chosen among candidates. (f) In a closed
 // room whose walls all send radiance L each point of them takes albedo x L,
 // with no line. (g) A lamp that has maps is asked by connections all the same where a group speaks of it, whatever its trial
-// found, and read from the maps by an event in no group.
+// found, and read from the maps by an event in no group. (h) Where the one lamp that the event's cell saw is near and so is
+// taken for itself, the draws among the others have the mean of a connection to every lamp all the same.
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -386,6 +387,78 @@ namespace {
              apart_alone <= STANDARD_ERRORS && std::fabs(sum_alone - sum_every) <= STANDARD_ERRORS * std::sqrt(squares_alone), text);
     }
 
+    // A wide lamp over the board's edge, the only one that the floor's faces saw and near to it, and small ones about it.
+    void one_seen_and_near() {
+        constexpr int ROW = 10, FEW = 6, WIDE = 2;
+        constexpr Real HALF_WIDE = 0.8, NEAR = 0.02;
+        auto scene = std::make_shared<Scene>();
+        scene->name = "floor, board, a wide lamp and small ones";
+        scene->materials.resize(4);
+        scene->materials[0].rho = {ALBEDO, ALBEDO, ALBEDO};
+        scene->materials[2].rho = scene->materials[3].rho = {0, 0, 0};
+        scene->materials[2].emitted = {EMITTED, EMITTED, EMITTED};
+        // (Dim, so that the light of the small ones is told.)
+        scene->materials[3].emitted = {EMITTED / 100, EMITTED / 100, EMITTED / 100};
+        region(scene.get(), "floor", {-2, -0.1, -2}, {2, 0.1, 2});
+        region(scene.get(), "board", {-4, 0.9, -4}, {0, 1.1, 4});
+        region(scene.get(), "wide lamp", {Real(-0.85), 1.9, Real(-0.85)}, {Real(0.85), 2.1, Real(0.85)});
+        quad(scene.get(), {-2, 0, -2}, {0, 0, 4}, {4, 0, 0}, 0);
+        quad(scene.get(), {-4, 1, -4}, {4, 0, 0}, {0, 0, 8}, 1);
+        quad(scene.get(), {-HALF_WIDE, 2, -HALF_WIDE}, {2 * HALF_WIDE, 0, 0}, {0, 0, 2 * HALF_WIDE}, 3);
+        for (int k = 0; k < ROW * ROW; ++k) {
+            const Real x = Real(-1.6) + Real(0.32) * (k % ROW), z = Real(-1.6) + Real(0.32) * (k / ROW);
+            if (std::max(std::fabs(x + Real(0.15)), std::fabs(z + Real(0.15))) > Real(1.01)) {
+                region(scene.get(), "lamp", {x, 1.9, z}, {x + Real(0.3), 2.1, z + Real(0.3)});
+                quad(scene.get(), {x + Real(0.05), 2, z + Real(0.05)}, {0.2, 0, 0}, {0, 0, 0.2}, 2);
+            }
+        }
+        World world(scene);
+        for (int j = 0; j < SIDE; ++j) {
+            for (int i = 0; i < SIDE; ++i) {
+                world.add(0, {Real(-1.5) + 3 * (i + Real(0.5)) / SIDE, 0.05, Real(-1.5) + 3 * (j + Real(0.5)) / SIDE}, {0, -1, 0});
+            }
+        }
+        const SourceIndex index(*world.carrier);
+        front::LampIndex lamps;
+        lamps.index = &index;
+        lamps.seen[0].push_back(WIDE);
+        front::KnownLamps known(*world.carrier, &index, TILE, FEW, 0, 0);
+        known.learn(world.landings, SIDE, 1, SIDE * SIDE, &lamps.seen);
+        ReadOptions few, all;
+        few.arrival = all.arrival = ArrivalMode::CONNECT;
+        few.g_direct = all.g_direct = 1;
+        few.lamp_draws = FEW;
+        few.lamp_near = NEAR;
+        const LightMaps maps(*world.carrier, {});
+        const front::Lamps drawn(*world.carrier, maps, few, &lamps), every(*world.carrier, maps, all, &lamps);
+        ReadStats stats, other;
+        long events = 0, no_number = 0;
+        Real apart = 0, sum = 0, sum_every = 0, squares = 0;
+        for (std::size_t k = 0; k < world.landings[0].events.size(); k += 23) {
+            const front::Landed& at = world.landings[0].events[k];
+            const std::vector<front::LampGroup::Rest>& rest = at.group->rest;
+            if (rest.size() < 2 || std::none_of(rest.begin(), rest.end(), [](const front::LampGroup::Rest& r) { return r.seen; })) {
+                continue;
+            }
+            const Light l = light_of(drawn, at, at.group, &stats, STREAMS), e = light_of(every, at, nullptr, &other, STREAMS);
+            const Real error = std::sqrt(l.error * l.error + e.error * e.error);
+            no_number += std::isfinite(l.mean) ? 0 : 1;
+            apart = std::max(apart, std::fabs(l.mean - e.mean) / (error + numerics().check_legal_round));
+            sum += l.mean;
+            sum_every += e.mean;
+            squares += error * error;
+            ++events;
+        }
+        char text[200];
+        std::snprintf(text, sizeof text, "%ld events, %.2f near lamps an event", events,
+                      double(stats.lamps_near) / double(std::max(events, 1L) * STREAMS));
+        hold("the one seen lamp is near, others are drawn", events > 0 && stats.lamps_near == events * STREAMS && stats.lamps_drawn > 0, text);
+        std::snprintf(text, sizeof text, "%.4f of the light; at most %.2f standard errors, all events together %.2f; %ld no number",
+                      double(sum / sum_every), double(apart), double(std::fabs(sum - sum_every) / std::sqrt(squares)), no_number);
+        hold("its draws against a connection to every lamp",
+             no_number == 0 && apart <= STANDARD_ERRORS && std::fabs(sum - sum_every) <= STANDARD_ERRORS * std::sqrt(squares), text);
+    }
+
     void furnace() {
         auto scene = std::make_shared<Scene>();
         scene->name = "furnace";
@@ -450,6 +523,8 @@ int main() {
     beside_maps();
     std::printf("many lamps\n");
     many_lamps();
+    std::printf("the one seen lamp near\n");
+    one_seen_and_near();
     std::printf("a furnace\n");
     furnace();
     std::printf("%s\n", failures == 0 ? "all hold" : "NOT GOOD");

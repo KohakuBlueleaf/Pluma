@@ -46,28 +46,36 @@ using namespace bolt::setup;
 
 namespace {
 
-    // What `quality` stands for: the counts `held`, `price`, `lineprice` and `mapside` (docs/gaze.md 9).
+    // What `quality` stands for (docs/gaze.md 9): `apart`, which holds for by=fused alone, and the counts. The price
+    // starts at `rule_price` where apart=rule.
     struct Quality {
         const char* name;
+        const char* rule_price;
         std::map<std::string, std::string> counts;
     };
     const std::vector<Quality> QUALITIES = {
         {"fast",
-         {{"held", "0.03"},
+         "10",
+         {{"apart", "all"},
+          {"held", "0.03"},
           {"price", "10"},
           {"lineprice", "0.1"},
           {"mapside", "1"},
           {"quillside", "12"},
           {"quillparts", "4"}}},
         {"normal",
-         {{"held", "0.01"},
+         "0.15625",
+         {{"apart", "rule"},
+          {"held", "0.01"},
           {"price", "10"},
           {"lineprice", "0.1"},
           {"mapside", "2"},
           {"quillside", "16"},
           {"quillparts", "4"}}},
         {"fine",
-         {{"held", "0.003"},
+         "10",
+         {{"apart", "all"},
+          {"held", "0.003"},
           {"price", "10"},
           {"lineprice", "0.01"},
           {"mapside", "4"},
@@ -92,17 +100,19 @@ namespace {
              "groups of a set all go on, and their tables give and take exactly)"},
             {"groupevents", 'i', "1024", "groups: the most events of a line inside a group"},
             {"quality", 'w', "normal",
-             "fast | normal | fine: sets held, price, lineprice, mapside, quillside and quillparts where they are not "
+             "fast | normal | fine: sets apart, held, price, lineprice, mapside, quillside and quillparts where they "
+             "are not "
              "given"},
-            {"held", 'r', "quality", "the most demand held in the end, as a share of what the measurement reads"},
-            {"price", 'r', "quality", "the price of asking a face, in beams, where it starts"},
-            {"lineprice", 'r', "quality", "the demand one line of a look stands for"},
-            {"apart", 'w', "all",
+            {"apart", 'w', "quality",
              "all: every cell and every square of a face is told apart | rule: only what spans more than a pixel as "
              "the "
              "camera sees it, or has indirect demand over the price; else cells answer as one group and squares look "
              "out "
-             "as one (by=fused; docs/gaze.md 13)"},
+             "as one (by=fused alone; docs/gaze.md 13)"},
+            {"held", 'r', "quality", "the most demand held in the end, as a share of what the measurement reads"},
+            {"price", 'r', "quality",
+             "the price of asking a face, in beams, where it starts; by quality another one with apart=rule"},
+            {"lineprice", 'r', "quality", "the demand one line of a look stands for"},
             {"tries", 'i', "256", "the most lines tried for an entry"},
             {"further", 'i', "256",
              "the most further lines of an entry of a cell's own turned light that found none of it"},
@@ -198,10 +208,17 @@ namespace {
             const auto given = keys->find(k.name);
             const bool by_hand = given != keys->end();
             const bool of_quality = quality && quality->counts.count(k.name);
+            const auto by_quality = [&]() -> std::string {
+                if (k.name == "apart" && out->value.at("by") != "fused") {
+                    return "all";
+                }
+                return k.name == "price" && out->value.at("apart") == "rule" ? quality->rule_price
+                                                                             : quality->counts.at(k.name);
+            };
             const std::string text =
                 by_hand ? given->second
                 : no_shortcut && (k.name == "lobeless" || k.name == "privateblocks" || k.name == "passinpart") ? "0"
-                : of_quality ? quality->counts.at(k.name)
+                : of_quality ? by_quality()
                              : k.value;
             long whole = 0;
             Real real = 0;

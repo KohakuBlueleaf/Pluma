@@ -535,13 +535,14 @@ namespace bolt::front {
         const Real all = left.all, seen = left.seen;
         const int n = left.draws;
         stats.lamps_drawn += n;
-        // The chance of each; half of it goes to those the faces of the event's cell saw.
+        // The chance of each; half of it goes to those the faces of the event's cell saw, as far as these are drawn:
+        // where all of them are taken for themselves the draws are the others'.
         const Real half = seen > 0 ? Real(0.5) : Real(0);
         const auto chance_of = [&](std::size_t k) {
             if (k >= rest.size()) {
                 return (1 - half) * left.images[k - rest.size()] / all;
             }
-            return (1 - half) * bound[k] / all + (rest[k].seen ? half * bound[k] / seen : Real(0));
+            return (1 - half) * bound[k] / all + (half > 0 && rest[k].seen ? half * bound[k] / seen : Real(0));
         };
         const Vec2 corner{number(PURPOSE_LAMP_POINT) + Real(0.5), number(PURPOSE_LAMP_POINT + 1) + Real(0.5)};
         const std::size_t count = rest.size() + left.images.size();

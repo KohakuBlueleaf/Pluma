@@ -688,10 +688,10 @@ the measure lost in looks; the cells met and how many of them never joined; the 
 the seconds of the step that met them first); the weight unknown.
 
 The solve takes counts and has no preset. `render_gaze` offers three, `quality=fast|normal|fine`; each sets
-`held_most`, `price`, `line_price` and `mapside`, the most maps a side of a lamp's piece (section 8), and nothing
-else, one of them given by hand is taken as given, and the run prints which came from where. `mapside` is 1, 2 and 4:
+`held_most`, `price`, `line_price`, `mapside`, the most maps a side of a lamp's piece (section 8), the lines of Quill's places, and `apart`: `rule` with `normal`,
+which is section 13, `all` with the two others. `by=gaze` and `by=full` always tell all apart. One of them given by hand is taken as given, and the run prints which came from where. `mapside` is 1, 2 and 4:
 more maps make a half shadow softer and cost their time once a frame. The price starts so high that `held_most` alone
-decides how much is asked. Second frame, 480 x 270, one stream; the light is the picture's mean over that of the same
+decides how much is asked; with `apart=rule` it starts at .15625, so that the first waves do not lay out what the next ones divide. Second frame, 480 x 270, one stream; the light is the picture's mean over that of the same
 read with nearly everything asked (`price` and `line_price` 1e-3), then the root mean square of the differences of 8 x
 8 blocks over the mean:
 
@@ -709,7 +709,20 @@ Another stream moves the blocks by .03 to .07 and the mean by up to .7 %; `norma
 in their blocks and .3 % in the mean. A `line_price` of .1 loses no light against .01 in the arcade and the reading
 room, the two with the most lines from sources without extent: the means differ by at most .08 %, blocks of 30 x 30
 pixels by .1 % to .5 %, and what differs with one stream is not what differs with the next (correlation .2 and -.6).
-The last row is the case section 6 warns of: `fast` is not for a scene whose brightest light lies far behind what is
+The table was made with `apart=all`. `normal` with `rule` beside it, the same measure with Flight, two streams, each against its own
+reference:
+
+| | `apart=all` | `apart=rule` |
+|---|---|---|
+| `hall` | .9981, .0117 and .9997, .0113 | 1.0016, .0122 and .9986, .0119 |
+| `workshop` | .9975, .0128 and .9980, .0178 | .9962, .0244 and .9987, .0272 |
+| `district` | .9984, .0211 and .9979, .0234 | .9963, .0248 and 1.0003, .0269 |
+| `arcade` | 1.0001, .0041 and .9972, .0069 | 1.0010, .0053 and .9979, .0075 |
+| `reading_room` | .9983, .0054 and 1.0016, .0056 | .9981, .0057 and 1.0011, .0055 |
+
+The reference of one stream lies .016 to .063 in its blocks from that of the other, so all of these are below what another stream changes.
+
+The last row of the first table is the case section 6 warns of: `fast` is not for a scene whose brightest light lies far behind what is
 seen.
 
 A result is compared with truths that do not come from this code:
@@ -730,7 +743,11 @@ A result is compared with truths that do not come from this code:
    asset made again, except where two touching cells moved against each other (the assets are kept in a store
    that outlives the frame's world and is keyed by the cell and its contacts, not by its place);
 6. at the price 0 and with every entry asked, the work before the read beside the full solve's: the aim is
-   not to be above it.
+   not to be above it;
+7. two ways that should make one picture (`apart=rule` and `apart=all`, a stage before and after a change): what lasts of
+   their difference, over several streams or the frames of a slow film, by blocks of 10 x 10 pixels, the largest of it and
+   where (`tools/lasting.py`). A surface that loses the light of its lamps in every frame shows there; the mean of the picture and
+   the scatter from frame to frame do not tell it.
 
 ## 10. Files
 
@@ -831,8 +848,8 @@ the bit.
 
 ## 12. The gaze and the read in one frame
 
-Section 8 hands the solve to a read that walks from the camera a second time. In the fused frame (`backend/fused`; the Ray
-and the Flight read) there is one walk, and what is done to the light optically is done once. A **beam of view** is followed from the
+Section 8 hands the solve to a read that walks from the camera a second time. In the fused frame (`backend/fused`; the Ray,
+the Flight and the Quill read) there is one walk, and what is done to the light optically is done once. A **beam of view** is followed from the
 camera to the first broad surfaces it comes to, and there stand **records**. A record receives light like an entry of a
 face, but it only takes: it sends nothing back and is no unknown of the loop. Only the back half knows pixels. A beam is
 as wide as a pixel so far and has one line.
@@ -844,7 +861,7 @@ as wide as a pixel so far and has one line.
 | 3 | the region grows (sections 4 to 6) | unchanged |
 | 4 | the sources lay their light on it (section 7), the lamps' maps are made and their light by sharp turns is sent (section 8), and the records are served: the lamps' light at each, and its continued lines to the places where they will read the solution (`front::World::serve`) | after the region, for only then is it known which cells are solved, which lamps their faces saw, and where the light comes from that no line finds |
 | 5 | the light is driven (section 7) | unchanged; the records take no part |
-| 6 | the records get the light of the sky (`front::World::sky`) and are read on the light that was driven (`front::Light`). Of the cells only those that a record names are made ready (`hand_light`) | below |
+| 6 | the records get the light of the sky (`front::World::sky`) and are read on the light that was driven (`front::Light`). Of the cells only those that a record names are made ready (`hand_light`). By Quill all in the solve are, and before the sky the places look out, for they bring a part of it ([`read_halves.md`](read_halves.md) 4d) | below |
 | 7 | the back half: the answers become pixels | `weigh_pixels` |
 
 No draw changes: the lines, their keys and the order of their sums are those of the two one after the other.
@@ -1090,3 +1107,22 @@ it holds has. Where a row of the measurement names an unknown, the nodes over it
 The relations name entries, and lead to the node that stands with the entry's share `nu_j / nu_H`; links of a row that lead to the same node are
 one. Both kinds of waves go between nodes only. When they have ended the light stays with the nodes (section 8), and the demand is given to the unknowns again, even inside
 every node, for whoever reads it by entry (sections 7 and 8).
+
+### What it costs and what it saves
+
+Wall clock time of a later frame, 960 x 540, one repetition, 24 threads, the scene's setup not in it. The machine had other work, which can only add time, so the
+least of 36 frames and the median of their lowest quarter are given, `all` and `rule` by turns:
+
+| | reader | least, s: all, rule | lowest quarter, s: all, rule | |
+|---|---|---|---|---|
+| `hall` | Flight | 2.75, 2.86 | 2.82, 2.90 | + 2.6 % |
+| `hall` | Quill | 3.05, 3.15 | 3.15, 3.17 | + .5 % |
+| `district` | Flight | 7.48, 7.64 | 7.56, 7.78 | + 2.8 % |
+| a gallery | Flight | 8.24, 8.38 | 8.35, 8.49 | + 1.7 % |
+| an arcade with six lanterns | Flight | 9.76, 10.03 | 9.96, 10.15 | + 2.0 % |
+| an arcade with six lanterns | Quill | 11.59, 11.79 | 11.74, 11.91 | + 1.4 % |
+| `reading_room` | Flight | 10.28, 10.06 | 10.38, 10.11 | - 2.6 % |
+| `reading_room` | Quill | 11.85, 11.69 | 11.96, 11.76 | - 1.6 % |
+| `district_x8`, 19,263 cells | Flight | 13.37, 10.44 | 13.48, 10.62 | - 21.2 % |
+
+The first frame, which also makes the forms of the nodes, takes 11.7 % longer in `district_x8` and between 7 % less and 2 % more elsewhere.

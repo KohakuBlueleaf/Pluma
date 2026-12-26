@@ -174,19 +174,31 @@ The read takes one solution and makes a picture of it; what the solution does no
 - **Dim corners are too dark**, in the same arcade by 9 to 16 % with Quill and 9 to 21 % with Flight, the same in every frame, so what they miss is missing in the solve. The
   cause is not known.
 - **The sky through a narrow slit** is met by few lines, and the floor that it lights is strewn with white dots (the sun's arcade of Sponza, below the
-  gap over the curtains; both readers). To aim at the very point where a line came through halves them, but makes the floors behind wide openings grainier; it is not built.
+  gap over the curtains; both readers: of the 12 lines an event sends one comes through in most of the dots, and it is the whole answer). To aim at the very point where a line came through halves them, but makes the floors behind wide openings grainier; it is not built.
 - **Quill and what is small and bright.** Half of a place's lines go to patches with light. What is smaller than one of the others stands for and is seen by a turn
   only (in a mirror, through glass), or is mostly hidden, is printed on the surface as a faint spot or streak. Where a patch is lit by the
   sun in part, a place close to it reads the mean of the whole patch, so the shaded thing beside it comes out too bright (a vault
-  behind a sunlit curtain 2.3 times).
+  behind a sunlit curtain up to 2.2 times, in spots of some pixels).
+- **Single bright dots.** A dot is here a pixel that lies over its own mean of eight frames by more than a quarter of the light around it, by itself and
+  not with its neighbours. A frame by Quill at 960 x 540 has 4,436 in `reading_room`, 1,324 in `arcade`, 699 in `workshop` and 9,280 in Sponza's arcade in the sun; by
+  Flight 4,036, 1,672, 538 and 8,678. What could be mended later, with what is won at best (in the order of the four scenes; not built):
+  - *The straight light of the sky*, the largest kind (48, 17, 0, 57 % of the dots by Quill): in the room, on the floor before the window, the scatter of 14 lines of which 5 or 6 come through; in Sponza the slit above.
+    With 256 lines an event in place of 16: 48, 16, 0 and 44 % fewer dots.
+  - *The light of the places* (24, 8, 40, 42 %, by Quill alone): a place has few lines to a small bright thing. With 4,096 lines a place in place of 256: 24, 9, 37 and 39 % fewer.
+  - *The sky and the sun behind a gloss or a mirror*, found by the one line that goes on from a pixel (63 % in `arcade`, beside the vases; 8 % in the room): if every line that finds them brought
+    the usual light and only finding them were left to chance, 58 % fewer in `arcade`, none in the room. Lamps by such ways come from their own side already (`carry/turned_light`); the sky does not, and of the sun's ways in `arcade` none passes the test for it.
 - **Quill weighs every patch with light for every place.** The time grows with places times patches of the solve: 16,000 places and 88,000 patches
   take .12 s on 56 threads, so 1 million patches would take some 1.4 s a frame. Nothing is built for that.
-- **A little too dark where light comes by reflection alone.** `arcade` by Quill has .973 of the light of the reference, `reading_room` .993,
-  `hall` .995, `workshop` .999 and `blog_spheres` 1.000 (one frame each). Two causes are known and not mended: the solve's direction squares spread
+- **A little too dark where light comes by reflection alone.** `arcade` by Quill has .975 of the light of the reference and Sponza's arcade in the sun .963,
+  `hall` .995, `reading_room`, `workshop` and `blog_spheres` .999 (eight frames; the hall three, the spheres one). Two causes are known and not mended: the solve's direction squares spread
   the light a little at every cell that it crosses, and the mean reflectance of a textured patch is taken at the few points
   where the builder's lines meet it (the floor of `reading_room` reflects 2.3 % too little so).
-- **`apart=rule`.** In small closed scenes it can wash out a shadow (`blog_bleed`: the error of blocks of pixels is .059 in place of .028), which `price=0.1`
-  mends. Where nothing is worth merging it costs more and brings nothing: a later frame of `hall` and of its street takes 4 to 5 % longer. It is off by default.
+- **`apart=rule` where light comes smoothly from many squares.** The side of the crate at the lower right of `workshop` (pixels 410 to 440, 250 to 270 of 480 x 270) gets
+  .92 of the path tracer's light at the worst place, 1.01 with `apart=all`: at most 3.6 levels of 255, even and without an edge. A little more than half of it comes from the
+  squares that are merged where light comes in; where the rest comes from is not known. A lower price does not help.
+- **`apart=rule` where nothing is worth merging** takes up to 3 % more time for a later frame ([`gaze.md`](gaze.md) 13).
+- **A rare draw of a lamp** can leave one small surface several times too bright in all the frames of a stream but a few (a panel of 5 x 4 pixels at (591, 52) of `district`, 960 x 540:
+  1 stream in 42, 5 times; the mean of the streams is right).
 - **The first frame of a scene** makes the matrices of the objects that it meets, and takes 1.4 to 1.9 times a later one in the
   five rooms.
 

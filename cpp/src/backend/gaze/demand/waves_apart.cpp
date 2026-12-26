@@ -136,7 +136,8 @@ namespace bolt::gaze {
             const OperatorLevels* levels = nullptr;
             bool joined = false, opens = false;
             // The share of what it holds that this wave brought, once it was asked for (Waves::brings); whether blocks
-            // over the price wait for it to be small.
+            // over the price wait for it to be small. (Only the task that has the cell asks: a cell is in moved_ once,
+            // and nothing inside such a task that is shared among threads asks for it.)
             mutable std::optional<Real> brings = 0;
             bool waits = false;
             // What stands of it, and its operator there; how often that changed.
