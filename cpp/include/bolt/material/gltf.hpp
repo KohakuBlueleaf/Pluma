@@ -179,6 +179,8 @@ namespace bolt {
     // The same values as the signatures with (m, side, wo, ...), from the prepared form of (m, side, wo).
     LawResponse rough_response(const RoughPrepared& p, const Frame& side, Vec3 wo, Vec3 wi);
     LawSample rough_sample(const RoughPrepared& p, const Frame& side, Vec3 wo, Real u_lobe, Vec2 u);
+    // The same with one number for the technique and the direction: `u.x` chooses the technique and goes on within it.
+    LawSample rough_sample(const RoughPrepared& p, const Frame& side, Vec3 wo, Vec2 u);
     Real rough_density_bound(const RoughPrepared& p);
 
     // The law's tables as the law reads them (13.1), for a realisation that holds its own copy: 48 x 48 values A1 and

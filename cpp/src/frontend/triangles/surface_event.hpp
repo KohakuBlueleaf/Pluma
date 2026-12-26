@@ -138,6 +138,9 @@ namespace bolt {
         // The i-th line of the event (i < n a ray line, i = n the field-law line).
         LineDraw surface_line(const MetSurface& surface, const Handle& handle, int i, Vec2 u,
                               const RoughPrepared* law = nullptr);
+        // A direction by the event's metallic-roughness law as a whole and its density
+        // (frontend/common/whole_line.hpp); false: another law.
+        bool surface_whole_line(const MetSurface& surface, Vec2 u, const RoughPrepared* law, LineDraw* out);
         // The BUDGET of the event's line i (made once), its draws at `us` (those of `surface_line`) and the law's
         // weight of each before a draw the shading normal drops is zeroed (frontend/common/lobe_budget.hpp): true for a
         // density lobe, with the law's own integral of that part of f cos as its flux (a Lambert surface, the

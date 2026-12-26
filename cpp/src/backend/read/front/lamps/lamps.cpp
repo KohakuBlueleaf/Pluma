@@ -815,7 +815,7 @@ namespace bolt::front {
         }
         const Vec2 corner{e.uniform(PURPOSE_SKY_LOBE) + Real(0.5), e.uniform(PURPOSE_SKY_LOBE + 1) + Real(0.5)};
         for (int j = 0; j < by_law; ++j) {
-            const LineDraw draw = at.rays.line(e.answer.handle, e.answer.lines, lattice_point(j, corner));
+            const LineDraw draw = at.rays.line(e.answer.handle, e.answer.lines, even_point(j, by_law, corner));
             if (!(draw.density > 0)) {
                 continue;
             }
@@ -1056,7 +1056,7 @@ namespace bolt::front {
         }
         const Vec2 shift{number(PURPOSE_SKY_LOBE) + Real(0.5), number(PURPOSE_SKY_LOBE + 1) + Real(0.5)};
         for (int j = 0; j < own; ++j) {
-            const LineDraw draw = at.rays.line(e.answer.handle, e.answer.lines, lattice_point(j, shift));
+            const LineDraw draw = at.rays.line(e.answer.handle, e.answer.lines, even_point(j, own, shift));
             if (!(draw.density > 0)) {
                 continue;
             }

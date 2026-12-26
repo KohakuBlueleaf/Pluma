@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <limits>
 #include <vector>
 
 #include "bolt/core/numerics.hpp"
@@ -717,6 +718,22 @@ namespace bolt {
             out.weight = (dot(side.m, wi) / resp.pdf) * resp.f;
         }
         return out;
+    }
+
+    LawSample rough_sample(const RoughPrepared& p, const Frame& side, Vec3 wo, Vec2 u) {
+        // The interval of the technique that u.x falls in; the last one that has a share holds the end.
+        const Real two = p.share_specular + p.share_scatter;
+        Real from = 0, share = p.share_specular;
+        if (!(u.x < p.share_specular) && p.share_scatter > 0 && (u.x < two || !(p.share_diffuse > 0))) {
+            from = p.share_specular;
+            share = p.share_scatter;
+        } else if (!(u.x < p.share_specular) && p.share_diffuse > 0) {
+            from = two;
+            share = p.share_diffuse;
+        }
+        constexpr Real BELOW_ONE = 1 - std::numeric_limits<Real>::epsilon() / 2;
+        const Real within = std::clamp((u.x - from) / share, Real(0), BELOW_ONE);
+        return rough_sample(p, side, wo, u.x, {within, u.y});
     }
 
     LawSample rough_sample(const Material& m, const Frame& side, Vec3 wo, Real u_lobe, Vec2 u) {

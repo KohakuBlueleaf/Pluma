@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <limits>
 #include <map>
 #include <mutex>
 #include <optional>
@@ -752,7 +753,7 @@ namespace bolt {
     UnifiedCell formula_cell(UnifiedCell lines, std::shared_ptr<const Scene> scene, const std::vector<Piece>& pieces,
                              const FormulaCounts& counts, const Medium* medium, const std::string& name,
                              LobeBudgetFn lobe, EventPlaceFn place, EventStartFn start, EventAtFn at,
-                             LobeKernelFn lobe_kernel, LobeKernelsFn lobe_kernels) {
+                             LobeKernelFn lobe_kernel, LobeKernelsFn lobe_kernels, WholeLineFn whole_line) {
         if (counts.l_p < 1 || counts.l_d < 1 || counts.l_u < 1) {
             throw std::invalid_argument("formula cell: l_p, l_d and l_u are counts of 1 or more");
         }
@@ -1520,22 +1521,22 @@ namespace bolt {
             return c;
         };
         // The i-th line: a branch of the response as the kind gives it; the line after them draws
-        // the density part, one of its lines by the first number (each of the nd lines with
-        // weight nd times its own). A collision's line is the phase function's draw.
+        // the density part, one of its lines by the first number, each by its share of what the event
+        // answers. A collision's line is the phase function's draw.
         const Colour albedo = medium != nullptr ? medium->albedo : Colour{};
         const Real phase_g = medium != nullptr ? medium->g : 0.0;
         const int l_u = counts.l_u;
         // THE WIDE PART OF AN EVENT'S RESPONSE toward a direction or a point: what the cell's field-law line stands
         // for (the line `lines` of the answer, drawn below). The event's density lobes are narrow (a lattice of public
         // slots, answered by `line_kernel`) or wide (the field's; the field-law line draws one of them by the first
-        // number, each 1 / nd); the field-law term of the base's kernel (the diffuse term) is the law's line n, which
-        // is wide whatever the material. `k.value` is the sum of the wide lobes' responses (cosine, coverage, coat and
-        // volume each once: the base's kernel for the line n, the law's own lobe response `lobe_kernel` for each
-        // other wide lobe) and `k.density` the density with which that line draws the direction: the mean of the wide
-        // lobes' own densities. With the line n alone wide (nd = 1: a Lambert, a mirror, a glass, a rough surface whose
-        // lobes are all narrow) it is the base's result untouched. `complete` is false where a wide lobe has no
-        // continuous response the law can give (nothing is then claimed whole). The narrow lobes are NOT in it: the
-        // width decision is the bit `h.narrow`, read here and by `line_kernel` and `line` alike.
+        // number, each by its share); the field-law term of the base's kernel (the diffuse term) is the law's line n,
+        // which is wide whatever the material. `k.value` is the sum of the wide lobes' responses (cosine, coverage,
+        // coat and volume each once: the base's kernel for the line n, the law's own lobe response `lobe_kernel` for
+        // each other wide lobe) and `k.density` the density with which that line draws the direction: the mean of the
+        // wide lobes' own densities by their shares. With the line n alone wide (nd = 1: a Lambert, a mirror, a glass,
+        // a rough surface whose lobes are all narrow) it is the base's result untouched. `complete` is false where a
+        // wide lobe has no continuous response the law can give (nothing is then claimed whole). The narrow lobes are
+        // NOT in it: the width decision is the bit `h.narrow`, read here and by `line_kernel` and `line` alike.
         struct WideResponse {
             KernelValue k;
             int lobes = 1;
@@ -1574,14 +1575,58 @@ namespace bolt {
         // its count of lines and its narrow bits, and the numerics that the law's draws read.
         static std::atomic<std::uint64_t> next_serial{1};
         const std::uint64_t serial = next_serial++;
-        const auto wide_of = [base, wide_set, serial](const Handle& h) -> const std::vector<int>& {
+        // `shares`: the chance of each of the lines, in proportion to its budget. Where the base draws its reflections
+        // and its diffuse base as one law (`whole_line`), the first line stands for both and the field-law line is
+        // drawn by it alone. Of lines whose budgets or responses nobody gives each has the same.
+        struct WideLines {
+            std::vector<int> lines;
+            std::vector<Real> shares;
+            bool whole = false;
+        };
+        const auto shares_of = [lobe, lobe_kernel, whole_line](const Handle& h, int n, WideLines* wide) {
+            const std::size_t count = wide->lines.size();
+            wide->shares.assign(count, count > 0 ? Real(1) / static_cast<Real>(count) : Real(0));
+            wide->whole = false;
+            if (count < 2 || !lobe || !lobe_kernel) {
+                return;
+            }
+            const std::vector<Vec2> numbers{Vec2{0.5, 0.5}};
+            std::vector<Real> budgets;
+            Real sum = 0;
+            for (const int t : wide->lines) {
+                Colour budget{};
+                std::vector<LineDraw> draws;
+                std::vector<Colour> raw;
+                LobeKernel there;
+                if (!lobe(h, t, numbers, &budget, &draws, &raw, nullptr, 0) ||
+                    (t != n && !lobe_kernel(h, t, draws.front().direction, &there))) {
+                    return;
+                }
+                budgets.push_back((budget.x + budget.y + budget.z) / 3);
+                sum += budgets.back();
+            }
+            if (!(sum > 0)) {
+                return;
+            }
+            LineDraw one;
+            if (wide->lines.front() == 0 && wide->lines.back() == n && whole_line &&
+                whole_line(h, numbers.front(), &one)) {
+                wide->whole = true;
+                budgets.front() += budgets.back();
+                budgets.back() = 0;
+            }
+            for (std::size_t k = 0; k < count; ++k) {
+                wide->shares[k] = budgets[k] / sum;
+            }
+        };
+        const auto wide_of = [base, wide_set, shares_of, serial](const Handle& h) -> const WideLines& {
             struct Memo {
                 std::uint64_t serial = 0;  // 0: empty
                 std::array<std::uint64_t, 4> word{};
                 int lines = 0;
                 std::uint32_t narrow = 0;
                 std::array<Real, 4> numbers{};
-                std::vector<int> wide;
+                WideLines wide;
             };
             static thread_local Memo memo;
             const Numerics& n = numerics();
@@ -1590,7 +1635,8 @@ namespace bolt {
             if (memo.serial != serial || memo.word != h.word || memo.lines != h.lines || memo.narrow != h.narrow ||
                 memo.numbers != numbers) {
                 memo.serial = 0;
-                memo.wide = wide_set(h, h.lines, detail::split_law(base, h, h.lines).density);
+                memo.wide.lines = wide_set(h, h.lines, detail::split_law(base, h, h.lines).density);
+                shares_of(h, h.lines, &memo.wide);
                 memo.word = h.word;
                 memo.lines = h.lines;
                 memo.narrow = h.narrow;
@@ -1606,7 +1652,8 @@ namespace bolt {
             if (h.collision || n <= 0) {
                 return out;
             }
-            const std::vector<int>& wide = wide_of(h);
+            const WideLines& drawn = wide_of(h);
+            const std::vector<int>& wide = drawn.lines;
             out.lobes = static_cast<int>(wide.size());
             if (wide.size() == 1 && wide.front() == n) {
                 return out;
@@ -1616,8 +1663,9 @@ namespace bolt {
             // and the lobes alone are the response)
             const bool field_line = wide.back() == n;
             Colour value = field_line ? out.k.value : Colour{};
-            Real density = field_line ? out.k.density : Real(0.0);
-            for (const int t : wide) {
+            Real density = field_line ? drawn.shares.back() * out.k.density : Real(0.0);
+            for (std::size_t j = 0; j < wide.size(); ++j) {
+                const int t = wide[j];
                 if (t == n) {
                     continue;
                 }
@@ -1627,13 +1675,13 @@ namespace bolt {
                     continue;
                 }
                 value = value + lobe.value;
-                density += lobe.density;
+                density += drawn.shares[j] * lobe.density;
             }
             out.k.value = value;
-            out.k.density = density / static_cast<Real>(wide.size());
+            out.k.density = density;
             return out;
         };
-        cell.rays.line = [base, serial, albedo, phase_g, l_u, lobe, wide_response, wide_set,
+        cell.rays.line = [base, serial, albedo, phase_g, l_u, lobe, wide_response, wide_of, whole_line,
                           narrow_bit](const Handle& h, int i, Vec2 u) {
             if (h.collision) {
                 const Vec3 along = collision_along(h);
@@ -1666,7 +1714,6 @@ namespace bolt {
                     narrow_ids.push_back(t);
                 }
             }
-            const std::vector<int> wide_ids = wide_set(h, n, split.density);
             const int per = l_u * l_u;
             const int in_lattice = static_cast<int>(narrow_ids.size()) * per;
             if (i < nb + in_lattice) {
@@ -1678,22 +1725,35 @@ namespace bolt {
                 d.weight = h.carried * d.weight;
                 return d;
             }
-            // The line after them: the wide density part drawn as one line, one of its lines by the
-            // first number (each of the nd lines with weight nd times its own).
-            const int nd = static_cast<int>(wide_ids.size());
+            // The line after them: the wide density part drawn as one line, one of its lines by the first number, which
+            // goes on within it, so that of numbers laid evenly each line takes its share to within one.
+            const WideLines& wide = wide_of(h);
+            const std::size_t nd = wide.lines.size();
             if (nd == 0) {
                 return LineDraw{};
             }
-            const Real x = u.x * nd;
-            const int t = std::min(nd - 1, static_cast<int>(x));
-            LineDraw d = base.line(h, wide_ids[static_cast<std::size_t>(t)], {x - t, u.y});
+            std::size_t t = 0;
+            Real before = 0, up_to = 0;
+            for (std::size_t k = 0; k < nd && !(u.x < up_to); ++k) {
+                if (wide.shares[k] > 0) {
+                    t = k;
+                    before = up_to;
+                    up_to += wide.shares[k];
+                }
+            }
+            const Real share = wide.shares[t];
+            constexpr Real BELOW_ONE = 1 - std::numeric_limits<Real>::epsilon() / 2;
+            const Vec2 within{nd > 1 ? std::clamp((u.x - before) / share, Real(0), BELOW_ONE) : u.x, u.y};
+            LineDraw d;
+            if (!(t == 0 && wide.whole && whole_line(h, within, &d))) {
+                d = base.line(h, wide.lines[t], within);
+            }
             // (a draw the law gave no density for, a sample it failed to make, stays a draw of weight 0: its direction
             // is not a direction of the mixture)
             if (nd > 1 && d.density > 0.0) {
-                // One wide lobe drawn by 1 / nd, then its own law: the direction's density is the MIXTURE's, the
-                // mean of the wide lobes' densities there, and the weight is the whole wide response over it, so
-                // that weight x density is the kernel's value (the kernel is what this line stands for), the same
-                // expectation as nd times the chosen lobe's own weight.
+                // One wide lobe drawn by its share, then its own law: the direction's density is the MIXTURE's, the
+                // mean of the wide lobes' densities there by their shares, and the weight is the whole wide response
+                // over it, so that weight x density is the kernel's value (the kernel is what this line stands for).
                 const WideResponse r = wide_response(h, Toward{false, d.direction});
                 if (r.complete) {
                     d.density = r.k.density;
@@ -1701,7 +1761,7 @@ namespace bolt {
                     return d;
                 }
             }
-            d.weight = (h.carried * static_cast<Real>(nd)) * d.weight;
+            d.weight = (Real(1) / share) * (h.carried * d.weight);
             return d;
         };
 
@@ -1812,7 +1872,8 @@ namespace bolt {
             };
             // (A wide lobe is no function of the cosine alone.)
             cell.rays.by_cosine = [of_base = base.by_cosine, wide_of](const Handle& h, CosineResponse* out) {
-                if (h.collision || !of_base || (h.lines > 0 && !(wide_of(h).size() == 1 && wide_of(h)[0] == h.lines)) ||
+                if (h.collision || !of_base ||
+                    (h.lines > 0 && !(wide_of(h).lines.size() == 1 && wide_of(h).lines[0] == h.lines)) ||
                     !of_base(h, out)) {
                     return false;
                 }
@@ -1829,7 +1890,7 @@ namespace bolt {
                     }
                     return;
                 }
-                lobe_kernels(h, h.lines <= 0 ? nullptr : &wide_of(h), directions, values);
+                lobe_kernels(h, h.lines <= 0 ? nullptr : &wide_of(h).lines, directions, values);
                 for (Colour& value : values) {
                     value = h.carried * value;
                 }

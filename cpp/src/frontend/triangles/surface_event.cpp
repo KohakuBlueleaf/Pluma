@@ -502,6 +502,20 @@ namespace bolt {
             return line_of(s, handle, i, u, law, &raw);
         }
 
+        bool surface_whole_line(const MetSurface& s, Vec2 u, const RoughPrepared* law, LineDraw* out) {
+            if (s.kind != SurfaceKind::ROUGH) {
+                return false;
+            }
+            const Vec3 wo = -1.0 * s.along;
+            const LawSample draw =
+                rough_sample(law != nullptr ? *law : rough_prepare(s.material, s.law, wo), s.law, wo, u);
+            *out = {};
+            out->origin = s.point;
+            out->direction = draw.direction;
+            out->density = draw.pdf;
+            return true;
+        }
+
         namespace {
 
             // The fine reference of a lobe for the accounts: made for the first two arrivals each thread meets of

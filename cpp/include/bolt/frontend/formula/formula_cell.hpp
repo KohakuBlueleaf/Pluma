@@ -39,6 +39,7 @@
 #include "bolt/frontend/formula/formula_constants.hpp"
 #include "bolt/frontend/common/event_place.hpp"
 #include "bolt/frontend/common/lobe_kernel.hpp"
+#include "bolt/frontend/common/whole_line.hpp"
 #include "bolt/frontend/common/lobe_budget.hpp"
 
 #include <memory>
@@ -136,11 +137,13 @@ namespace bolt {
     // `lobe_kernel`, when given, is the law's own response of one of an event's lines toward a direction: the
     // cell's `line_kernel` answers the NARROW lobes' slots with it and its `kernel` is the response of the rest (the
     // base's field-law term and every WIDE lobe), so that `kernel` + the slots is the law's whole continuous response;
-    // without it a wide lobe has no response to give and the kernel is the base's.
+    // without it a wide lobe has no response to give and the kernel is the base's. `whole_line`, when given, draws the
+    // base's law as a whole where its reflections and its diffuse base are both wide.
     UnifiedCell formula_cell(UnifiedCell lines, std::shared_ptr<const Scene> scene, const std::vector<Piece>& pieces,
                              const FormulaCounts& counts, const Medium* medium = nullptr, const std::string& name = "",
                              LobeBudgetFn lobe = {}, EventPlaceFn place = {}, EventStartFn start = {},
-                             EventAtFn at = {}, LobeKernelFn lobe_kernel = {}, LobeKernelsFn lobe_kernels = {});
+                             EventAtFn at = {}, LobeKernelFn lobe_kernel = {}, LobeKernelsFn lobe_kernels = {},
+                             WholeLineFn whole_line = {});
 
     // What the formula cells have computed so far in this process (the cost table's builder row
     // has their lines, segments and counts as the parts say them, `FieldPart::made`): their regular lines (each carried

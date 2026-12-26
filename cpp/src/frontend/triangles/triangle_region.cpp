@@ -430,6 +430,17 @@ namespace bolt {
         };
     }
 
+    WholeLineFn TriangleRegion::whole_line_of() const {
+        const std::shared_ptr<const Parts> p = parts_;
+        return [p](const Handle& h, Vec2 u, LineDraw* out) {
+            if (is_scatter(h)) {
+                return false;
+            }
+            const auto& e = p->event(h);
+            return surface_whole_line(e.surface, u, p->law_of(e), out);
+        };
+    }
+
     LobeBoundFn TriangleRegion::lobe_bound_of() const {
         const std::shared_ptr<const Parts> p = parts_;
         return [p](const Handle& h, int line, Real* upper) {

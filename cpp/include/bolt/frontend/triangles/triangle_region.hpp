@@ -25,6 +25,7 @@
 
 #include "bolt/frontend/common/event_place.hpp"
 #include "bolt/frontend/common/lobe_kernel.hpp"
+#include "bolt/frontend/common/whole_line.hpp"
 #include "bolt/frontend/common/lobe_bound.hpp"
 #include "bolt/frontend/common/lobe_budget.hpp"
 #include "bolt/frontend/triangles/blocked.hpp"
@@ -74,6 +75,9 @@ namespace bolt {
         LobeKernelFn lobe_kernel_of() const;
         // The same for several lines and many directions at once, the kernel's part with them.
         LobeKernelsFn lobe_kernels_of() const;
+        // A draw of an event's law as a whole (whole_line.hpp); false for a medium's collision and for a law without
+        // parts.
+        WholeLineFn whole_line_of() const;
         // A bound of that density over every direction (lobe_bound.hpp): what the formula kind reads to answer
         // `line_density_bound`; false for a medium's collision and for every line that is not the metallic-roughness
         // law's whole lobe.

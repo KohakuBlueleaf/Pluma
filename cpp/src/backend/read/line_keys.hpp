@@ -75,6 +75,13 @@ namespace bolt::line_keys {
         return {x - std::floor(x), y - std::floor(y)};
     }
 
+    // The j-th of `n` points whose first numbers are even steps, moved by `shift`, and whose second are the lattice's:
+    // a draw that picks a part of a law by its first number gives each part its share of the n, to within one.
+    inline Vec2 even_point(int j, int n, Vec2 shift) {
+        return {(static_cast<Real>(j) + shift.x - std::floor(shift.x)) / static_cast<Real>(n),
+                lattice_point(j, shift).y};
+    }
+
     // `n` draws at even steps, moved by `shift`, along the chances of `count` things, which add to 1: calls `take`
     // with the draw's number, the thing it falls on, and where inside the thing's own it falls. That is as good as
     // a number of its own, and even over the thing for the draws that share it.
