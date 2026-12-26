@@ -5,6 +5,7 @@
 // floor whose diffuse base under the layer is read by the sums over functions of the cosine and by the answers toward all
 // directions, the derivatives of these functions; and the light of a sky in a mirror,
 // brought by the places and by the events' lines.
+#include "../../../src/backend/read/front/places/event_ways.hpp"
 #include "../../../src/backend/read/front/places/place_lattice.hpp"
 #include <algorithm>
 #include <array>
@@ -113,6 +114,18 @@ namespace {
         return s;
     }
 
+    // A floor at 0 and a panel at 2, ten times as wide.
+    constexpr Rectangle WIDE{-20, 20, -20, 20};
+    Scene under_wide_panel() {
+        Scene s = empty_scene("wide");
+        region(&s, "floor", {-2.05, -0.05, -2.05}, {2.05, 0.05, 2.05});
+        region(&s, "panel", {WIDE.x0 - Real(0.05), 1.95, WIDE.z0 - Real(0.05)}, {WIDE.x1 + Real(0.05), 2.05, WIDE.z1 + Real(0.05)});
+        quad(&s, {-2, 0, -2}, {0, 0, 4}, {4, 0, 0});
+        quad(&s, {WIDE.x0, 2, WIDE.z0}, {WIDE.x1 - WIDE.x0, 0, 0}, {0, 0, WIDE.z1 - WIDE.z0});
+        s.camera = look_at({0, 0.9, 1.4}, {0, 0, 0.1}, 45, PIXELS, PIXELS);
+        return s;
+    }
+
     // A floor before a mirror, under a sky.
     Scene before_mirror() {
         Scene s = empty_scene("mirror");
@@ -179,6 +192,8 @@ namespace {
             }
         }
         Given(const Given&) = delete;
+
+        const CarryCamera& camera() const { return camera_; }
 
         struct Event {
             int pixel;
@@ -441,6 +456,46 @@ namespace {
         }
     }
 
+    // 1 over the mean distance, over the hemisphere by the cosine, from a point of the floor to a rectangle `h` above it:
+    // the integral of h^2 / (pi r^5).
+    Real nearness_of(const Rectangle& r, Real h, Real x, Real z) {
+        constexpr int SIDE = 256;
+        const Real a = (r.x1 - r.x0) / SIDE, b = (r.z1 - r.z0) / SIDE;
+        Real sum = 0;
+        for (int k = 0; k < SIDE * SIDE; ++k) {
+            const Real u = r.x0 + (static_cast<Real>(k % SIDE) + Real(0.5)) * a - x, v = r.z0 + (static_cast<Real>(k / SIDE) + Real(0.5)) * b - z;
+            sum += h * h / PI * std::pow(u * u + v * v + h * h, Real(-2.5)) * a * b;
+        }
+        return sum;
+    }
+    // A floor under a panel so wide that each point is as far from what it sees as the others: how far its places may be
+    // read, the reach times the mean distance, over how far they are. The events tell 1 over the distance right in the mean,
+    // and a bound by others only makes it nearer, so the mean of this is 1 or more; held to its standard error. (Where the
+    // distance varies the bound leaves so much room that a place read too far would not show.)
+    void read_as_far_as_may_be() {
+        constexpr Real REACH = 0.1;
+        const Given scene(under_wide_panel(), {0, 1});
+        std::vector<Real> places;
+        scene.read(counts_of(16, 1, REACH), false, nullptr, &places);
+        const CarryCamera& camera = scene.camera();
+        const Real pixel = 2 * std::tan(camera.fov_x_degrees * PI / 360) / static_cast<Real>(camera.width);
+        Real sum = 0, squares = 0;
+        int taken = 0, least = 0;
+        for (std::size_t k = 0; k + 5 < places.size(); k += 6) {
+            const Vec3 at{places[k + 1], places[k + 2], places[k + 3]};
+            const Real may = REACH / nearness_of(WIDE, 2, at.x, at.z);
+            const Real over = may / places[k + 4];
+            least += may <= counts_of(16, 1, REACH).least_pixels * pixel * length(at - camera.position) ? 1 : 0;
+            sum += over;
+            squares += over * over;
+            ++taken;
+        }
+        const Real n = static_cast<Real>(taken), mean = sum / n;
+        std::printf("a floor under a wide panel: how far a place may be read over how far it is, the mean of %d: %.3f\n", taken, double(mean));
+        hold("places that the least number of pixels lets be read farther", static_cast<Real>(least), 0);
+        hold("what the mean lacks of 1", std::max(Real(0), 1 - mean), STANDARD_ERRORS * std::sqrt(std::max(Real(0), squares / n - mean * mean) / (n - 1)));
+    }
+
     // How far the read is off the closed form where every event of the floor is a place and reads itself alone: the root
     // mean square and the largest.
     std::array<Real, 2> error_of_places(const Given& scene, front::PlaceCounts counts, bool aimed) {
@@ -462,6 +517,25 @@ namespace {
         hold("  events that are no place of their own", static_cast<Real>(report.events - report.places), 0);
         failures += taken > 0 ? 0 : 1;
         return {std::sqrt(squares / static_cast<Real>(taken)), most};
+    }
+
+    // The mean distance of events in a row, one step apart: that of one whose neighbour, near or just too far to count,
+    // touches another surface (the way of its line is 0).
+    void touching() {
+        constexpr int COUNT = 16, ROW = 41, MIDDLE = ROW / 2;
+        std::printf("the mean distance of an event among %d in a row, all at the distance 2, one that touches another surface\n", COUNT);
+        int wrong = 0;
+        for (int which = 0; which < ROW; ++which) {
+            std::vector<front::EventWay> row(ROW);
+            for (int k = 0; k < ROW; ++k) {
+                row[static_cast<std::size_t>(k)] = {{static_cast<Real>(k), 0, 0}, {0, 1, 0}, k == which ? std::numeric_limits<Real>::infinity() : Real(0.5), 1};
+            }
+            const Real h = front::mean_ways(row, COUNT, Real(0.9))[MIDDLE];
+            // (Of 16 the farthest lies 8 off and does not count.)
+            const Real right = std::abs(which - MIDDLE) < COUNT / 2 ? Real(0) : Real(2);
+            wrong += std::abs(h - right) <= 8 * std::numeric_limits<Real>::epsilon() ? 0 : 1;
+        }
+        hold("rows with another mean than 0 where it counts, 2 where it does not", static_cast<Real>(wrong), 0);
     }
 
     void board(const Given& scene) {
@@ -593,6 +667,8 @@ int main(int argc, char** argv) {
     scaling(one);
     density();
     drawing();
+    touching();
+    read_as_far_as_may_be();
     slopes();
     by_cosine(Given(under_board(1, true), {0, 0, 1}));
     turned(Given(before_mirror(), {0, 0}));

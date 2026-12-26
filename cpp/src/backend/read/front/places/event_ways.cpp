@@ -145,7 +145,8 @@ namespace bolt::front {
                 Real sum = 0, whole = 0;
                 for (const auto& [way, near] : nearest) {
                     const Real w = 1 - way / end;
-                    sum += w * near;
+                    // (One that touches another surface has an infinite `near`, and without a weight no say.)
+                    sum += w > 0 ? w * near : Real(0);
                     whole += w;
                 }
                 out[static_cast<std::size_t>(tree.number(k))] = whole / sum;
