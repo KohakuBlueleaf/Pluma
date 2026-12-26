@@ -94,7 +94,8 @@ namespace {
                     int again = 0) {
         std::map<gaze::Face, std::unique_ptr<gaze::FaceRaster>> rasters;
         for (const Sample& s : samples) {
-            rasters[s.face] = std::make_unique<gaze::FaceRaster>(world, s.face, points);
+            rasters[s.face] =
+                std::make_unique<gaze::FaceRaster>(world, s.face, std::vector{gaze::RasterLevel{points, 0}});
         }
         std::vector<int> count;
         return over_directions(
@@ -104,7 +105,9 @@ namespace {
                           static_cast<std::uint64_t>(number) ^ mix64(static_cast<std::uint64_t>(again)));
                 const auto u = [&](std::uint64_t what) { return keyed_uniform(key, 0, 0, what); };
                 const Vec3 d = direction(shifted ? Vec2{u(3), u(4)} : Vec2{Real(0.5), Real(0.5)});
-                const std::vector<gaze::LookPoint>& found = rasters.at(s.face)->along(d, {u(1), u(2)}, s.asked);
+                gaze::FaceRaster& raster = *rasters.at(s.face);
+                raster.along(d, {u(1), u(2)}, {s.asked});
+                const std::vector<gaze::LookPoint>& found = raster.points(0);
                 count.assign(s.asked.size(), 0);
                 for (const gaze::LookPoint& p : found) {
                     ++count[static_cast<std::size_t>(p.piece)];

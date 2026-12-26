@@ -58,8 +58,8 @@ namespace bolt::gaze {
         long divided = 0;
     };
     // `tiles` in the order of their division, `weights` what the estimate of each counts, `found` by tile. A tile may
-    // hold `most_share` of the light of all lines, and an even share of it where some lies after a sharp turn.
-    // `is_first`: `found` is a part of `first`.
+    // hold `most_share` of the light of all lines, or more where the lines about it agree, and an even share of it
+    // where some lies after a sharp turn. `is_first`: `found` is a part of `first`.
     NextRound next_round(const std::vector<LineTile>& tiles, const std::vector<Real>& weights,
                          const std::vector<Found>& found, const FirstRound& first, bool is_first, Real most_share);
 

@@ -81,5 +81,6 @@ bolt_property(backend/read/properties unknown_cells bolt_backend_read bolt_backe
                bolt_frontend_handmade bolt_scene bolt_io)
 bolt_check(backend/read pixel_area bolt_backend_read bolt_frontend_group bolt_frontend_handmade)
 
-# The roots in the loop over patches set no error number and no flag: it goes eight at a time.
-set_source_files_properties(${CMAKE_CURRENT_LIST_DIR}/front/places/lit_patches.cpp PROPERTIES COMPILE_OPTIONS "-fno-math-errno;-fno-trapping-math")
+# The roots in the loops over patches and over near events set no error number and no flag: they go eight at a time.
+set_source_files_properties(${CMAKE_CURRENT_LIST_DIR}/front/places/lit_patches.cpp
+                            ${CMAKE_CURRENT_LIST_DIR}/front/places/event_ways.cpp PROPERTIES COMPILE_OPTIONS "-fno-math-errno;-fno-trapping-math")

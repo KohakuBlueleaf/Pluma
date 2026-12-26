@@ -1,7 +1,7 @@
 // Faces whose pieces are merged (docs/gaze.md 13): a furnace of radiance 1 at one level and at mixed ones, on faces that
 // contacts cut; one random light measured from both sides of the equation, with any nodes open and any blocks; the region by
 // the rule; two boards against the closed form's mean over every group; a near lamp over a face, which its blocks take by
-// their own looks; and a block that hardly any light reaches.
+// their own looks; a block that hardly any light reaches; and all levels of a face in one pass against each alone.
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -141,6 +141,63 @@ namespace {
             }
         }
     };
+
+    // All levels of a face at once: each block sees what it sees where its level looks alone, to the bit, and the directions
+    // are gone through once.
+    void one_pass() {
+        truth::TruthCase room;
+        const truth::CaseCounts k{N, K, 1, PASSAGE};
+        truth::case_parts::room(room, "room", k, {0, 0, 0}, {1.1, 0.9, 1.3}, {0.5, 0.5, 0.5}, {});
+        room.cells.push_back(board({0.33, 0, 0.27}, {0.62, 0.31, 0.71}, {0, 1, 2, 3, 4, 5}, 0.5));
+        Scene s(std::move(room.cells), EmptySpace({0, 0, 0}, 20).add(ConstantEnvironment{{1, 1, 1}}).unified());
+        const GazeCounts g = counts(3);
+        long terms = 0, other = 0, faces = 0, more = 0;
+        for (int c = 0; c < s.count(); ++c) {
+            const CellEntries& e = s.entries(c);
+            for (int f = 0; f < 6; ++f) {
+                const std::vector<int>& in = s.world->asset(c).face_in[static_cast<std::size_t>(f)];
+                const int most = in.empty() ? 0 : whole_face_level(e, f);
+                if (most == 0) {
+                    continue;
+                }
+                // A task is one direction square: so are the looks here.
+                std::vector<Looking> looks;
+                for (int level = 0; level <= most; ++level) {
+                    const std::vector<int> first = grouped_pieces(e, f, level);
+                    Looking l{{c, f}, {}, {}, level};
+                    for (const int i : in) {
+                        const EntryRef ref = e.in_ref[static_cast<std::size_t>(i)];
+                        if (ref.square == 1 && first[static_cast<std::size_t>(ref.piece)] == ref.piece) {
+                            l.in.push_back({c, i});
+                            l.demand.push_back(1);
+                        }
+                    }
+                    looks.push_back(std::move(l));
+                }
+                LookCounts together, alone;
+                const std::vector<std::vector<Relation>> all = look_out(*s.world, looks, g, &together);
+                for (std::size_t n = 0; n < looks.size(); ++n) {
+                    LookCounts once;
+                    const std::vector<Relation> one = look_out(*s.world, {looks[n]}, g, &once).front();
+                    alone = once;
+                    for (std::size_t r = 0; r < one.size(); ++r) {
+                        const Relation &a = all[n][r], &b = one[r];
+                        other += a.seen.size() != b.seen.size() || a.sky.size() != b.sky.size() || a.lost != b.lost;
+                        for (std::size_t t = 0; t < std::min(a.seen.size(), b.seen.size()); ++t) {
+                            ++terms;
+                            other += !(a.seen[t].out == b.seen[t].out) || a.seen[t].measure != b.seen[t].measure;
+                        }
+                    }
+                }
+                ++faces;
+                more += together.directions != alone.directions;
+            }
+        }
+        std::printf("all levels in one pass: %ld faces, %ld terms\n", faces, terms);
+        failures += faces > 0 && terms > 0 ? 0 : 1;
+        hold("  what is not as where the level looks alone", other, 0, 0);
+        hold("  faces with other directions than one level takes", more, 0, 0);
+    }
 
     // Every surface, and the sky, sends radiance 1; those of the room of the albedo `albedo` by reflecting. A box stands on
     // the floor and a panel hangs from the wall, so that contacts cut the faces.
@@ -820,6 +877,7 @@ namespace {
 }  // namespace
 
 int main() {
+    one_pass();
     const auto mixed = [](Face f) { return (f.cell + 2 * f.face) % (WHOLE + 1); };
     for (const Real albedo : {Real(0), Real(0.5)}) {
         const std::string of = albedo > 0 ? "a furnace that reflects half" : "a black furnace";

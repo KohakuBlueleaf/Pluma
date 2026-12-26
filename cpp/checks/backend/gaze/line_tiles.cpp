@@ -1,6 +1,6 @@
 // The rounds of lines of a source without extent (docs/gaze.md 7) on a density that is known: one bright square on a dark
 // sheet, larger and smaller than a tile, whose light turned or did not, and the same for lines with a place and a
-// direction. The light of all rounds is right in the mean, and none is counted twice: the weights of all lines that
+// direction; and a lit sheet, even or with one thin dark strip. The light of all rounds is right in the mean, and none is counted twice: the weights of all lines that
 // stand for one place add up to one.
 #include "../../../src/backend/gaze/sources/line_tiles.hpp"
 
@@ -22,11 +22,13 @@ namespace {
 
     struct Case {
         const char* name;
-        // The bright square, its side in tiles of the first round.
+        // The bright square, its side in tiles of the first round; of a lit sheet the dark strip, its width.
         Real side;
         bool on_sheet, turned;
-        // What a tile may hold of the whole; the scatter there is to be against that of the first round alone.
-        Real most_share, scatter;
+        // What a tile may hold of the whole; the scatter there is to be against that of the first round alone, and the
+        // lines against its lines.
+        Real most_share, scatter, lines = std::numeric_limits<Real>::infinity();
+        bool lit = false;
     };
 
     // The sum of all rounds over the light there is, and that of the first round alone.
@@ -39,11 +41,14 @@ namespace {
         const Vec2 lo{0.23, 0.41};
         const Real side = c.side / (1 << LEVELS);
         const auto density = [&](Vec2 x) {
+            if (c.lit) {
+                return x.x >= lo.x && x.x < lo.x + side ? DARK : Real(1);
+            }
             return x.x >= lo.x && x.x < lo.x + side && x.y >= lo.y && x.y < lo.y + side ? Real(1) : DARK;
         };
         // With a direction the light also falls off over it, to 1 in the mean.
         const auto by_turn = [&](Vec2 v) { return c.on_sheet ? Real(1) : 2 * v.x; };
-        const Real light = DARK + (1 - DARK) * side * side;
+        const Real light = c.lit ? 1 - (1 - DARK) * side : DARK + (1 - DARK) * side * side;
 
         std::vector<LineTile> tiles{{{}, {}, c.on_sheet}};
         for (int level = 0; level < LEVELS; ++level) {
@@ -97,6 +102,7 @@ namespace {
         }
         const Real allowed = STANDARD_ERRORS * all.scatter() / std::sqrt(Real(STREAMS));
         const bool ok = std::abs(all.mean() - 1) <= allowed && all.scatter() <= c.scatter * first.scatter() &&
+                        lines <= c.lines * static_cast<Real>(1 << (2 * LEVELS)) &&
                         weight_off <= std::sqrt(std::numeric_limits<Real>::epsilon());
         std::printf("%-44s mean %.4f (within %.4f of 1), scatter %.3f, of the first round alone %.3f, lines %.0f, "
                     "weights off by %.1e%s\n",
@@ -116,6 +122,10 @@ int main() {
         {"a spot over a third of a tile", 0.577, true, false, 0.01, 1.2},
         {"a spot over a thirtieth of a tile", 0.18, true, false, 0.01, 1.2},
         {"a spot over six tiles, with directions", 2.45, false, false, 0.01, 1},
+        {"a sheet lit evenly", 0, true, false, 0.001, 1, 1, true},
+        {"a lit sheet, a dark strip over two tiles", 2.45, true, false, 0.001, 0.8, 4, true},
+        {"a lit sheet, a dark strip of half a tile", 0.5, true, false, 0.0005, 0.8, 4, true},
+        {"a lit sheet, a dark strip of a tenth", 0.1, true, false, 0.0005, 1, 4, true},
     };
     bool ok = true;
     for (const Case& c : cases) {

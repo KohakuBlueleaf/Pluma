@@ -2,9 +2,14 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cmath>
+#include <cstdint>
 #include <limits>
+#include <tuple>
+#include <vector>
 
+#include "bolt/core/for_all.hpp"
 #include "transport.hpp"
 
 namespace bolt {
@@ -96,51 +101,103 @@ namespace bolt {
         }
     }
 
-    // Estimate the low-frequency defect on connected receiver charts: for each nodal test function the sums of the two
-    // estimates.
-    void BroadNodes::fill(std::span<const BroadReceiver> receivers, ReadStats& stats) {
-        const std::size_t before = nodes_.size();
-        for (const BroadReceiver& s : receivers) {
-            if (!takes(s)) {
-                continue;
-            }
-            about(s, [&](const Key& key, Real w) {
-                BroadNode& n = nodes_[key];
-                if (s.open) {
-                    n.leave_open();
-                }
-                n.add(s.mass * w, s.continuation, s.field);
-                ++stats.spatial_links;
-                stats.spatial_operations += 28;
-            });
+    std::size_t BroadNodes::part_of(const Key& key) {
+        std::uint64_t mixed = 0;
+        for (const int part : key) {
+            mixed = (mixed ^ static_cast<std::uint32_t>(part)) * 0x9e3779b97f4a7c15u;
+            mixed ^= mixed >> 32;
         }
-        stats.spatial_nodes += nodes_.size() - before;
+        return mixed % std::tuple_size_v<decltype(parts_)>;
+    }
+
+    // Estimate the low-frequency defect on connected receiver charts: for each nodal test function the sums of the two
+    // estimates. Every node takes its receivers in their order, however many threads there are.
+    void BroadNodes::fill(std::span<const BroadReceiver> receivers, ReadStats& stats) {
+        struct Link {
+            Key key;
+            Real w;
+            std::size_t receiver;
+        };
+        const auto count = [&] {
+            std::size_t nodes = 0;
+            for (const auto& part : parts_) {
+                nodes += part.size();
+            }
+            return nodes;
+        };
+        const std::size_t before = count();
+        // The links of BLOCKS blocks of receivers wait at a time, by block and part.
+        constexpr std::size_t BLOCKS = 128, IN_BLOCK = 1024;
+        std::vector<std::vector<std::vector<Link>>> links(BLOCKS, std::vector<std::vector<Link>>(parts_.size()));
+        for (std::size_t first = 0; first < receivers.size(); first += BLOCKS * IN_BLOCK) {
+            for_all(BLOCKS, 1, [&](std::size_t block) {
+                for (auto& waiting : links[block]) {
+                    waiting.clear();
+                }
+                const std::size_t begin = std::min(receivers.size(), first + block * IN_BLOCK);
+                const std::size_t end = std::min(receivers.size(), begin + IN_BLOCK);
+                for (std::size_t q = begin; q < end; ++q) {
+                    if (takes(receivers[q])) {
+                        about(receivers[q],
+                              [&](const Key& key, Real w) { links[block][part_of(key)].push_back({key, w, q}); });
+                    }
+                }
+            });
+            for_all(parts_.size(), 1, [&](std::size_t part) {
+                for (const auto& of_block : links) {
+                    for (const Link& link : of_block[part]) {
+                        const BroadReceiver& s = receivers[link.receiver];
+                        BroadNode& n = parts_[part][link.key];
+                        if (s.open) {
+                            n.leave_open();
+                        }
+                        n.add(s.mass * link.w, s.continuation, s.field);
+                    }
+                }
+            });
+            for (const auto& of_block : links) {
+                for (const auto& waiting : of_block) {
+                    stats.spatial_links += static_cast<OpCount>(waiting.size());
+                    stats.spatial_operations += 28 * static_cast<OpCount>(waiting.size());
+                }
+            }
+        }
+        stats.spatial_nodes += count() - before;
     }
 
     // Replace only the broad integral, distributing the correction in proportion to the existing nonnegative angular
     // response.
     void BroadNodes::apply(std::span<BroadReceiver> receivers, ReadStats& stats) const {
-        for (BroadReceiver& s : receivers) {
-            if (!takes(s)) {
-                continue;
-            }
-            Real correction[3]{};
-            about(s, [&](const Key& key, Real w) {
-                const auto n = nodes_.find(key);
-                if (n == nodes_.end()) {
-                    return;
+        constexpr std::size_t TOGETHER = 1024;
+        std::atomic<OpCount> operations{0};
+        for_all((receivers.size() + TOGETHER - 1) / TOGETHER, 1, [&](std::size_t block) {
+            OpCount here = 0;
+            for (BroadReceiver& s :
+                 receivers.subspan(block * TOGETHER).first(std::min(TOGETHER, receivers.size() - block * TOGETHER))) {
+                if (!takes(s)) {
+                    continue;
                 }
-                for (int i = 0; i < 3; ++i) {
-                    correction[i] += w * n->second.response(i);
+                Real correction[3]{};
+                about(s, [&](const Key& key, Real w) {
+                    const auto& part = parts_[part_of(key)];
+                    const auto n = part.find(key);
+                    if (n == part.end()) {
+                        return;
+                    }
+                    for (int i = 0; i < 3; ++i) {
+                        correction[i] += w * n->second.response(i);
+                    }
+                    here += 9;
+                });
+                const Colour delta{correction[0] * s.field.x, correction[1] * s.field.y, correction[2] * s.field.z};
+                const Colour result = s.light + delta;
+                if (nonnegative(result)) {
+                    s.light = result;
                 }
-                stats.spatial_operations += 9;
-            });
-            const Colour delta{correction[0] * s.field.x, correction[1] * s.field.y, correction[2] * s.field.z};
-            const Colour result = s.light + delta;
-            if (nonnegative(result)) {
-                s.light = result;
             }
-        }
+            operations += here;
+        });
+        stats.spatial_operations += operations;
     }
 
 }  // namespace bolt

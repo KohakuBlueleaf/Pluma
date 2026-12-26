@@ -333,6 +333,9 @@ namespace bolt {
                 return tile.a1 - tile.a0 > SEEN * (to.a1 - from.a0) || tile.b1 - tile.b0 > SEEN * (to.b1 - from.b0);
             }
 
+            // Whether the sheet may bring the light of a tile's own line, from the event it has met. A tile that is not
+            // divided brings no other, so where this is false its corners need not be sent.
+            bool may_land(const Thread& t, const Beam& b);
             void follow(Beam b);
             void divide(const Beam& b);
             // The line alone, from the event it has met: what no corner went with.
@@ -741,6 +744,28 @@ namespace bolt {
             });
         }
 
+        bool Walk::may_land(const Thread& t, const Beam& b) {
+            if (t.met == Thread::Met::NOTHING || (b.by == Way::STRAIGHT && !ours(t))) {
+                return false;
+            }
+            bool out = false;
+            const auto goes_by = [&](Thread next, Way by) {
+                Beam on = b;
+                on.by = by;
+                out = out || wanted(on);
+                if (!out) {
+                    go(next, nullptr);
+                    out = may_land(next, on);
+                }
+            };
+            if (t.met == Thread::Met::TURNED) {
+                goes_by(t, front::after(b.by, front::Turn::SHARP));
+            } else {
+                slots(t, b, [&](const Turn&, const Thread& next, Way by) { goes_by(next, by); });
+            }
+            return out;
+        }
+
         void Walk::follow(Beam b) {
             const std::array<Corner, 4> before = b.corners;
             const std::size_t entered = out.entered.size();
@@ -895,16 +920,43 @@ namespace bolt {
             b.tile = sheet.cells[tile];
             b.key = mix64(sheet.key ^ mix64(static_cast<std::uint64_t>(tile) + 1));
             const auto& r = b.tile;
+            draw(&b);
+            if (sheet.levels == 0) {
+                Thread line = *b.line;
+                go(line, nullptr);
+                if (!may_land(line, b)) {
+                    reached += ours(line) ? largest(power(b)) : Real(0);
+                    return;
+                }
+            }
             b.corners = {start({r.a0, r.b0}, sheet.key), start({r.a1, r.b0}, sheet.key), start({r.a1, r.b1}, sheet.key),
                          start({r.a0, r.b1}, sheet.key)};
-            draw(&b);
             follow(std::move(b));
         }
 
     }  // namespace
 
+    struct TurningScene::Parts {
+        const Carrier& carrier;
+        const AssembledScene& scene;
+        std::vector<std::unique_ptr<EntryLocator>> locators;
+        SharpTurns turns;
+    };
+
+    TurningScene::TurningScene(const Carrier& carrier, const AssembledScene& scene, bool mirror_images)
+        : parts_(new Parts{carrier, scene, carry_detail::entry_locators(carrier, scene),
+                           SharpTurns(carrier, mirror_images)}) {
+    }
+
+    TurningScene::~TurningScene() = default;
+
     TurnedLight turned_light(const Carrier& carrier, const AssembledScene& scene,
                              const std::vector<UnfoundSheet>& sheets, const TurnedCounts& counts, TurnedWork* work) {
+        return turned_light(TurningScene(carrier, scene, counts.mirror_images), sheets, counts, work);
+    }
+
+    TurnedLight turned_light(const TurningScene& scene, const std::vector<UnfoundSheet>& sheets,
+                             const TurnedCounts& counts, TurnedWork* work) {
         if (counts.max_events < 1 || counts.max_steps < 1 || !(counts.branch_target >= 0)) {
             throw std::invalid_argument(
                 "turned light: the events and the steps are counts of 1 or more, the target 0 or more");
@@ -913,8 +965,7 @@ namespace bolt {
         if (sheets.empty()) {
             return out;
         }
-        const std::vector<std::unique_ptr<EntryLocator>> locators = carry_detail::entry_locators(carrier, scene);
-        const SharpTurns turns(carrier, counts.mirror_images);
+        const TurningScene::Parts& whole = scene.parts();
         // Joined in the order of the tiles, whatever the threads.
         std::vector<std::pair<std::size_t, std::size_t>> runs;
         for (std::size_t s = 0; s < sheets.size(); ++s) {
@@ -925,7 +976,7 @@ namespace bolt {
         std::vector<TurnedLight> parts(runs.size());
 #pragma omp parallel
         {
-            Walk walk(carrier, scene, counts, turns, locators);
+            Walk walk(whole.carrier, whole.scene, counts, whole.turns, whole.locators);
 #pragma omp for schedule(dynamic, 1)
             for (std::size_t p = 0; p < runs.size(); ++p) {
                 const UnfoundSheet& sheet = sheets[runs[p].first];

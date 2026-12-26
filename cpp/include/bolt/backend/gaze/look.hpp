@@ -38,7 +38,8 @@ namespace bolt::gaze {
     std::vector<Relation> look_out(World& world, Face face, const std::vector<Port>& in,
                                    const std::vector<Real>& demand, const GazeCounts& counts, LookCounts* done);
 
-    // The same for many at once, on all threads: first what each sees, then the lines of every entry by itself.
+    // The same for many at once, on all threads: first what each sees, then the lines of every entry by itself. Looks
+    // after each other of one face and one direction square go through its directions together, whatever their levels.
     std::vector<std::vector<Relation>> look_out(World& world, const std::vector<Looking>& looks,
                                                 const GazeCounts& counts, LookCounts* done);
 

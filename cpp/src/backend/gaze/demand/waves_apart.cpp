@@ -135,8 +135,9 @@ namespace bolt::gaze {
             const Asset* asset = nullptr;
             const OperatorLevels* levels = nullptr;
             bool joined = false, opens = false;
-            // The share of what it holds that this wave brought; whether blocks over the price wait for it to be small.
-            Real brings = 0;
+            // The share of what it holds that this wave brought, once it was asked for (Waves::brings); whether blocks
+            // over the price wait for it to be small.
+            mutable std::optional<Real> brings = 0;
             bool waits = false;
             // What stands of it, and its operator there; how often that changed.
             AtCut at;
@@ -791,8 +792,19 @@ namespace bolt::gaze {
                     c.measure, *came, c.demand);
                 return largest(held) > 0 ? largest(now) / largest(held) : Real(0);
             }
-            // What a block of the cell may hold: of one at rest a little less than the price, by what may still come.
-            Real price_in(const Cell& c) const { return c.brings <= AT_REST ? (1 - c.brings) * price_ : price_; }
+            Real brings(const Cell& c) const {
+                if (!c.brings) {
+                    c.brings = brought_now(c);
+                }
+                return *c.brings;
+            }
+            // Whether that is more than a block of the cell may hold: of one at rest the price less the share that
+            // came, by what may still come (more than the price where a wave took back). What came is summed over the
+            // whole cell, and most blocks hold too little for it to matter.
+            bool too_much(const Cell& c, Real held) const {
+                return held > (1 - AT_REST) * price_ &&
+                       held > (brings(c) <= AT_REST ? (1 - brings(c)) * price_ : price_);
+            }
 
             // The blocks whose demand is over the price are divided, once their cell has nearly come to rest, and it
             // begins again.
@@ -806,57 +818,61 @@ namespace bolt::gaze {
                     if (!c.joined) {
                         return;
                     }
-                    c.brings = brought_now(c);
-                    const bool rests = c.brings <= AT_REST;
+                    c.brings.reset();
                     c.waits = false;
+                    // What the blocks hold: of the in-entries, the out-entries and a private set. (By face whether it
+                    // is asked, found out once.)
+                    std::vector<signed char> asked;
+                    const auto in_holds = [&](const PlaceTree::Node& n, int slot) {
+                        signed char& here = asked[static_cast<std::size_t>(n.label)];
+                        if (here < 0) {
+                            here = c.asked[static_cast<std::size_t>(n.label)] != 0 || asks(c, n.label) ? 1 : 0;
+                        }
+                        const auto i = static_cast<std::size_t>(slot);
+                        return here != 0 ? largest(c.row_measure()[i] * (c.row_demand()[i] - c.row_own()[i])) : Real(0);
+                    };
+                    const auto out_holds = [&](const PlaceTree::Node&, int slot) {
+                        const auto j = static_cast<std::size_t>(slot);
+                        return largest(c.measure.out[j] * c.demand.out[j] + c.measure.through[j] * c.demand.through[j]);
+                    };
+                    const auto set_holds = [&](std::size_t s) {
+                        return [&, s](const PlaceTree::Node&, int slot) {
+                            const auto i = static_cast<std::size_t>(slot);
+                            return largest(c.measure.sets[s][i] * (c.demand.sets[s][i] - c.own.sets[s][i]));
+                        };
+                    };
                     // (Its parts may have too much in turn, which is known when it has begun again.)
                     for (;;) {
-                        CellCut cut = c.at.cut;
-                        bool now = divide_where_over(
-                            c, c.levels->in, c.at.in.of_node, &cut.in, [&](const PlaceTree::Node& n, int slot) {
-                                const auto i = static_cast<std::size_t>(slot);
-                                return c.asked[static_cast<std::size_t>(n.label)] != 0 || asks(c, n.label)
-                                           ? largest(c.row_measure()[i] * (c.row_demand()[i] - c.row_own()[i]))
-                                           : Real(0);
-                            });
-                        if (c.at.by_unknown) {
-                            // (Its operator stays, and so do the waves; other rows stand.)
-                            if (!now || !rests) {
-                                c.waits = now;
-                                drop_fine(&c);
-                                return;
+                        asked.assign(c.asked.size(), -1);
+                        bool now = any_over(c, c.levels->in, c.at.in.of_node, c.at.cut.in, in_holds);
+                        if (!c.at.by_unknown) {
+                            now = now || any_over(c, c.levels->out, c.at.out.of_node, c.at.cut.out, out_holds);
+                            for (std::size_t s = 0; s < c.at.cut.sets.size(); ++s) {
+                                now = now || any_over(c, c.levels->sets[s], c.at.sets[s].of_node, c.at.cut.sets[s],
+                                                      set_holds(s));
                             }
-                            c.at = by_unknown(*c.levels, std::move(cut));
-                            stand_rows(&c);
-                            ++again_;
-                            any = true;
-                            continue;
                         }
-                        now = divide_where_over(c, c.levels->out, c.at.out.of_node, &cut.out,
-                                                [&](const PlaceTree::Node&, int slot) {
-                                                    const auto j = static_cast<std::size_t>(slot);
-                                                    return largest(c.measure.out[j] * c.demand.out[j] +
-                                                                   c.measure.through[j] * c.demand.through[j]);
-                                                }) ||
-                              now;
-                        for (std::size_t s = 0; s < cut.sets.size(); ++s) {
-                            now = divide_where_over(c, c.levels->sets[s], c.at.sets[s].of_node, &cut.sets[s],
-                                                    [&](const PlaceTree::Node&, int slot) {
-                                                        const auto i = static_cast<std::size_t>(slot);
-                                                        return largest(c.measure.sets[s][i] *
-                                                                       (c.demand.sets[s][i] - c.own.sets[s][i]));
-                                                    }) ||
-                                  now;
-                        }
-                        if (!now || !rests) {
+                        if (!now || brings(c) > AT_REST) {
                             c.waits = now;
                             drop_fine(&c);
                             return;
                         }
-                        divide_by_outside(&c, &cut);
-                        begin(&c, std::move(cut));
+                        CellCut cut = c.at.cut;
+                        divide_where_over(c, c.levels->in, c.at.in.of_node, &cut.in, in_holds);
                         ++again_;
                         any = true;
+                        if (c.at.by_unknown) {
+                            // (Its operator stays, and so do the waves; other rows stand.)
+                            c.at = by_unknown(*c.levels, std::move(cut));
+                            stand_rows(&c);
+                            continue;
+                        }
+                        divide_where_over(c, c.levels->out, c.at.out.of_node, &cut.out, out_holds);
+                        for (std::size_t s = 0; s < cut.sets.size(); ++s) {
+                            divide_where_over(c, c.levels->sets[s], c.at.sets[s].of_node, &cut.sets[s], set_holds(s));
+                        }
+                        divide_by_outside(&c, &cut);
+                        begin(&c, std::move(cut));
                     }
                 });
                 return any;
@@ -866,7 +882,6 @@ namespace bolt::gaze {
             // does not begin again for each.
             void divide_by_outside(Cell* c, CellCut* cut) const {
                 gather_fine(c);
-                const Real price = price_in(*c);
                 const auto divide = [&](const PlaceTree& tree, std::vector<int>* standing, const auto& brought) {
                     std::vector<Colour> sum(static_cast<std::size_t>(tree.count()));
                     for (std::size_t i = 0; i < tree.place_of.size(); ++i) {
@@ -882,7 +897,7 @@ namespace bolt::gaze {
                         const PlaceTree::Node& node = tree.nodes[static_cast<std::size_t>(n)];
                         const auto first = sum.begin() + node.first;
                         return std::any_of(first, first + node.squares,
-                                           [&](const Colour& d) { return largest(d) > price; });
+                                           [&](const Colour& d) { return too_much(*c, largest(d)); });
                     });
                 };
                 const Asset& a = *c->asset;
@@ -896,22 +911,34 @@ namespace bolt::gaze {
                     });
                 }
             }
-            bool asks(const Cell& c, int face) const { return largest(c.demand_on(face, c.demand)) > price_in(c); }
-            // One division of the blocks with, in one direction square, more than the price.
+            bool asks(const Cell& c, int face) const { return too_much(c, largest(c.demand_on(face, c.demand))); }
+            // Whether the node of a cut has more than the price in one direction square; `first`:
+            // AtCut::Places::of_node.
             template <class Held>
-            bool divide_where_over(const Cell& c, const PlaceTree& tree, const std::vector<int>& first,
-                                   std::vector<int>* standing, const Held& held) const {
-                const Real price = price_in(c);
-                return divide_where(tree, standing, [&](int n) {
-                    const int slot = first[static_cast<std::size_t>(n)];
-                    const PlaceTree::Node& node = tree.nodes[static_cast<std::size_t>(n)];
-                    for (int k = 0; slot >= 0 && k < node.squares; ++k) {
-                        if (held(node, slot + k) > price) {
-                            return true;
-                        }
+            bool over_price(const Cell& c, const PlaceTree& tree, const std::vector<int>& first, int n,
+                            const Held& held) const {
+                const int slot = first[static_cast<std::size_t>(n)];
+                const PlaceTree::Node& node = tree.nodes[static_cast<std::size_t>(n)];
+                for (int k = 0; slot >= 0 && k < node.squares; ++k) {
+                    if (too_much(c, held(node, slot + k))) {
+                        return true;
                     }
-                    return false;
+                }
+                return false;
+            }
+            template <class Held>
+            bool any_over(const Cell& c, const PlaceTree& tree, const std::vector<int>& first,
+                          const std::vector<int>& standing, const Held& held) const {
+                return std::any_of(standing.begin(), standing.end(), [&](int n) {
+                    return !tree.nodes[static_cast<std::size_t>(n)].children.empty() &&
+                           over_price(c, tree, first, n, held);
                 });
+            }
+            // One division of these.
+            template <class Held>
+            void divide_where_over(const Cell& c, const PlaceTree& tree, const std::vector<int>& first,
+                                   std::vector<int>* standing, const Held& held) const {
+                divide_where(tree, standing, [&](int n) { return over_price(c, tree, first, n, held); });
             }
 
             // The faces over the price are asked, and what stands on them with demand and has no row looks out.
@@ -928,7 +955,8 @@ namespace bolt::gaze {
                         return;
                     }
                     any = any || std::any_of(c.rows.begin(), c.rows.end(), [](const Row& r) { return r.goes(); });
-                    std::map<std::array<int, 3>, std::size_t> task;
+                    // By face, square and level, in this order: the levels of a square look together.
+                    std::map<std::array<int, 3>, std::pair<Looking, std::vector<Asking>>> task;
                     for (std::size_t f = 0; f < c.asked.size(); ++f) {
                         const int face = static_cast<int>(f);
                         c.asked[f] = c.asked[f] || asks(c, face);
@@ -942,19 +970,22 @@ namespace bolt::gaze {
                                 if (c.row_of[i] >= 0 || !(largest(c.row_demand()[i]) > 0)) {
                                     continue;
                                 }
-                                const auto [found, fresh] = task.try_emplace({face, q, node.level}, tasks[k].size());
+                                const auto [found, fresh] = task.try_emplace({face, q, node.level});
+                                auto& [looking, whose] = found->second;
                                 if (fresh) {
-                                    tasks[k].push_back({{c.number, face}, {}, {}, node.level});
-                                    asking[k].emplace_back();
+                                    looking = {{c.number, face}, {}, {}, node.level};
                                 }
                                 const int entry =
                                     c.asset->entries.in_group[static_cast<std::size_t>(node.places.front())].first + q;
-                                tasks[k][found->second].in.push_back({c.number, entry});
-                                tasks[k][found->second].demand.push_back(
-                                    largest(c.row_measure()[i] * c.row_demand()[i]));
-                                asking[k][found->second].push_back({n, q, slot + q});
+                                looking.in.push_back({c.number, entry});
+                                looking.demand.push_back(largest(c.row_measure()[i] * c.row_demand()[i]));
+                                whose.push_back({n, q, slot + q});
                             }
                         });
+                    }
+                    for (auto& [at, both] : task) {
+                        tasks[k].push_back(std::move(both.first));
+                        asking[k].push_back(std::move(both.second));
                     }
                 });
                 std::vector<Looking> looks;
@@ -1365,7 +1396,7 @@ namespace bolt::gaze {
                 const auto named = [&](const Cell& c) {
                     return " cell " + std::to_string(c.number) + " (joined " + std::to_string(int(c.joined)) +
                            ", waits " + std::to_string(int(c.waits)) + ", by unknown " +
-                           std::to_string(int(c.at.by_unknown)) + ", brings " + number(c.brings) + ", moved " +
+                           std::to_string(int(c.at.by_unknown)) + ", brings " + number(brings(c)) + ", moved " +
                            std::to_string(int(std::find(moved_.begin(), moved_.end(), &c) != moved_.end())) + ")";
                 };
                 std::string said = "the price " + number(price_);

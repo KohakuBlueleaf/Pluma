@@ -285,6 +285,7 @@ namespace bolt::fused {
         // As how many specks would the light of a pair come to the picture by the lines of its events? One of them that
         // finds the lamp brings the lamp's radiance, less what the turns take, over all the lines of the pixel: beside
         // the light of the place a speck, or grain. And by the light that lands so many of them find it.
+        const TurningScene turning_scene(carrier, scene, lines.mirror_images);
         TurnedWork first, work;
         TurnedCounts of_pilots = lines;
         of_pilots.landings = true;
@@ -293,29 +294,36 @@ namespace bolt::fused {
             std::vector<UnfoundSheet> pilots;
             std::vector<std::size_t> pair_of;
             std::vector<Real> radiance;
-            std::vector<Real> tiles;
-            for (const std::size_t p : of) {
-                Pair& pair = pairs[p];
-                const std::size_t begin = pilots.size();
+            std::vector<Real> tiles(of.size(), 0);
+            std::vector<std::vector<UnfoundSheet>> sheets_of(of.size());
+#pragma omp parallel for schedule(dynamic, 1)
+            for (std::size_t n = 0; n < of.size(); ++n) {
+                Pair& pair = pairs[of[n]];
+                std::vector<UnfoundSheet>& own = sheets_of[n];
                 pair.found = pair.landed = 0;
                 for (Piece& piece : pair.pieces) {
-                    piece.first = pilots.size();
-                    add_piece(carrier, pair, piece, 1, side, stream ^ KEY_PILOT, &pilots);
-                    piece.last = pilots.size();
-                    radiance.resize(pilots.size(),
-                                    piece.bare ? Real(0) : radiance_of(carrier, pair.lamp, piece.number));
+                    piece.first = own.size();
+                    add_piece(carrier, pair, piece, 1, side, stream ^ KEY_PILOT, &own);
+                    piece.last = own.size();
                 }
-                pair_of.resize(pilots.size(), p);
                 if (pair.way == front::Way::ONE_LOBE) {
-                    take_lobes(&pilots, begin, key_of(pair, KEY_LOBE ^ KEY_PILOT));
+                    take_lobes(&own, 0, key_of(pair, KEY_LOBE ^ KEY_PILOT));
                 }
-                Real sent = 0;
-                for (std::size_t k = begin; k < pilots.size(); ++k) {
-                    sent += static_cast<Real>(pilots[k].cells.size());
+                for (const UnfoundSheet& sheet : own) {
+                    tiles[n] += static_cast<Real>(sheet.cells.size());
                 }
-                tiles.push_back(sent);
             }
-            const TurnedLight pilot = turned_light(carrier, scene, pilots, of_pilots, &first);
+            for (std::size_t n = 0; n < of.size(); ++n) {
+                Pair& pair = pairs[of[n]];
+                for (Piece& piece : pair.pieces) {
+                    piece.first += pilots.size();
+                    piece.last += pilots.size();
+                    radiance.resize(piece.last, piece.bare ? Real(0) : radiance_of(carrier, pair.lamp, piece.number));
+                }
+                std::move(sheets_of[n].begin(), sheets_of[n].end(), std::back_inserter(pilots));
+                pair_of.resize(pilots.size(), of[n]);
+            }
+            const TurnedLight pilot = turned_light(turning_scene, pilots, of_pilots, &first);
             for (const std::size_t p : of) {
                 for (Piece& piece : pairs[p].pieces) {
                     piece.landed = piece.reached = piece.moved = 0;
@@ -419,7 +427,7 @@ namespace bolt::fused {
                 take_lobes(&sheets, begin, key_of(pair, KEY_LOBE));
             }
         }
-        TurnedLight light = turned_light(carrier, scene, sheets, lines, &work);
+        TurnedLight light = turned_light(turning_scene, sheets, lines, &work);
         out.landed.landings.reserve(light.landings.size());
         for (TurnedLight::Landing& landing : light.landings) {
             if (const int lamp = lamp_of[static_cast<std::size_t>(landing.sheet)]; lamp >= 0) {

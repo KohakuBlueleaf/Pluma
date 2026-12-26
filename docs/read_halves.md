@@ -394,6 +394,8 @@ notes it as undecided, and it is left out or not when the record is served.
 - *A pilot has as many tiles as its pair may be worth.* A thin leg turns light that four tiles across a cell miss. The bound that says which pairs have a pilot
   (below) says in how many tiles the light of one of them would be worth taking. So a pair that is not found worth it, and whose bound asks for more tiles than were sent, has another round with twice as many a side, 32
   at the most. In `workshop` a table's leg is taken in all of eight pictures, before in six. A source without extent has no such bound and one round.
+  A tile that is not divided lands by its own line alone, so where that line meets nothing that turns it, or nothing by which the pair has light, its
+  corners are not sent; the hall's mirror, whose light by one flat mirror the events have by themselves, has all its rounds so.
 - *Which pairs have a pilot* is asked of the lamps' index: for each cell from the brightest branch on, by the bound of what
   it can send there, until all that is left could not be worth a millionth of a line. And a pair whose light, all of it laid where the picture has the
   most pixels for the surface and by four ways, would leave too few specks has none.

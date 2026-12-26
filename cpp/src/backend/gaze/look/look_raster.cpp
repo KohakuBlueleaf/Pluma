@@ -17,24 +17,42 @@ namespace bolt::gaze {
 
     }  // namespace
 
-    FaceRaster::FaceRaster(World& world, Face face, int side, int level)
+    FaceRaster::FaceRaster(World& world, Face face, const std::vector<RasterLevel>& levels)
         : world_(world), face_(face), cell_(world.cell(face.cell)),
           geometry_(cell_.geometry.faces.at(static_cast<std::size_t>(face.face))),
-          places_(world.pieces_by_place(face.cell)),
-          groups_(grouped_pieces(world.asset(face.cell).entries, face.face, level)), merged_(1 << level),
-          across_(geometry_.grid.nu / merged_ * side), up_(geometry_.grid.nv / merged_ * side), side_(side),
-          per_s_(static_cast<Real>(geometry_.grid.nu * side) / static_cast<Real>(merged_)),
-          per_t_(static_cast<Real>(geometry_.grid.nv * side) / static_cast<Real>(merged_)),
-          origin_(cell_.placement.to_world(geometry_.origin)), eu_(cell_.placement.to_world_direction(geometry_.eu)),
-          ev_(cell_.placement.to_world_direction(geometry_.ev)),
+          places_(world.pieces_by_place(face.cell)), origin_(cell_.placement.to_world(geometry_.origin)),
+          eu_(cell_.placement.to_world_direction(geometry_.eu)), ev_(cell_.placement.to_world_direction(geometry_.ev)),
           normal_(cell_.placement.to_world_direction(geometry_.normal())) {
         const std::vector<EntryPiece>& pieces = world.asset(face.cell).entries.pieces;
+        other_side_.resize(pieces.size());
+        for (std::size_t p = 0; p < pieces.size(); ++p) {
+            if (pieces[p].face == face.face) {
+                other_side_[p] = world.piece_across(face.cell, static_cast<int>(p));
+            }
+        }
+        for (const RasterLevel& level : levels) {
+            lattices_.push_back(lattice(level));
+        }
+    }
+
+    FaceRaster::Lattice FaceRaster::lattice(const RasterLevel& of) const {
+        const CellEntries& entries = world_.asset(face_.cell).entries;
+        const std::vector<EntryPiece>& pieces = entries.pieces;
+        Lattice on;
+        on.groups = grouped_pieces(entries, face_.face, of.level);
+        on.merged = 1 << of.level;
+        on.side = of.side;
+        on.across = geometry_.grid.nu / on.merged * of.side;
+        on.up = geometry_.grid.nv / on.merged * of.side;
+        on.per_s = static_cast<Real>(geometry_.grid.nu * of.side) / static_cast<Real>(on.merged);
+        on.per_t = static_cast<Real>(geometry_.grid.nv * of.side) / static_cast<Real>(on.merged);
         // A block whose grid cells are whole pieces of one group.
         const auto filled_by = [&](int bu, int bv) {
             int group = -1;
-            for (int k = 0; k < merged_ * merged_; ++k) {
-                const int piece = places_.whole(face.face, bu * merged_ + k % merged_, bv * merged_ + k / merged_);
-                const int first = piece < 0 ? -1 : groups_[static_cast<std::size_t>(piece)];
+            for (int k = 0; k < on.merged * on.merged; ++k) {
+                const int piece =
+                    places_.whole(face_.face, bu * on.merged + k % on.merged, bv * on.merged + k / on.merged);
+                const int first = piece < 0 ? -1 : on.groups[static_cast<std::size_t>(piece)];
                 if (first < 0 || (k > 0 && first != group)) {
                     return -1;
                 }
@@ -43,64 +61,63 @@ namespace bolt::gaze {
             return group;
         };
         std::vector<char> filled(pieces.size());
-        for (int k = 0; k < across_ / side_ * (up_ / side_); ++k) {
-            blocks_.push_back(filled_by(k % (across_ / side_), k / (across_ / side_)));
-            if (blocks_.back() >= 0) {
-                filled[static_cast<std::size_t>(blocks_.back())] = 1;
+        for (int k = 0; k < on.across / on.side * (on.up / on.side); ++k) {
+            on.blocks.push_back(filled_by(k % (on.across / on.side), k / (on.across / on.side)));
+            if (on.blocks.back() >= 0) {
+                filled[static_cast<std::size_t>(on.blocks.back())] = 1;
             }
         }
-        other_side_.resize(pieces.size());
         std::map<int, std::pair<ConvexSet, std::vector<int>>> others;  // by group, the polygons and whose they are
         for (std::size_t p = 0; p < pieces.size(); ++p) {
-            if (pieces[p].face == face.face) {
-                other_side_[p] = world.piece_across(face.cell, static_cast<int>(p));
-                if (filled[static_cast<std::size_t>(groups_[p])] == 0) {
-                    auto& [polygons, of] = others[groups_[p]];
-                    polygons.insert(polygons.end(), pieces[p].polygons.begin(), pieces[p].polygons.end());
-                    of.insert(of.end(), pieces[p].polygons.size(), static_cast<int>(p));
-                }
+            if (pieces[p].face == face_.face && filled[static_cast<std::size_t>(on.groups[p])] == 0) {
+                auto& [polygons, whose] = others[on.groups[p]];
+                polygons.insert(polygons.end(), pieces[p].polygons.begin(), pieces[p].polygons.end());
+                whose.insert(whose.end(), pieces[p].polygons.size(), static_cast<int>(p));
             }
         }
         for (auto& [group, own] : others) {
-            partial_.push_back({group, PiecePoints(own.first), std::move(own.second)});
+            on.partial.push_back({group, PiecePoints(own.first), std::move(own.second)});
         }
-        lattice_.resize(static_cast<std::size_t>(across_) * static_cast<std::size_t>(up_));
+        on.at.resize(static_cast<std::size_t>(on.across) * static_cast<std::size_t>(on.up));
+        return on;
     }
 
-    void FaceRaster::place(Vec2 shift, const std::vector<char>& asked) {
-        shift_ = shift;
-        points_.clear();
+    void FaceRaster::place(Lattice* lattice, Vec2 shift, const std::vector<char>& asked) const {
+        Lattice& on = *lattice;
+        on.points.clear();
         const auto add = [&](Vec2 st, int piece) {
             LookPoint p;
             p.st = st;
             p.piece = piece;
-            points_.push_back(p);
+            on.points.push_back(p);
         };
         // The grid cell of a point, within its block.
-        const auto grid_cell = [this](int i, Real by) {
-            const Real within = (static_cast<Real>(i % side_) + by) / static_cast<Real>(side_);
-            return i / side_ * merged_ + std::min(merged_ - 1, static_cast<int>(within * static_cast<Real>(merged_)));
+        const auto grid_cell = [&on](int i, Real by) {
+            const Real within = (static_cast<Real>(i % on.side) + by) / static_cast<Real>(on.side);
+            return i / on.side * on.merged +
+                   std::min(on.merged - 1, static_cast<int>(within * static_cast<Real>(on.merged)));
         };
-        for (int j = 0; j < up_; ++j) {
-            for (int i = 0; i < across_; ++i) {
-                const Vec2 st{(static_cast<Real>(i) + shift.x) / per_s_, (static_cast<Real>(j) + shift.y) / per_t_};
-                const int block = blocks_[static_cast<std::size_t>(i / side_ + across_ / side_ * (j / side_))];
+        for (int j = 0; j < on.up; ++j) {
+            for (int i = 0; i < on.across; ++i) {
+                const Vec2 st{(static_cast<Real>(i) + shift.x) / on.per_s, (static_cast<Real>(j) + shift.y) / on.per_t};
+                const int block =
+                    on.blocks[static_cast<std::size_t>(i / on.side + on.across / on.side * (j / on.side))];
                 const bool taken = block >= 0 && asked[static_cast<std::size_t>(block)] != 0;
-                lattice_[static_cast<std::size_t>(i + across_ * j)] = taken ? static_cast<int>(points_.size()) : -1;
+                on.at[static_cast<std::size_t>(i + on.across * j)] = taken ? static_cast<int>(on.points.size()) : -1;
                 if (taken) {
-                    add(st,
-                        merged_ == 1 ? block : places_.whole(face_.face, grid_cell(i, shift.x), grid_cell(j, shift.y)));
+                    add(st, on.merged == 1 ? block
+                                           : places_.whole(face_.face, grid_cell(i, shift.x), grid_cell(j, shift.y)));
                 }
             }
         }
-        of_lattice_ = points_.size();
-        const Real step = Real(1) / static_cast<Real>(side_);
-        for (const Partial& p : partial_) {
+        on.of_lattice = on.points.size();
+        const Real step = Real(1) / static_cast<Real>(on.side);
+        for (const Partial& p : on.partial) {
             if (asked[static_cast<std::size_t>(p.piece)] == 0 || !(p.points.area() > 0)) {
                 continue;
             }
-            for (int j = 0; j < side_; ++j) {
-                for (int i = 0; i < side_; ++i) {
+            for (int j = 0; j < on.side; ++j) {
+                for (int i = 0; i < on.side; ++i) {
                     int polygon = 0;
                     const Vec2 st = p.points.at((static_cast<Real>(i) + shift.x) * step,
                                                 (static_cast<Real>(j) + shift.y) * step, &polygon);
@@ -108,13 +125,13 @@ namespace bolt::gaze {
                 }
             }
         }
-        depth_.assign(points_.size(), INF);
+        on.depth.assign(on.points.size(), INF);
     }
 
     // The line of the point against the region in hand: it enters at the last of the planes it enters by, where it
     // has not left by another (Carrier::enter). A region met at the same depth by two cells is the lower number's.
-    bool FaceRaster::test(int point, int cell) {
-        LookPoint& p = points_[static_cast<std::size_t>(point)];
+    bool FaceRaster::test(Lattice* on, int point, int cell) const {
+        LookPoint& p = on->points[static_cast<std::size_t>(point)];
         Real in = -INF, out = INF;
         int face = -1;
         for (const Front& f : front_) {
@@ -125,7 +142,7 @@ namespace bolt::gaze {
             }
         }
         in = std::max(in, Real(0));
-        const Real held = depth_[static_cast<std::size_t>(point)];
+        const Real held = on->depth[static_cast<std::size_t>(point)];
         if (in > held || (in == held && p.cell >= 0 && p.cell < cell)) {
             return false;
         }
@@ -135,7 +152,7 @@ namespace bolt::gaze {
         if (!(out > in) || std::any_of(beside_.begin(), beside_.end(), [&](const Affine& b) { return b(p.st) < 0; })) {
             return false;
         }
-        depth_[static_cast<std::size_t>(point)] = in;
+        on->depth[static_cast<std::size_t>(point)] = in;
         p.cell = cell;
         p.face = face;
         return true;
@@ -187,6 +204,14 @@ namespace bolt::gaze {
             lo = {std::max(lo.x, shadow_lo.x), std::max(lo.y, shadow_lo.y)};
             hi = {std::min(hi.x, shadow_hi.x), std::min(hi.y, shadow_hi.y)};
         }
+        for (Lattice& on : lattices_) {
+            covers = (!on.points.empty() && draw_on(&on, cell, lo, hi)) || covers;
+        }
+        return covers;
+    }
+
+    bool FaceRaster::draw_on(Lattice* on, int cell, Vec2 lo, Vec2 hi) const {
+        bool covers = false;
         // The lattice points of the box, one more on every side for rounding.
         const auto first = [](Real x, Real shift, Real per) {
             return std::max(0, static_cast<int>(std::floor(x * per - shift)));
@@ -194,23 +219,26 @@ namespace bolt::gaze {
         const auto last = [](Real x, Real shift, Real per, int n) {
             return std::min(n - 1, static_cast<int>(std::ceil(x * per - shift)));
         };
-        const int i0 = first(lo.x, shift_.x, per_s_), i1 = last(hi.x, shift_.x, per_s_, across_);
-        for (int j = first(lo.y, shift_.y, per_t_); j <= last(hi.y, shift_.y, per_t_, up_); ++j) {
+        const int i0 = first(lo.x, shift_.x, on->per_s), i1 = last(hi.x, shift_.x, on->per_s, on->across);
+        for (int j = first(lo.y, shift_.y, on->per_t); j <= last(hi.y, shift_.y, on->per_t, on->up); ++j) {
             for (int i = i0; i <= i1; ++i) {
-                const int point = lattice_[static_cast<std::size_t>(i + across_ * j)];
+                const int point = on->at[static_cast<std::size_t>(i + on->across * j)];
                 if (point >= 0 &&
-                    other_side_[static_cast<std::size_t>(points_[static_cast<std::size_t>(point)].piece)].cell < 0) {
-                    covers = test(point, cell) || covers;
+                    other_side_[static_cast<std::size_t>(on->points[static_cast<std::size_t>(point)].piece)].cell < 0) {
+                    covers = test(on, point, cell) || covers;
                 }
             }
         }
-        const Vec2 pad{Real(1) / per_s_, Real(1) / per_t_};
-        for (std::size_t k = of_lattice_; k < points_.size(); ++k) {
-            const Vec2 st = points_[k].st;
+        const Vec2 pad{Real(1) / on->per_s, Real(1) / on->per_t};
+        for (std::size_t k = on->of_lattice; k < on->points.size(); ++k) {
+            const Vec2 st = on->points[k].st;
             if (st.x >= lo.x - pad.x && st.x <= hi.x + pad.x && st.y >= lo.y - pad.y && st.y <= hi.y + pad.y &&
-                other_side_[static_cast<std::size_t>(points_[k].piece)].cell < 0) {
-                covers = test(static_cast<int>(k), cell) || covers;
+                other_side_[static_cast<std::size_t>(on->points[k].piece)].cell < 0) {
+                covers = test(on, static_cast<int>(k), cell) || covers;
             }
+        }
+        if (covers) {
+            on->farthest = *std::max_element(on->depth.begin(), on->depth.end());
         }
         return covers;
     }
@@ -227,11 +255,11 @@ namespace bolt::gaze {
     }
 
     // Where the lines land: the face's place and the piece that holds it.
-    void FaceRaster::locate(Vec3 d) {
+    void FaceRaster::locate(Lattice* lattice, Vec3 d) {
         int cell = -1, face = -1;
         const Landing* on = nullptr;
-        for (std::size_t k = 0; k < points_.size(); ++k) {
-            LookPoint& p = points_[k];
+        for (std::size_t k = 0; k < lattice->points.size(); ++k) {
+            LookPoint& p = lattice->points[k];
             if (p.cell < 0) {
                 continue;
             }
@@ -241,7 +269,7 @@ namespace bolt::gaze {
                 face = p.face;
                 on = &landing(cell, face);
             }
-            const Vec3 x = origin_ + p.st.x * eu_ + p.st.y * ev_ + depth_[k] * d;
+            const Vec3 x = origin_ + p.st.x * eu_ + p.st.y * ev_ + lattice->depth[k] * d;
             const Vec3 r = on->at->to_local(x) - on->origin;
             p.there = {dot(r, on->eu) / on->uu, dot(r, on->ev) / on->vv};
             if (p.piece_there < 0) {
@@ -254,24 +282,30 @@ namespace bolt::gaze {
         }
     }
 
-    const std::vector<LookPoint>& FaceRaster::along(Vec3 outward, Vec2 shift, const std::vector<char>& asked) {
-        place(shift, asked);
+    void FaceRaster::along(Vec3 outward, Vec2 shift, const std::vector<std::vector<char>>& asked) {
+        shift_ = shift;
+        for (std::size_t n = 0; n < lattices_.size(); ++n) {
+            place(&lattices_[n], shift, asked[n]);
+        }
         const Vec3 d = cell_.placement.to_world_direction(outward);
         // The box on the face about the points that look into the empty space.
         Vec2 first{INF, INF}, last{-INF, -INF};
-        for (std::size_t k = 0; k < points_.size(); ++k) {
-            LookPoint& p = points_[k];
-            const World::PieceAcross& other = other_side_[static_cast<std::size_t>(p.piece)];
-            if (other.cell < 0) {
-                first = {std::min(first.x, p.st.x), std::min(first.y, p.st.y)};
-                last = {std::max(last.x, p.st.x), std::max(last.y, p.st.y)};
-            } else {
-                p.shared = true;
-                p.cell = other.cell;
-                p.piece_there = other.piece;
-                p.face = world_.asset(other.cell).entries.pieces[static_cast<std::size_t>(other.piece)].face;
-                depth_[k] = 0;
+        for (Lattice& on : lattices_) {
+            for (std::size_t k = 0; k < on.points.size(); ++k) {
+                LookPoint& p = on.points[k];
+                const World::PieceAcross& other = other_side_[static_cast<std::size_t>(p.piece)];
+                if (other.cell < 0) {
+                    first = {std::min(first.x, p.st.x), std::min(first.y, p.st.y)};
+                    last = {std::max(last.x, p.st.x), std::max(last.y, p.st.y)};
+                } else {
+                    p.shared = true;
+                    p.cell = other.cell;
+                    p.piece_there = other.piece;
+                    p.face = world_.asset(other.cell).entries.pieces[static_cast<std::size_t>(other.piece)].face;
+                    on.depth[k] = 0;
+                }
             }
+            on.farthest = on.points.empty() ? -INF : *std::max_element(on.depth.begin(), on.depth.end());
         }
         if (first.x <= last.x) {
             Vec3 lo{INF, INF, INF}, hi{-INF, -INF, -INF};
@@ -288,13 +322,17 @@ namespace bolt::gaze {
             world_.regions_along(lo, hi, d, face_.cell, [&](int c) {
                 if (draw(c, d)) {
                     // Beyond the farthest of what the points meet nothing can be first.
-                    farthest = *std::max_element(depth_.begin(), depth_.end());
+                    farthest = -INF;
+                    for (const Lattice& on : lattices_) {
+                        farthest = std::max(farthest, on.farthest);
+                    }
                 }
                 return farthest;
             });
         }
-        locate(d);
-        return points_;
+        for (Lattice& on : lattices_) {
+            locate(&on, d);
+        }
     }
 
 }  // namespace bolt::gaze

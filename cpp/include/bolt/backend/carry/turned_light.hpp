@@ -2,6 +2,7 @@
 // the lamps in tiles that share their corners (docs/read_halves.md 3c).
 #pragma once
 
+#include <memory>
 #include <vector>
 
 #include "bolt/backend/assembly/assembled.hpp"
@@ -62,8 +63,26 @@ namespace bolt {
         std::vector<Crossing> crossings;
     };
 
+    // What the lines ask of every cell of a scene, made once for sheets that are sent in rounds.
+    class TurningScene {
+    public:
+        TurningScene(const Carrier& carrier, const AssembledScene& scene, bool mirror_images);
+        ~TurningScene();
+        TurningScene(const TurningScene&) = delete;
+        TurningScene& operator=(const TurningScene&) = delete;
+
+        struct Parts;
+        const Parts& parts() const { return *parts_; }
+
+    private:
+        std::unique_ptr<const Parts> parts_;
+    };
+
     // Each sheet is one point of a lamp, or a source without extent, over one cell that turns light
-    // (lamp/turning_sheets.hpp); its cells are the tiles.
+    // (lamp/turning_sheets.hpp); its cells are the tiles. The first
+    // goes by the scene's `mirror_images`, not by that of the counts.
+    TurnedLight turned_light(const TurningScene& scene, const std::vector<UnfoundSheet>& sheets,
+                             const TurnedCounts& counts, TurnedWork* work = nullptr);
     TurnedLight turned_light(const Carrier& carrier, const AssembledScene& scene,
                              const std::vector<UnfoundSheet>& sheets, const TurnedCounts& counts,
                              TurnedWork* work = nullptr);

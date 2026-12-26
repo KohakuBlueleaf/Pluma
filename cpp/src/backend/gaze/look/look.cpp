@@ -7,6 +7,7 @@
 #include <limits>
 #include <map>
 #include <optional>
+#include <set>
 #include <stdexcept>
 #include <string>
 
@@ -54,53 +55,26 @@ namespace bolt::gaze {
             return level > 0 ? 2 * counts.look_points : counts.look_points;
         }
 
-        // The look of the entries of one face: what each sees, and the points something comes through at.
+        // The look of entries of one face, of several levels at once: what each sees, and the points something comes
+        // through at. The directions are gone through once for all levels (section 13).
         class FaceLook {
         public:
-            FaceLook(World& world, Face face, const std::vector<Port>& in, int level, const GazeCounts& counts,
-                     bool openings)
-                : world_(world), face_(face), in_(in), counts_(counts), want_openings_(openings),
-                  cell_(world.cell(face.cell)), entries_(world.asset(face.cell).entries),
-                  geometry_(cell_.geometry.faces.at(static_cast<std::size_t>(face.face))), frame_(geometry_.frame()),
-                  raster_(world, face, points_a_side(counts, level), level), relations_(in.size()),
-                  openings_(in.size()) {
-                const std::size_t pieces = entries_.pieces.size();
-                asked_.resize(pieces);
-                measure_.resize(in.size());
-                slot_.resize(pieces);
-                count_.resize(in.size());
-                for (std::size_t k = 0; k < in.size(); ++k) {
-                    const EntryRef ref = entries_.in_ref.at(static_cast<std::size_t>(in[k].entry));
-                    if (in[k].cell != face.cell ||
-                        entries_.pieces[static_cast<std::size_t>(ref.piece)].face != face.face) {
-                        throw std::invalid_argument("gaze: a look by face is given an entry of another face");
-                    }
-                    if (raster_.groups()[static_cast<std::size_t>(ref.piece)] != ref.piece) {
-                        throw std::invalid_argument("gaze: a group looks out by its first entry");
-                    }
-                    relations_[k].in = in[k];
-                    by_square_[ref.square].push_back({ref.piece, static_cast<int>(k)});
+            // `looks`: of one face.
+            FaceLook(World& world, const std::vector<const Looking*>& looks, const GazeCounts& counts, bool openings)
+                : world_(world), face_(looks.front()->face), counts_(counts), want_openings_(openings),
+                  cell_(world.cell(face_.cell)), entries_(world.asset(face_.cell).entries),
+                  frame_(cell_.geometry.faces.at(static_cast<std::size_t>(face_.face)).frame()),
+                  raster_(world, face_, levels_of(looks, counts)), parts_(looks.size()),
+                  asked_(looks.size(), std::vector<char>(entries_.pieces.size())) {
+                for (std::size_t n = 0; n < looks.size(); ++n) {
+                    take(n, *looks[n]);
                 }
-                const int side = counts.look_side * points_a_side(counts, level);
-                found_.reserve(in.size() * static_cast<std::size_t>(side * side));
             }
 
             void look(LookCounts* done) {
-                for (const auto& [square, entries] : by_square_) {
-                    std::fill(asked_.begin(), asked_.end(), 0);
-                    for (const auto& [piece, slot] : entries) {
-                        asked_[static_cast<std::size_t>(piece)] = 1;
-                        slot_[static_cast<std::size_t>(piece)] = slot;
-                    }
-                    // The pieces of a group do as its first, and its measure is that of all.
-                    for (std::size_t p = 0; p < asked_.size(); ++p) {
-                        const int first = raster_.groups()[p];
-                        if (first >= 0 && asked_[static_cast<std::size_t>(first)] != 0) {
-                            asked_[p] = 1;
-                            slot_[p] = slot_[static_cast<std::size_t>(first)];
-                            measure_[static_cast<std::size_t>(slot_[p])] +=
-                                entries_.in_measure[static_cast<std::size_t>(entries_.in_group[p].first + square)];
-                        }
+                for (const int square : squares_) {
+                    for (std::size_t n = 0; n < parts_.size(); ++n) {
+                        ask(n, square);
                     }
                     for (int b = 0; b < counts_.look_side; ++b) {
                         for (int a = 0; a < counts_.look_side; ++a) {
@@ -108,18 +82,91 @@ namespace bolt::gaze {
                         }
                     }
                 }
-                done->looks += static_cast<long>(in_.size());
                 done->regions_drawn += raster_.regions_drawn();
-                gather(found_, &relations_);
+                for (Part& part : parts_) {
+                    done->looks += static_cast<long>(part.relations.size());
+                    gather(part.found, &part.relations);
+                }
             }
 
-            std::vector<Relation>& relations() { return relations_; }
-            // By entry, its measure, or its group's.
-            const std::vector<Real>& measures() const { return measure_; }
-            // By entry, in the order they were given.
-            std::vector<std::vector<Opening>>& openings() { return openings_; }
+            // Of the n-th of the looks, by entry in the order they were given.
+            std::vector<Relation>& relations(std::size_t n) { return parts_[n].relations; }
+            // Its measure, or its group's.
+            const std::vector<Real>& measures(std::size_t n) const { return parts_[n].measure; }
+            std::vector<std::vector<Opening>>& openings(std::size_t n) { return parts_[n].openings; }
 
         private:
+            // The entries of one level.
+            struct Part {
+                // The entries of each direction square: the piece and the place in the list.
+                std::map<int, std::vector<std::pair<int, int>>> by_square;
+                std::vector<int> slot;      // by piece
+                std::vector<int> count;     // by slot, the points of the direction in hand
+                std::vector<Real> measure;  // by slot
+                std::vector<Found> found;
+                std::vector<Relation> relations;
+                std::vector<std::vector<Opening>> openings;
+            };
+
+            static std::vector<RasterLevel> levels_of(const std::vector<const Looking*>& looks,
+                                                      const GazeCounts& counts) {
+                std::vector<RasterLevel> levels;
+                for (const Looking* const look : looks) {
+                    levels.push_back({points_a_side(counts, look->level), look->level});
+                }
+                return levels;
+            }
+
+            void take(std::size_t n, const Looking& look) {
+                Part& part = parts_[n];
+                const std::vector<Port>& in = look.in;
+                part.relations.resize(in.size());
+                part.openings.resize(in.size());
+                part.measure.resize(in.size());
+                part.slot.resize(entries_.pieces.size());
+                part.count.resize(in.size());
+                for (std::size_t k = 0; k < in.size(); ++k) {
+                    const EntryRef ref = entries_.in_ref.at(static_cast<std::size_t>(in[k].entry));
+                    if (in[k].cell != face_.cell ||
+                        entries_.pieces[static_cast<std::size_t>(ref.piece)].face != face_.face) {
+                        throw std::invalid_argument("gaze: a look by face is given an entry of another face");
+                    }
+                    if (raster_.groups(n)[static_cast<std::size_t>(ref.piece)] != ref.piece) {
+                        throw std::invalid_argument("gaze: a group looks out by its first entry");
+                    }
+                    part.relations[k].in = in[k];
+                    part.by_square[ref.square].push_back({ref.piece, static_cast<int>(k)});
+                    squares_.insert(ref.square);
+                }
+                const int side = counts_.look_side * points_a_side(counts_, look.level);
+                part.found.reserve(in.size() * static_cast<std::size_t>(side * side));
+            }
+
+            // Marks the pieces of a level that look in this square.
+            void ask(std::size_t n, int square) {
+                Part& part = parts_[n];
+                std::vector<char>& asked = asked_[n];
+                std::fill(asked.begin(), asked.end(), 0);
+                const auto entries = part.by_square.find(square);
+                if (entries == part.by_square.end()) {
+                    return;
+                }
+                for (const auto& [piece, slot] : entries->second) {
+                    asked[static_cast<std::size_t>(piece)] = 1;
+                    part.slot[static_cast<std::size_t>(piece)] = slot;
+                }
+                // The pieces of a group do as its first, and its measure is that of all.
+                for (std::size_t p = 0; p < asked.size(); ++p) {
+                    const int first = raster_.groups(n)[p];
+                    if (first >= 0 && asked[static_cast<std::size_t>(first)] != 0) {
+                        asked[p] = 1;
+                        part.slot[p] = part.slot[static_cast<std::size_t>(first)];
+                        part.measure[static_cast<std::size_t>(part.slot[p])] +=
+                            entries_.in_measure[static_cast<std::size_t>(entries_.in_group[p].first + square)];
+                    }
+                }
+            }
+
             // The out-squares of a face met that hold the light of the direction in hand.
             struct Met {
                 int cell = -1, face = -1, count = 0;
@@ -169,23 +216,30 @@ namespace bolt::gaze {
                     shift = {within((*place)[0], PURPOSE_SHIFT_S, shift.x),
                              within((*place)[1], PURPOSE_SHIFT_T, shift.y)};
                 }
-                const std::vector<LookPoint>& points = raster_.along(outward, shift, asked_);
+                raster_.along(outward, shift, asked_);
                 const Vec3 d = cell_.placement.to_world_direction(outward);
                 ++done->directions;
-                done->points += static_cast<long>(points.size());
-                std::fill(count_.begin(), count_.end(), 0);
-                for (const LookPoint& p : points) {
-                    ++count_[static_cast<std::size_t>(slot_[static_cast<std::size_t>(p.piece)])];
-                }
                 met_.clear();
-                const Real part = Real(1) / static_cast<Real>(side * side);
+                for (std::size_t n = 0; n < parts_.size(); ++n) {
+                    done->points += static_cast<long>(raster_.points(n).size());
+                    lay(&parts_[n], raster_.points(n), d);
+                }
+            }
+
+            // What the points of one level found along the direction.
+            void lay(Part* on, const std::vector<LookPoint>& points, Vec3 d) {
+                std::fill(on->count.begin(), on->count.end(), 0);
+                for (const LookPoint& p : points) {
+                    ++on->count[static_cast<std::size_t>(on->slot[static_cast<std::size_t>(p.piece)])];
+                }
+                const Real part = Real(1) / static_cast<Real>(counts_.look_side * counts_.look_side);
                 const LookPoint* last = nullptr;  // the last point that found something, and what
                 bool single = false, opened = false;
                 for (const LookPoint& p : points) {
-                    const int slot = slot_[static_cast<std::size_t>(p.piece)];
-                    Relation& r = relations_[static_cast<std::size_t>(slot)];
-                    const Real measure = measure_[static_cast<std::size_t>(slot)] * part /
-                                         static_cast<Real>(count_[static_cast<std::size_t>(slot)]);
+                    const int slot = on->slot[static_cast<std::size_t>(p.piece)];
+                    Relation& r = on->relations[static_cast<std::size_t>(slot)];
+                    const Real measure = on->measure[static_cast<std::size_t>(slot)] * part /
+                                         static_cast<Real>(on->count[static_cast<std::size_t>(slot)]);
                     if (p.cell < 0) {
                         // (A direction's part of the sky is one term, whatever its points.)
                         if (r.sky.empty() || !(r.sky.back().direction.x == d.x && r.sky.back().direction.y == d.y &&
@@ -199,12 +253,12 @@ namespace bolt::gaze {
                         r.lost += measure;
                         continue;
                     }
-                    if (last != nullptr && slot_[static_cast<std::size_t>(last->piece)] == slot &&
+                    if (last != nullptr && on->slot[static_cast<std::size_t>(last->piece)] == slot &&
                         last->cell == p.cell && last->piece_there == p.piece_there && single) {
                         // (The point before, of the same entry, found the same.)
-                        ++found_.back().count;
+                        ++on->found.back().count;
                         if (opened) {
-                            open(slot, p, measure, d);
+                            open(&on->openings[static_cast<std::size_t>(slot)], p, measure, d);
                         }
                         continue;
                     }
@@ -214,19 +268,19 @@ namespace bolt::gaze {
                     bool opens = world_.tree() != nullptr && world_.tree()->is_node(p.cell);
                     for (int k = 0; k < m.count; ++k) {
                         const int out = first + m.held[k].first;
-                        found_.push_back({slot, {p.cell, out}, measure * m.held[k].second});
+                        on->found.push_back({slot, {p.cell, out}, measure * m.held[k].second});
                         opens = opens || m.asset->through_share[static_cast<std::size_t>(out)] > 0;
                     }
                     last = &p;
                     single = m.count == 1;
                     opened = opens && want_openings_;
                     if (opened) {
-                        open(slot, p, measure, d);
+                        open(&on->openings[static_cast<std::size_t>(slot)], p, measure, d);
                     }
                 }
             }
 
-            void open(int slot, const LookPoint& p, Real measure, Vec3 d) {
+            void open(std::vector<Opening>* to, const LookPoint& p, Real measure, Vec3 d) {
                 Opening o;
                 o.line.at = LineStart::At::ENTER;
                 o.line.cell = p.cell;
@@ -237,29 +291,21 @@ namespace bolt::gaze {
                 o.line.point =
                     theirs.placement.to_world(theirs.geometry.faces[static_cast<std::size_t>(p.face)].point(p.there));
                 o.measure = measure;
-                openings_[static_cast<std::size_t>(slot)].push_back(o);
+                to->push_back(o);
             }
 
             World& world_;
             const Face face_;
-            const std::vector<Port>& in_;
             const GazeCounts& counts_;
             const bool want_openings_;
             const UnifiedCell& cell_;
             const CellEntries& entries_;
-            const FaceGeometry& geometry_;
             const Frame frame_;
             FaceRaster raster_;
-            // The entries of each direction square: the piece and the place in the list.
-            std::map<int, std::vector<std::pair<int, int>>> by_square_;
-            std::vector<char> asked_;
-            std::vector<int> slot_;      // by piece
-            std::vector<int> count_;     // by slot, the points of the direction in hand
-            std::vector<Real> measure_;  // by slot
+            std::vector<Part> parts_;
+            std::vector<std::vector<char>> asked_;  // by part and piece
+            std::set<int> squares_;
             std::vector<Met> met_;
-            std::vector<Found> found_;
-            std::vector<Relation> relations_;
-            std::vector<std::vector<Opening>> openings_;
         };
 
         // The lines an entry of the demand asks for (at least one).
@@ -407,26 +453,58 @@ namespace bolt::gaze {
             openings->assign(looks.size(), {});
             measures->assign(looks.size(), {});
         }
-        world.in_parallel(looks.size(), [&](std::size_t n) {
-            Seeing s;
-            FaceLook look(world, looks[n].face, looks[n].in, looks[n].level, counts, true);
-            look.look(&s.face);
-            s.relations = std::move(look.relations());
-            s.entries.resize(s.relations.size());
-            if (openings != nullptr) {
-                (*measures)[n] = look.measures();
-                (*openings)[n].resize(s.relations.size());
+        // Looks after each other of one direction square of a face go through its directions together: pass p has those
+        // from passes[p] to passes[p + 1] - 1.
+        std::vector<std::size_t> passes;
+        const CellEntries* entries = nullptr;  // of the cell of the look before
+        for (std::size_t n = 0, last = 0; n < looks.size(); last = n++) {
+            if (n == 0 || looks[n].face.cell != looks[last].face.cell) {
+                entries = &world.asset(looks[n].face.cell).entries;
             }
-            for (std::size_t k = 0; k < s.relations.size(); ++k) {
-                if (const auto lines = settle(world, k, look.measures()[k], looks[n].demand[k], counts, &s.relations[k],
-                                              &s.entries[k])) {
-                    s.drawings.push_back(*lines);
-                    s.openings.push_back(std::move(look.openings()[k]));
-                } else if (openings != nullptr && sees_node(world, s.relations[k])) {
-                    (*openings)[n][k] = std::move(look.openings()[k]);
+            const auto square = [&](std::size_t k) {
+                return looks[k].in.empty()
+                           ? -1
+                           : entries->in_ref.at(static_cast<std::size_t>(looks[k].in.front().entry)).square;
+            };
+            if (n == 0 || !(looks[n].face == looks[last].face) || square(n) != square(last)) {
+                passes.push_back(n);
+            }
+        }
+        const std::size_t count = passes.size();
+        passes.push_back(looks.size());
+        world.in_parallel(count, [&](std::size_t p) {
+            std::vector<const Looking*> together;
+            for (std::size_t n = passes[p]; n < passes[p + 1]; ++n) {
+                together.push_back(&looks[n]);
+            }
+            FaceLook look(world, together, counts, true);
+            // (Laid down at the end: a pass may be begun anew, when it meets an asset that is still to be made.)
+            std::vector<Seeing> made(together.size());
+            look.look(&made.front().face);
+            for (std::size_t part = 0; part < together.size(); ++part) {
+                const std::size_t n = passes[p] + part;
+                Seeing& s = made[part];
+                const std::vector<Real>& measures_of = look.measures(part);
+                std::vector<std::vector<Opening>>& openings_of = look.openings(part);
+                s.relations = std::move(look.relations(part));
+                s.entries.resize(s.relations.size());
+                if (openings != nullptr) {
+                    (*measures)[n] = measures_of;
+                    (*openings)[n].resize(s.relations.size());
+                }
+                for (std::size_t k = 0; k < s.relations.size(); ++k) {
+                    if (const auto lines = settle(world, k, measures_of[k], looks[n].demand[k], counts, &s.relations[k],
+                                                  &s.entries[k])) {
+                        s.drawings.push_back(*lines);
+                        s.openings.push_back(std::move(openings_of[k]));
+                    } else if (openings != nullptr && sees_node(world, s.relations[k])) {
+                        (*openings)[n][k] = std::move(openings_of[k]);
+                    }
                 }
             }
-            seeing[n] = std::move(s);
+            for (std::size_t part = 0; part < together.size(); ++part) {
+                seeing[passes[p] + part] = std::move(made[part]);
+            }
         });
         // An entry's lines can take longer than its whole look: each such entry is a task.
         std::vector<std::pair<std::size_t, std::size_t>> drawings;
@@ -560,12 +638,13 @@ namespace bolt::gaze {
                                     LookCounts* done, int level) {
         check(counts);
         LookCounts here;
-        FaceLook look(world, face, in, level, counts, false);
+        const Looking one{face, in, {}, level};
+        FaceLook look(world, {&one}, counts, false);
         look.look(&here);
         if (done != nullptr) {
             done->add(here);
         }
-        return std::move(look.relations());
+        return std::move(look.relations(0));
     }
 
 }  // namespace bolt::gaze

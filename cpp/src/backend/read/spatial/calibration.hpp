@@ -72,7 +72,9 @@ namespace bolt {
         template <class F> void about(const BroadReceiver& at, F&& f) const;
 
         const BroadLayout& layout_;
-        std::map<Key, BroadNode> nodes_;
+        // The nodes, in parts that threads fill beside each other: a node's key alone says which part has it.
+        std::array<std::map<Key, BroadNode>, 256> parts_;
+        static std::size_t part_of(const Key& key);
     };
 
 }  // namespace bolt

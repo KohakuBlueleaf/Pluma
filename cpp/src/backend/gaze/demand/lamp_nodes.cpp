@@ -6,6 +6,7 @@
 
 #include "bolt/backend/carry/source_index.hpp"
 #include "bolt/backend/carry/transmittance.hpp"
+#include "bolt/core/for_all.hpp"
 #include "bolt/core/keyed.hpp"
 #include "../in_parallel.hpp"
 
@@ -155,10 +156,12 @@ namespace bolt::gaze {
         }
         const Real saves = static_cast<Real>(before * (lamps_in_[static_cast<std::size_t>(node)] - 1)) /
                            static_cast<Real>(std::max(pairs_, 1L));
-        Real sum = 0;
         const std::uint64_t own_key = mix64(static_cast<std::uint64_t>(node));
         const Real shift = keyed_uniform(own_key, 0, 0, PURPOSE_FACE + 3);
-        for (int n = 0; n < ASKED; ++n) {
+        // (A large node's lines take longer than all of the small ones: they are shared among the free threads.)
+        std::vector<Real> costs(ASKED);
+        for_all(costs.size(), LINES, [&](std::size_t asked) {
+            const int n = static_cast<int>(asked);
             const Real at = (static_cast<Real>(n) + shift) / ASKED * all;
             const auto k =
                 std::min(static_cast<std::size_t>(std::upper_bound(up_to.begin(), up_to.end(), at) - up_to.begin()),
@@ -168,8 +171,8 @@ namespace bolt::gaze {
             const Vec3 beside{std::max(std::abs(own.x) - half.x, Real(0)), std::max(std::abs(own.y) - half.y, Real(0)),
                               std::max(std::abs(own.z) - half.z, Real(0))};
             if (length(beside) < side) {
-                sum += all / ASKED;
-                continue;
+                costs[asked] = all / ASKED;
+                return;
             }
             Real seen = 0;
             for (int l = 0; l < LINES; ++l) {
@@ -182,9 +185,9 @@ namespace bolt::gaze {
             }
             // (Of so few lines the product is that much too small on the mean.)
             constexpr Real FEW = static_cast<Real>(LINES) / static_cast<Real>(LINES - 1);
-            sum += 4 * FEW * seen * (1 - seen) * all / ASKED;
-        }
-        return {sum, saves};
+            costs[asked] = 4 * FEW * seen * (1 - seen) * all / ASKED;
+        });
+        return {std::accumulate(costs.begin(), costs.end(), Real(0)), saves};
     }
 
 }  // namespace bolt::gaze

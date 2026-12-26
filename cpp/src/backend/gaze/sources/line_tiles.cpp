@@ -19,22 +19,24 @@ namespace bolt::gaze {
         constexpr int QUARTERS = 4;
 
         // What a tile is expected to hold by the lines of the others: in the smallest square of the division that holds
-        // any, with whether their light turned, and the most by that square and the WIDER next.
+        // any, with whether their light turned, and the most by that square and the WIDER next: the light, and how far
+        // the lines of a square lie apart, which is what a line there can be wrong by.
         struct Expected {
-            Real near = 0, most = 0;
+            Real near = 0, most = 0, spread = 0;
             bool turned = false;
         };
 
         // The tiles stand in the order of their division, so those of one square of it stand together.
         Expected beside(const std::vector<LineTile>& tiles, const std::vector<Found>& found, std::size_t k) {
             Expected out;
-            Real value = 0, share = 0;
+            Real value = 0, share = 0, squared = 0;
             bool turned = false;
             std::size_t begin = k, end = k + 1;
             const auto take = [&](std::size_t of) {
                 value += found[of].value;
                 turned = turned || found[of].turned;
                 share += tiles[of].share();
+                squared += found[of].value * (found[of].value / tiles[of].share());
             };
             const Real own = tiles[k].share();
             LineTile square = tiles[k];
@@ -54,6 +56,8 @@ namespace bolt::gaze {
                     out.turned = turned;
                 }
                 out.most = std::max(out.most, here);
+                const Real mean = value / share;
+                out.spread = std::max(out.spread, own * std::sqrt(std::max(squared / share - mean * mean, Real(0))));
                 ++squares;
             }
             return out;
@@ -128,7 +132,8 @@ namespace bolt::gaze {
                            most = most_share * whole;
                 const Expected expected = beside(tiles, found, k);
                 // (No tile holds more than there is.)
-                for (Real left = std::min(expected.most, whole); most > 0 && left > most; left /= QUARTERS) {
+                for (Real left = std::min({expected.most, expected.spread, whole}); most > 0 && left > most;
+                     left /= QUARTERS) {
                     ++levels[k];
                 }
                 if (even > 0 && expected.near > even && (expected.turned || !tiles[k].on_sheet)) {

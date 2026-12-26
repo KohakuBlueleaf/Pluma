@@ -489,14 +489,17 @@ lit shade the known part of the row belongs to it, and is left out with it.
   the span is not looked for: a run says that there is such a source, not how much light that is.
   *Where more lines go is said by the lines themselves.* No face says where light goes that turns on its way. The lines are
   sent in rounds. In the first each tile has one line, whose light is laid like any other's. A tile is then *divided* into
-  its quarters, each with a line of the next round, and so on with the quarters, where the light to be expected in it is over
-  what one line may bring. Light counts by what it changes the measurement by.
+  its quarters, each with a line of the next round, and so on with the quarters, where one line may be wrong by more than
+  its share. Light counts by what it changes the measurement by.
   - *Any light: the share `s = line_price / B` of the light that all lines of the first round bring together*, with `B` what the
     measurement reads under radiance 1 (section 6). It is the price as a look's line has it: that line stands for `line_price`
     beams of the `B`, under even light for the share `s` of the measurement. What one line adds to the scatter of the
     picture goes with the square of its tile's share of the whole, however many other lines there are, so the limit is a
     share of the whole and no multiple of the even share, which would divide a scene the finer the more lines it has
-    already. A tile far over it is divided several times at once, into 4, 16, 64, until no part is expected to be over it.
+    already. Two things have to be over it, *the light to be expected in the tile* and *how far the lines about it lie apart*:
+    a line stands for its tile by the light of one place, and where all places have the same light it is right with one line,
+    however much that is. So the smaller of the two is held against the share. A tile far over it is divided several times at
+    once, into 4, 16, 64, until no part is expected to be over it.
   - *Light after a sharp turn* (of a source that has no sheet: any light): *an even share* of the first round's lines, one
     division a round. The finer of the two holds.
 
@@ -515,9 +518,10 @@ lit shade the known part of the row belongs to it, and is left out with it.
   a row of tiles with one bright spot by 4 % where the spot covers six tiles, by 36 % where it covers a third of one. The expected
   light is therefore the mean density of the others in the smallest square of the division that holds any; against the share
   `s` the largest of that and of the densities in the next two squares round it, for beside the edge of a shadow the nearest
-  lines can all be dark. The light of all lines that it is compared with leaves the tile's own line out as well. Then a line's weight and its light are independent, and by
-  induction from the last round every tile's estimate is right in the mean whatever the lines before it found (the check `line_tiles`). The price:
-  a spot smaller than a tile is seen only by its own line and draws its neighbours' lines instead, and what that line
+  lines can all be dark. How far they lie apart is `sqrt(<f^2> - <f>^2)` of their densities `f`, weighted by their tiles, times
+  the tile, and the largest over the same three squares. The light of all lines that it is compared with leaves the tile's
+  own line out as well. Then a line's weight and its light are independent, and by induction from the last round every
+  tile's estimate is right in the mean whatever the lines before it found (the check `line_tiles`). The price: a spot smaller than a tile is seen only by its own line and draws its neighbours' lines instead, and what that line
   brings lands whole on one patch: where such light comes rarely, a soft bright patch in the shade.
   *Tiles are finer where the lines can meet mirrors and glass*, by what the cells say and by no line of the frame. With `r` the
   largest share of the light entering by a face that a sharp surface behind it sends on (`R` of section 2, `first_rays`), a tile
@@ -538,19 +542,24 @@ lit shade the known part of the row belongs to it, and is left out with it.
   | `workshop` | 44,800 to 31,400 | 269,000 to 262,000 | .92, .48, .41 |
   | `reading_room` | 654,000 to 340,700 | 1,266,000 to 646,000 | .97, 1.05, - |
 
-  With any light divided by its share of the whole, against light after a turn alone; 8 streams (16 for the first row), the scatter
-  over them of areas some 14 pixels wide, on a scale of 255:
+  Divided for light after a turn alone, for any light by its share of the whole as well, and as it is, only where the lines
+  about a tile lie apart too; 480 x 270, `normal`, the scatter over 8 streams of areas 17 pixels wide, over their light:
 
-  | | lines | scatter by areas | a later frame |
-  |---|---|---|---|
-  | Sponza's arcade, sun | 23,700 to 44,300 | 7.16 to 3.02 | + .7 % |
-  | its gallery | 22,700 to 33,800 | .76 to .43 | |
-  | its court | 44,800 to 60,800 | .19 to .16 | |
-  | `arcade` | 64,800 to 106,900 | .43 to .42 | + 4.2 % |
-  | `reading_room` | 341,800 to 404,300 | .27 to .26 | + 2.5 % |
-  | `workshop` | 31,200 to 67,800 | .39 to .39 | |
+  | | lines | scatter by areas |
+  |---|---|---|
+  | Sponza's arcade, sun | 23,700, 44,800, 39,000 | .231, .201, .203 |
+  | its gallery | 22,700, 33,800, 31,100 | .109, .086, .082 |
+  | its court | 44,800, 60,800, 52,800 | .079, .079, .078 |
+  | `arcade` | 64,800, 106,900, 71,800 | .011, .011, .011 |
+  | `reading_room` | 341,800, 404,300, 366,300 | .039, .039, .039 |
+  | `workshop` | 31,200, 67,800, 34,300 | .069, .069, .069 |
 
-  The means are level. Where the light is spread evenly the lines added change nothing that is seen.
+  The means are level. What the lines about a tile all miss, a thin shadow or a thin strip of light, does not divide
+  it: the light stays right in the mean, and a tile with `q` times its share of light, of which such a thing takes the part
+  `a`, is wrong by `q sqrt(a (1 - a))` shares, never by more than `q / 2`. Of the tiles that this leaves whole nearly all
+  hold less than 4 shares (99 % in `arcade`, all in the workshop, the court and the gallery, 89 % in the reading room), none 16.
+  In Sponza's arcade, where the shade has its light from a few places in the sun, the last two are level within 1.2 % over
+  16 streams.
   The number of these lines follows the same price as a look's (`line_price`), and so does their cost: the
   reading room at 32 x 18 with every cell in the solve and nothing asked follows 16 million lines at the price
   1e-3, 99 s of a frame on 12 threads, and 18,000 at the price 1, 31 s, with the mean within .4 %.
@@ -1018,6 +1027,12 @@ its block, by its own area elsewhere. A point carries `nu_G / (s^2 Q^2)`, so (B1
 lost_G = nu_G`. So light that is even stays even across a border of coarse and fine: none is made or lost there. The lines of section 5 are
 the group's, `N` by its whole demand. (With `q` points a small bright spot that one of them met by chance was laid on all places of the group: a soft
 glow of up to 40 % on a patch of the picture, in every third or fourth one. Entries that look by themselves err as much, but each by itself.)
+
+**The levels of a face look together.** Blocks of several levels on one face that are asked in one wave with one direction square go through its `s x s`
+directions once. Each level has its own lattice of points, and a region met on the way is brought to the face once, its planes and its shadow, and is
+held against the points of every level. A level finds what it finds alone, to the bit; the points are what the levels save, and the directions
+and the regions are no longer paid for them again. (In a hall 522,672 directions became 402,192 and 1.67 million regions 1.43; its entries by themselves
+take 413,712 and 1.46 million.)
 
 **The row belongs to the group**, and stands under its first entry. With `X_G` the flux it brings, for the entries `i` of `G`
 
