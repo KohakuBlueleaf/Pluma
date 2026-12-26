@@ -202,9 +202,9 @@ no noise, what is hidden is not asked, and only the rest is sampled.
 
 **Quill** (`reader=quill`) is a reader that only the gaze has. Shadows and the light turned by mirrors and glass come as in
 Flight. For everything else no pixel sends a line: places on the visible surfaces look out once, along 256 directions, on
-the solved light, and each pixel takes the smooth mean of the places near it. Walls come out without grain and the light in
-corners is finer than the bins. It costs about as much as Flight, 2.2 to 7.5 seconds a frame in the five rooms below against
-2.0 to 6.8.
+the solved light, and each pixel takes the smooth mean of the places near it. One line from every pixel says beforehand how
+near things are there, so that a corner never takes the light of the open floor beside it. Walls come out without grain, the
+light in corners is finer than the bins, and when the camera moves Quill is the steadier of the two. A frame takes some 5 to 25 % longer than with Flight.
 
 Of many small things the gaze starts from the coarse (`apart=rule`): a group of cells, or of squares of a face, answers as
 one until a pixel can tell its inside apart or its light weighs on the picture. An open square with 4,096 small things
@@ -316,8 +316,8 @@ Settings follow the size as `key=value`, for example `read_scene blog_spheres 96
 - **The bins have a size.** Light that changes within a bin is averaged. The scene `slit`, a narrow opening between two
   rooms, is the clearest case: its picture is about 5 % too bright.
 - **Light focused by glass and mirrors starts as bright dots** at the lowest cost. Raise `g` and `reps`.
-- **A moving camera flickers.** The gaze keeps no light from frame to frame, and the small error it leaves is drawn anew in
-  each: whole areas change by a few of 255 levels, most of all with Quill and in the dark.
+- **A moving camera flickers a little.** The gaze keeps no light from frame to frame, and the small error it leaves is drawn
+  anew in each: in a walk through a dim arcade whole areas change by up to 1 of 255 levels with Quill and up to 3 with Flight.
 - **You choose the cells.** A scene comes with its regions; Pluma does not cut up a found scene by itself.
 
 [`docs/limits.md`](docs/limits.md) has the full list.

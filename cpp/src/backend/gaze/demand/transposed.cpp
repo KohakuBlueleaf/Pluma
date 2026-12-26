@@ -3,16 +3,36 @@
 #include <algorithm>
 #include <stdexcept>
 
+#include "bolt/core/for_all.hpp"
+
 namespace bolt::gaze {
 
     namespace {
 
+        // The least number of values that is worth handing to another thread.
+        constexpr std::size_t WORTH = 1 << 14;
+
+        // A table kept by group is shared among the threads that are free: a group has its columns to itself, so every
+        // sum runs in the same order whoever adds it up.
         long add(const SparseBlock& block, const std::vector<Colour>& from, std::vector<Colour>* to) {
-            for (std::size_t k = 0; k < block.vals.size(); ++k) {
-                Colour& t = to->at(static_cast<std::size_t>(block.cols[k]));
-                t = t + block.vals[k] * from.at(static_cast<std::size_t>(block.rows[k]));
+            const auto over = [&](std::size_t begin, std::size_t end) {
+                for (std::size_t k = begin; k < end; ++k) {
+                    Colour& t = to->at(static_cast<std::size_t>(block.cols[k]));
+                    t = t + block.vals[k] * from.at(static_cast<std::size_t>(block.rows[k]));
+                }
+            };
+            const std::size_t count = block.vals.size(), shares = count / WORTH;
+            if (shares < 2 || block.group_begin.empty()) {
+                over(0, count);
+                return static_cast<long>(count);
             }
-            return static_cast<long>(block.vals.size());
+            // The first value of the group in which the share k begins.
+            const auto begin_of = [&](std::size_t k) {
+                return static_cast<std::size_t>(*std::lower_bound(block.group_begin.begin(), block.group_begin.end(),
+                                                                  static_cast<int>(count / shares * k)));
+            };
+            for_all(shares, 1, [&](std::size_t k) { over(begin_of(k), k + 1 < shares ? begin_of(k + 1) : count); });
+            return static_cast<long>(count);
         }
 
         long add(const DenseGroup& group, const std::vector<Colour>& from, std::vector<Colour>* to) {

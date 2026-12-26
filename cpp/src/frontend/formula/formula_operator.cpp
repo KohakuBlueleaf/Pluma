@@ -1,10 +1,12 @@
 #include "formula_operator.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <functional>
 #include <numeric>
-#include <map>
 
+#include "bolt/core/for_all.hpp"
 #include "bolt/core/squares.hpp"
 
 namespace bolt {
@@ -59,6 +61,9 @@ namespace bolt {
             give(sz_by_row_, sz_col, sz_val, leaving);
         }
 
+        // The columns of the tables that one thread takes at a time.
+        constexpr std::size_t COLUMNS_TOGETHER = 256;
+
         Operator form_operator(const Tau& tau, const PatchSet& patches, const CellEntries& entries) {
             Operator op;
             const int nA = patches.arriving_count(), nL = patches.leaving_count(), nin = entries.in_count();
@@ -80,64 +85,106 @@ namespace bolt {
                 }
             }
 
-            // B applied to a column of the tables: the sum over the arriving states of B[. <- a]
-            // tau[a].
-            const auto apply_matrix = [&](const std::vector<std::vector<std::pair<int, Colour>>>& matrix,
-                                          const Column& col, std::vector<int>* rows, std::vector<Colour>* vals,
-                                          int column, std::vector<int>* cols) {
-                std::map<int, Colour> sum;
-                for (std::size_t k = 0; k < col.arrive.size(); ++k) {
-                    for (const auto& [l, b] : matrix[static_cast<std::size_t>(col.arrive[k])]) {
-                        Colour& v = sum[l];
-                        v = v + col.arrive_tau[k] * b;
+            // B applied to the columns of the tables: by column, the sum over the arriving states of B[. <- a] tau[a],
+            // by leaving state, each added up in the order of the arriving states.
+            using Values = std::vector<std::pair<int, Colour>>;
+            const auto applied = [](const std::vector<Values>& matrix, const std::vector<Column>& columns) {
+                std::vector<Values> out(columns.size());
+                for_all(columns.size(), COLUMNS_TOGETHER, [&](std::size_t c) {
+                    const Column& col = columns[c];
+                    Values terms;
+                    for (std::size_t k = 0; k < col.arrive.size(); ++k) {
+                        for (const auto& [l, b] : matrix[static_cast<std::size_t>(col.arrive[k])]) {
+                            terms.push_back({l, col.arrive_tau[k] * b});
+                        }
                     }
-                }
-                for (const auto& [l, v] : sum) {
-                    rows->push_back(l);
-                    cols->push_back(column);
-                    vals->push_back(v);
-                }
+                    std::stable_sort(terms.begin(), terms.end(),
+                                     [](const auto& a, const auto& b) { return a.first < b.first; });
+                    for (auto at = terms.begin(); at != terms.end();) {
+                        const int l = at->first;
+                        Colour sum{};
+                        for (; at != terms.end() && at->first == l; ++at) {
+                            sum = sum + at->second;
+                        }
+                        out[c].push_back({l, sum});
+                    }
+                });
+                return out;
             };
+            const std::vector<Values> in_mixed = applied(tau.matrix_x, tau.in_columns),
+                                      private_mixed = applied(tau.matrix_z, tau.leave_columns);
 
             auto& first_rays = op.part.first_rays.emplace(static_cast<std::size_t>(nin));
-            std::vector<int> group_in(static_cast<std::size_t>(nin));
-            std::vector<int> r1, c1, r4, c4;
-            std::vector<Colour> v1, v4;
+            for_all(static_cast<std::size_t>(nin), COLUMNS_TOGETHER, [&](std::size_t i) {
+                const Column& col = tau.in_columns[i];
+                for (std::size_t k = 0; k < col.arrive.size(); ++k) {
+                    first_rays[i] =
+                        first_rays[i] + col.arrive_tau[k] * tau.first_rays.at(static_cast<std::size_t>(col.arrive[k]));
+                }
+            });
+            std::vector<int> group_in(static_cast<std::size_t>(nin)), group_private(static_cast<std::size_t>(nL));
             for (int i = 0; i < nin; ++i) {
                 group_in[static_cast<std::size_t>(i)] = entries.in_ref[static_cast<std::size_t>(i)].piece;
-                const Column& col = tau.in_columns[static_cast<std::size_t>(i)];
-                apply_matrix(tau.matrix_x, col, &r1, &v1, i, &c1);
-                for (std::size_t k = 0; k < col.arrive.size(); ++k) {
-                    Colour& r = first_rays[static_cast<std::size_t>(i)];
-                    r = r + col.arrive_tau[k] * tau.first_rays.at(static_cast<std::size_t>(col.arrive[k]));
-                    arrival->sx_row.push_back(col.arrive[k]);
-                    arrival->sx_col.push_back(i);
-                    arrival->sx_val.push_back(col.arrive_tau[k]);
-                }
-                for (std::size_t k = 0; k < col.out.size(); ++k) {
-                    r4.push_back(col.out[k]);
-                    c4.push_back(i);
-                    v4.push_back({col.out_tau[k], col.out_tau[k], col.out_tau[k]});
-                }
             }
-            std::vector<int> group_private(static_cast<std::size_t>(nL));
-            std::vector<int> r2, c2, r3, c3;
-            std::vector<Colour> v2, v3;
-            for (int l = 0; l < nL; ++l) {
-                group_private[static_cast<std::size_t>(l)] = l;
-                const Column& col = tau.leave_columns[static_cast<std::size_t>(l)];
-                apply_matrix(tau.matrix_z, col, &r2, &v2, l, &c2);
-                for (std::size_t k = 0; k < col.arrive.size(); ++k) {
-                    arrival->sz_row.push_back(col.arrive[k]);
-                    arrival->sz_col.push_back(l);
-                    arrival->sz_val.push_back(col.arrive_tau[k]);
+            std::iota(group_private.begin(), group_private.end(), 0);
+
+            // The four blocks and the two arrival tables, each by one thread.
+            const int pieces = static_cast<int>(entries.pieces.size());
+            const SetId in{SetKind::IN, 0}, out{SetKind::OUT, 0}, priv{SetKind::PRIVATE, 0};
+            op.part.blocks.resize(4);
+            const auto block = [&](std::size_t number, SetId from, SetId to, Arrival arrives,
+                                   const std::vector<int>& group, int groups, const auto& each_value) {
+                std::vector<int> rows, cols;
+                std::vector<Colour> vals;
+                for (std::size_t c = 0; c < group.size(); ++c) {
+                    each_value(c, [&](int row, Colour v) {
+                        rows.push_back(row);
+                        cols.push_back(static_cast<int>(c));
+                        vals.push_back(v);
+                    });
                 }
-                for (std::size_t k = 0; k < col.out.size(); ++k) {
-                    r3.push_back(col.out[k]);
-                    c3.push_back(l);
-                    v3.push_back({col.out_tau[k], col.out_tau[k], col.out_tau[k]});
+                Block& b = op.part.blocks[number];
+                b.from = from;
+                b.to = to;
+                b.arrival = arrives;
+                b.payload = make_sparse_block(rows, cols, vals, group, groups);
+            };
+            const auto passing = [](const std::vector<Column>& columns) {
+                return [&columns](std::size_t c, const auto& put) {
+                    const Column& col = columns[c];
+                    for (std::size_t k = 0; k < col.out.size(); ++k) {
+                        put(col.out[k], Colour{col.out_tau[k], col.out_tau[k], col.out_tau[k]});
+                    }
+                };
+            };
+            const auto mixed = [](const std::vector<Values>& values) {
+                return [&values](std::size_t c, const auto& put) {
+                    for (const auto& [l, v] : values[c]) {
+                        put(l, v);
+                    }
+                };
+            };
+            const auto arrivals = [](const std::vector<Column>& columns, std::vector<int>* row,
+                                     std::vector<int>* column, std::vector<Real>* value) {
+                for (std::size_t c = 0; c < columns.size(); ++c) {
+                    row->insert(row->end(), columns[c].arrive.begin(), columns[c].arrive.end());
+                    column->insert(column->end(), columns[c].arrive.size(), static_cast<int>(c));
+                    value->insert(value->end(), columns[c].arrive_tau.begin(), columns[c].arrive_tau.end());
                 }
-            }
+            };
+            const std::array<std::function<void()>, 6> parts{
+                [&] { block(0, in, out, Arrival::KEPT, group_in, pieces, passing(tau.in_columns)); },
+                [&] { block(1, in, priv, Arrival::MIXED, group_in, pieces, mixed(in_mixed)); },
+                [&] { block(2, priv, priv, Arrival::MIXED, group_private, nL, mixed(private_mixed)); },
+                [&] { block(3, priv, out, Arrival::MIXED, group_private, nL, passing(tau.leave_columns)); },
+                [&] { arrivals(tau.in_columns, &arrival->sx_row, &arrival->sx_col, &arrival->sx_val); },
+                [&] { arrivals(tau.leave_columns, &arrival->sz_row, &arrival->sz_col, &arrival->sz_val); },
+            };
+            for_all(parts.size(), 1, [&](std::size_t number) { parts[number](); });
+            const auto stored = [&](std::size_t number) {
+                return static_cast<long>(std::get<SparseBlock>(op.part.blocks[number].payload).vals.size());
+            };
+            op.stored = stored(0) + stored(1) + stored(2) + stored(3);
             op.part.sets.push_back({"patches", nL, 1});
             for (int p = 0; p < patches.count(); ++p) {
                 const Patch& at = patches.patch(p);
@@ -153,29 +200,18 @@ namespace bolt {
                 place.side = 2 * std::max(at.half.x, at.half.y);
                 place.area = at.area;
                 place.neighbours = at.row_neighbours;
+                for (const int f : at.fragments) {
+                    const Poly3& poly = patches.fragments()[static_cast<std::size_t>(f)].poly;
+                    for (std::size_t k = 1; k + 1 < poly.size(); ++k) {
+                        place.triangles.push_back({poly[0], poly[k], poly[k + 1]});
+                    }
+                }
                 op.part.sets.back().places.push_back(place);
             }
-            const int pieces = static_cast<int>(entries.pieces.size());
-            const auto push = [&](SetId from, SetId to, Arrival arrives, const std::vector<int>& rows,
-                                  const std::vector<int>& cols, const std::vector<Colour>& vals,
-                                  const std::vector<int>& group, int groups) {
-                Block b;
-                b.from = from;
-                b.to = to;
-                b.arrival = arrives;
-                b.payload = make_sparse_block(rows, cols, vals, group, groups);
-                op.stored += static_cast<long>(vals.size());
-                op.part.blocks.push_back(std::move(b));
-            };
-            const SetId in{SetKind::IN, 0}, out{SetKind::OUT, 0}, priv{SetKind::PRIVATE, 0};
-            push(in, out, Arrival::KEPT, r4, c4, v4, group_in, pieces);
-            push(in, priv, Arrival::MIXED, r1, c1, v1, group_in, pieces);
-            push(priv, priv, Arrival::MIXED, r2, c2, v2, group_private, nL);
-            push(priv, out, Arrival::MIXED, r3, c3, v3, group_private, nL);
             op.sx = static_cast<long>(arrival->sx_val.size());
             op.sz = static_cast<long>(arrival->sz_val.size());
-            op.ex = static_cast<long>(v4.size());
-            op.ez = static_cast<long>(v3.size());
+            op.ex = stored(0);
+            op.ez = stored(3);
             for (const auto& col : tau.matrix_x) {
                 op.matrix += static_cast<long>(col.size());
             }

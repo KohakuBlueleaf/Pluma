@@ -89,9 +89,7 @@ namespace bolt::front {
         // What the groups are told of the sky by, or null.
         const KnownSky* sky() const { return sky_.get(); }
 
-        // By lamp: how many events see it in part, all of them or where it spans `share` of the hemisphere; and the
-        // places of the events that are in no group.
-        std::map<int, long> in_part(bool all, Real share) const;
+        // The places of the events that are in no group.
         const std::vector<Vec3>& alone() const { return alone_; }
         std::string report() const;
 

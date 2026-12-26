@@ -1,6 +1,8 @@
 #include "formula_tau.hpp"
 
 #include <algorithm>
+#include <array>
+#include <atomic>
 #include <cmath>
 #include <limits>
 #include <functional>
@@ -10,7 +12,6 @@
 #include <numeric>
 #include <sstream>
 #include <omp.h>
-#include <unordered_map>
 
 #include "bolt/frontend/formula/formula_constants.hpp"
 #include "formula_geometry.hpp"
@@ -20,7 +21,6 @@
 #include "bolt/core/numerics.hpp"
 #include "bolt/core/query_counts.hpp"
 #include "bolt/core/squares.hpp"
-#include "bolt/scene/base_colour.hpp"
 #include "bolt/unified/locate.hpp"
 
 namespace bolt {
@@ -132,11 +132,17 @@ namespace bolt {
                 int gap = -1;
             };
             struct Weighed {
-                enum class Into { ALBEDO, RAYS, LAW_X, LAW } into = Into::ALBEDO;
+                enum class Into { RAYS, LAW_X, LAW } into = Into::RAYS;
                 int state = 0;
                 std::uint64_t key = 0;  // of the law's pair of states
                 Colour w;
                 int gap = -1;
+            };
+
+            // A line of a response's law on its pair of states.
+            struct LawTerm {
+                int leaving = 0, arriving = 0;
+                Colour w;
             };
 
             struct Collector {
@@ -175,8 +181,9 @@ namespace bolt {
                 Real material_weight = 0.0, material_excess = 0.0, material_shortfall = 0.0, material_loss = 0.0,
                      response_top = 0.0;
                 std::string response_fault;
-                std::vector<Colour> albedo;
-                std::unordered_map<std::uint64_t, Colour> law, law_x;
+                // The law's lines in the order they were taken, for the arrivals from inside and from an in-entry: each
+                // arriving state adds up its own (matrix_of).
+                std::vector<LawTerm> law, law_x;
                 // The accounts of where the lines of an arrival's response go (arrival-weighted, a channel mean): from
                 // inside to leaving states / lost, from an in-entry (the wide density, the rays being R) to leaving
                 // states / lost.
@@ -200,10 +207,12 @@ namespace bolt {
                         count->assign(states, 0);
                     }
                     rays_x.assign(states, Colour{});
-                    albedo.assign(states, Colour{});
                 }
-                // Adds what one element found.
-                void take(const Collector& c);
+                // Adds what the elements `begin` to `end` (without it) found, each sort of sum by one thread and in the
+                // elements' order.
+                void take(const std::vector<Collector>& found, std::size_t begin, std::size_t end);
+                // Adds the accounts of one element: single numbers, and those by lobe.
+                void take_accounts(const Collector& c);
                 // Weighs again what the element's lines found, where elements at its gaps' ends have other densities
                 // now. (Its accounts of the material, which are read per unit of weight, stay as they were.)
                 void weigh_by(const std::vector<Real>& densities);
@@ -250,31 +259,74 @@ namespace bolt {
                 }
             }
 
-            void Collector::take(const Collector& c) {
-                triples.insert(triples.end(), c.triples.begin(), c.triples.end());
-                sinks.insert(sinks.end(), c.sinks.begin(), c.sinks.end());
-                for (const Booked& b : c.booked) {
-                    const std::size_t a = static_cast<std::size_t>(b.state);
-                    arrived[a] += b.w;
-                    (b.from_entry ? arrived_x : arrived_z)[a] += b.w;
-                    (b.from_entry ? x_den_ops : z_den_ops)[a] += 1;
-                    (b.from_entry ? x_den_mass : z_den_mass)[a] += b.w;
-                }
-                for (const Weighed& l : c.weighed) {
-                    const std::size_t a = static_cast<std::size_t>(l.state);
-                    Colour& sum = l.into == Weighed::Into::ALBEDO  ? albedo[a]
-                                  : l.into == Weighed::Into::RAYS  ? rays_x[a]
-                                  : l.into == Weighed::Into::LAW_X ? law_x[l.key]
-                                                                   : law[l.key];
-                    sum = sum + l.w;
-                    if (l.into != Weighed::Into::ALBEDO) {
-                        (l.into == Weighed::Into::LAW ? z_num_terms : x_num_terms)[a] += 1;
+            void Collector::take(const std::vector<Collector>& found, std::size_t begin, std::size_t end) {
+                const auto each = [&](const auto& add) {
+                    for (std::size_t k = begin; k < end; ++k) {
+                        add(found[k]);
                     }
-                }
-                for (const auto& [state, tolerance] : c.allowances) {
-                    Real& largest = response_allowance[static_cast<std::size_t>(state)];
-                    largest = std::max(largest, tolerance);
-                }
+                };
+                // One list after the other.
+                const auto append = [&](auto list) {
+                    std::size_t size = (this->*list).size();
+                    each([&](const Collector& c) { size += (c.*list).size(); });
+                    (this->*list).reserve(size);
+                    each([&](const Collector& c) {
+                        (this->*list).insert((this->*list).end(), (c.*list).begin(), (c.*list).end());
+                    });
+                };
+                const auto append_law = [&](Weighed::Into into, std::vector<LawTerm>* law) {
+                    std::size_t size = law->size();
+                    each([&](const Collector& c) {
+                        for (const Weighed& l : c.weighed) {
+                            size += l.into == into ? 1 : 0;
+                        }
+                    });
+                    law->reserve(size);
+                    each([&](const Collector& c) {
+                        for (const Weighed& l : c.weighed) {
+                            if (l.into == into) {
+                                law->push_back({static_cast<int>(l.key >> 32), l.state, l.w});
+                            }
+                        }
+                    });
+                };
+                const std::array<std::function<void()>, 7> sorts{
+                    [&] { append(&Collector::triples); },
+                    [&] { append(&Collector::sinks); },
+                    [&] { append_law(Weighed::Into::LAW, &law); },
+                    [&] { append_law(Weighed::Into::LAW_X, &law_x); },
+                    [&] {
+                        each([&](const Collector& c) {
+                            for (const Booked& b : c.booked) {
+                                const std::size_t a = static_cast<std::size_t>(b.state);
+                                arrived[a] += b.w;
+                                (b.from_entry ? arrived_x : arrived_z)[a] += b.w;
+                                (b.from_entry ? x_den_ops : z_den_ops)[a] += 1;
+                                (b.from_entry ? x_den_mass : z_den_mass)[a] += b.w;
+                            }
+                        });
+                    },
+                    [&] {
+                        each([&](const Collector& c) {
+                            for (const Weighed& l : c.weighed) {
+                                const std::size_t a = static_cast<std::size_t>(l.state);
+                                if (l.into == Weighed::Into::RAYS) {
+                                    rays_x[a] = rays_x[a] + l.w;
+                                }
+                                (l.into == Weighed::Into::LAW ? z_num_terms : x_num_terms)[a] += 1;
+                            }
+                            for (const auto& [state, tolerance] : c.allowances) {
+                                Real& largest = response_allowance[static_cast<std::size_t>(state)];
+                                largest = std::max(largest, tolerance);
+                            }
+                        });
+                    },
+                    [&] { each([&](const Collector& c) { take_accounts(c); }); },
+                };
+                for_all(sorts.size(), 1, [&](std::size_t number) { sorts[number](); });
+            }
+
+            void Collector::take_accounts(const Collector& c) {
                 for (const auto& [key, acc] : c.by_lobe) {
                     LobeAccounts& total = by_lobe[key];
                     total.weight += acc.weight;
@@ -316,10 +368,13 @@ namespace bolt {
                 std::function<bool(long)> again;
             };
 
+            // The elements whose lines one thread follows at a time.
+            constexpr std::size_t ELEMENTS_TOGETHER = 8;
+
             // Runs `find(k, collector)` for k below n on all threads and adds up what each found in the order of k.
-            // So many at a time that no thread waits long for another and little stands in memory.
+            // What does not stay is found and added up so many at a time that little stands in memory.
             template <class Find> void in_order(long n, Collector* total, const Standing& kept, const Find& find) {
-                const long together = 32L * omp_get_max_threads();
+                const long together = kept.found != nullptr ? std::max(n, 1L) : 32L * omp_get_max_threads();
                 for (long begin = 0; begin < n; begin += together) {
                     const long end = std::min(n, begin + together);
                     std::vector<Collector> found(kept.found != nullptr ? 0 : static_cast<std::size_t>(end - begin));
@@ -327,7 +382,7 @@ namespace bolt {
                         return kept.found != nullptr ? (*kept.found)[static_cast<std::size_t>(k)]
                                                      : found[static_cast<std::size_t>(k - begin)];
                     };
-                    for_all(static_cast<std::size_t>(end - begin), 1, [&](std::size_t number) {
+                    for_all(static_cast<std::size_t>(end - begin), ELEMENTS_TOGETHER, [&](std::size_t number) {
                         const long k = begin + static_cast<long>(number);
                         if (kept.densities != nullptr && !kept.again(k)) {
                             of(k).weigh_by(*kept.densities);
@@ -336,10 +391,51 @@ namespace bolt {
                         of(k) = Collector{};
                         find(k, of(k));
                     });
-                    for (long k = begin; k < end; ++k) {
-                        total->take(of(k));
+                    if (kept.found != nullptr) {
+                        total->take(*kept.found, 0, static_cast<std::size_t>(n));
+                    } else {
+                        total->take(found, 0, found.size());
                     }
                 }
+            }
+
+            // The arriving states that one thread takes at a time where each adds up what it has.
+            constexpr std::size_t STATES_TOGETHER = 512;
+
+            // Adds to each arriving state's column of the material's matrix the lines of the law that meet it, over the
+            // weight that arrived there, by leaving state. A state adds its lines in the order they were taken, so that
+            // no sum depends on the threads.
+            void matrix_of(std::vector<LawTerm> law, const std::vector<Real>& arrived,
+                           std::vector<std::vector<std::pair<int, Colour>>>* matrix) {
+                const auto state_of = [](const LawTerm& t) { return static_cast<std::size_t>(t.arriving); };
+                std::vector<std::size_t> start(arrived.size() + 1, 0);
+                for (const LawTerm& t : law) {
+                    ++start[state_of(t) + 1];
+                }
+                std::partial_sum(start.begin(), start.end(), start.begin());
+                std::vector<std::size_t> next(start.begin(), start.end() - 1);
+                std::vector<LawTerm> by_state(law.size());
+                for (const LawTerm& t : law) {
+                    by_state[next[state_of(t)]++] = t;
+                }
+                std::vector<LawTerm>().swap(law);
+                for_all(arrived.size(), STATES_TOGETHER, [&](std::size_t a) {
+                    if (!(arrived[a] > 0.0)) {
+                        return;
+                    }
+                    const auto begin = by_state.begin() + static_cast<std::ptrdiff_t>(start[a]),
+                               end = by_state.begin() + static_cast<std::ptrdiff_t>(start[a + 1]);
+                    std::stable_sort(begin, end,
+                                     [](const LawTerm& x, const LawTerm& y) { return x.leaving < y.leaving; });
+                    for (auto at = begin; at != end;) {
+                        const int leaving = at->leaving;
+                        Colour sum{};
+                        for (; at != end && at->leaving == leaving; ++at) {
+                            sum = sum + at->w;
+                        }
+                        (*matrix)[a].push_back({leaving, (1.0 / arrived[a]) * sum});
+                    }
+                });
             }
 
             // The nodes of the balance that one thread takes at a time, at least: of a pass over their rows, and of one
@@ -390,7 +486,11 @@ namespace bolt {
                         g.start[static_cast<std::size_t>(s)] + static_cast<int>(col.arrive.size() + col.out.size());
                 }
                 g.to.assign(static_cast<std::size_t>(g.start.back()), 0);
-                for (int s = 0; s < nodes; ++s) {
+                const auto each_node = [&](const auto& each) {
+                    for_all(static_cast<std::size_t>(nodes), ROWS_TOGETHER,
+                            [&](std::size_t s) { each(static_cast<int>(s)); });
+                };
+                each_node([&](int s) {
                     const Column& col = column(s);
                     int slot = g.start[static_cast<std::size_t>(s)];
                     for (const int d : col.arrive) {
@@ -399,18 +499,18 @@ namespace bolt {
                     for (const int o : col.out) {
                         g.to[static_cast<std::size_t>(slot++)] = node_of(o + nA);
                     }
-                }
+                });
                 std::vector<int> by_to(g.to.size());
-                for (int s = 0; s < nodes; ++s) {
+                each_node([&](int s) {
                     const auto first = by_to.begin() + g.start[static_cast<std::size_t>(s)];
                     const auto last = by_to.begin() + g.start[static_cast<std::size_t>(s) + 1];
                     std::iota(first, last, g.start[static_cast<std::size_t>(s)]);
                     std::sort(first, last, [&](int a, int b) {
                         return g.to[static_cast<std::size_t>(a)] < g.to[static_cast<std::size_t>(b)];
                     });
-                }
+                });
                 g.rev.assign(g.to.size(), -1);
-                for (int s = 0; s < nodes; ++s) {
+                each_node([&](int s) {
                     for (int slot = g.start[static_cast<std::size_t>(s)];
                          slot < g.start[static_cast<std::size_t>(s) + 1]; ++slot) {
                         const int t = g.to[static_cast<std::size_t>(slot)];
@@ -423,7 +523,7 @@ namespace bolt {
                             g.rev[static_cast<std::size_t>(slot)] = *at;
                         }
                     }
-                }
+                });
                 return g;
             }
 
@@ -567,27 +667,40 @@ namespace bolt {
             lines_->again.resize(lines_->places.size(), 0);
         }
 
-        KeptLines::Asked KeptLines::ask(const Tau& tau, Real share, bool places) {
-            Asked out;
+        KeptLines::Asked KeptLines::ask(const Tau& tau, Real part, bool places) {
             Lines& k = *lines_;
             const std::size_t entries = tau.in_columns.size(), all = entries + tau.leave_columns.size();
             k.again.assign(all, 0);
+            std::vector<std::pair<Real, std::size_t>> losers;  // what an element loses, the most first
+            Real lost = 0.0;
             for (std::size_t e = 0; e < all; ++e) {
                 const Column& column = e < entries ? tau.in_columns[e] : tau.leave_columns[e - entries];
-                if (!(column.nu > 0) || !(column.loss > share)) {
-                    continue;
+                if (column.nu > 0 && column.loss > 0) {
+                    losers.push_back({column.loss * column.nu, e});
+                    lost += column.loss * column.nu;
                 }
+            }
+            std::sort(losers.begin(), losers.end(), [](const auto& a, const auto& b) {
+                return a.first != b.first ? a.first > b.first : a.second < b.second;
+            });
+            Asked out;
+            out.of = static_cast<long>(all);
+            Real held = 0.0;
+            for (const auto& [loss, e] : losers) {
+                if (held >= part * lost) {
+                    break;
+                }
+                held += loss;
                 k.again[e] = 1;
                 (places ? k.places : k.directions)[e] *= 2;
                 ++out.elements;
             }
-            out.of = static_cast<long>(all);
             return out;
         }
 
-        Tau compute_tau(const UnifiedCell& lines, const Scene& scene, Vec3 world_origin, const PatchSet& patches,
+        Tau compute_tau(const UnifiedCell& lines, const Scene& scene, const PatchSet& patches,
                         const std::vector<Piece>& pieces, const CellEntries& entries, const FormulaCounts& counts,
-                        const LobeBudgetFn* lobe, const EventStartFn* start, KeptLines* kept_lines) {
+                        const LobeBudgetFn* lobe, const EventAtFn* at, KeptLines* kept_lines) {
             const CellGeometry& geometry = lines.geometry;
             const int K = geometry.K, l_p = counts.l_p, l_d = counts.l_d;
             const Real pi_over = PI / static_cast<Real>(K * K);
@@ -942,30 +1055,21 @@ namespace bolt {
 
             // An arrival at the arriving state `a` of `patch` (side `side` of `piece`) at
             // `point`, travelling along `travel`, the other end of its segment at `other`.
-            const auto albedo_at = [&](int piece, Vec3 point) {
-                const Piece& pc = pieces[static_cast<std::size_t>(piece)];
-                return base_colour(
-                    scene, pc.triangle,
-                    barycentric(scene.triangles[static_cast<std::size_t>(pc.triangle)].p, point + world_origin));
-            };
             // The triangle kind's event at `piece`, met by the line of the gap that ends at `point`, along `travel`,
-            // from `from`, the gap's TRUE START: the entering line given (a line that enters through a face), else
-            // the line that leaves the surface of `start_piece` (its handle says the piece: the answer does not meet
-            // the piece's plane again, and the attenuation of a body counts the path from the start, the whole gap),
-            // else (no piece to say) a line from the middle of the gap. False when the first meeting is not that
-            // piece at that distance (a hole of a partly covered surface).
+            // from `from`, the gap's TRUE START on the surface of `start_piece` (-1: on none): the kind makes it from
+            // the crossing the walk found (EventAtFn; the attenuation of a body counts the whole gap). False where the
+            // piece is not there (a hole of a partly covered surface). A kind that has no such answer is asked with a
+            // line: the entering one given (a line that enters through a face), else one from the middle of the gap.
             const auto event_at = [&](Collector& c, int piece, Vec3 point, Vec3 from, Vec3 travel, const Line* entering,
                                       int start_piece, Answer* out) {
+                if (at != nullptr && *at) {
+                    return (*at)(piece, point, travel, entering ? -1 : start_piece, length(point - from), out);
+                }
                 Discard discard;
                 Line line;
                 Vec3 begin = from;
                 if (entering) {
                     line = *entering;
-                } else if (start_piece >= 0 && start != nullptr && *start) {
-                    line.start = Line::Start::LEAVE;
-                    line.handle = (*start)(start_piece);
-                    line.origin = from;
-                    line.direction = travel;
                 } else {
                     begin = 0.5 * (from + point);
                     line.start = Line::Start::INSIDE;
@@ -994,7 +1098,6 @@ namespace bolt {
                 const Patch& P = patches.patch(patch);
                 if (P.uniform) {
                     book();
-                    c.weighed.push_back({Weighed::Into::ALBEDO, a, 0, w * albedo_at(piece, point), c.gap});
                     return;
                 }
                 Answer ans;
@@ -1720,10 +1823,9 @@ namespace bolt {
             std::vector<Real> sink(static_cast<std::size_t>(nin + nL), 0.0);
             std::vector<Moment> sink_mom(static_cast<std::size_t>(nin + nL), Moment{});
             std::vector<Real> arrived(static_cast<std::size_t>(nA), 0.0);
-            std::vector<Colour> albedo(static_cast<std::size_t>(nA), Colour{});
             std::vector<Real> arrived_x(static_cast<std::size_t>(nA), 0.0),
                 arrived_z(static_cast<std::size_t>(nA), 0.0);
-            std::map<std::uint64_t, Colour> law, law_x;
+            std::vector<LawTerm> law, law_x;
             // The terms accumulated into the sums of each arriving state.
             std::vector<long> x_den_ops(static_cast<std::size_t>(nA), 0), z_den_ops(static_cast<std::size_t>(nA), 0),
                 x_num_terms(static_cast<std::size_t>(nA), 0), z_num_terms(static_cast<std::size_t>(nA), 0);
@@ -1785,7 +1887,9 @@ namespace bolt {
                 if (tau.table_fault.empty() && !c.response_fault.empty()) {
                     tau.table_fault = c.response_fault;
                 }
-                all.insert(all.end(), c.triples.begin(), c.triples.end());
+                all = std::move(c.triples);
+                law = std::move(c.law);
+                law_x = std::move(c.law_x);
                 for (const SinkEntry& s : c.sinks) {
                     sink[static_cast<std::size_t>(s.source)] += s.weight;
                     for (std::size_t k = 0; k < MOMENT_COMPONENTS; ++k) {
@@ -1795,16 +1899,6 @@ namespace bolt {
                 }
                 for (int a = 0; a < nA; ++a) {
                     arrived[static_cast<std::size_t>(a)] += c.arrived[static_cast<std::size_t>(a)];
-                    albedo[static_cast<std::size_t>(a)] =
-                        albedo[static_cast<std::size_t>(a)] + c.albedo[static_cast<std::size_t>(a)];
-                }
-                for (const auto& [key, v] : c.law) {
-                    Colour& t = law[key];
-                    t = t + v;
-                }
-                for (const auto& [key, v] : c.law_x) {
-                    Colour& t = law_x[key];
-                    t = t + v;
                 }
                 for (int a = 0; a < nA; ++a) {
                     Colour& rx = tau.first_rays[static_cast<std::size_t>(a)];
@@ -1846,33 +1940,43 @@ namespace bolt {
             const auto node_of = [&](int d) { return d < nA ? nin + patches.leaving_of(d) : reverse_in(d - nA); };
             std::vector<long> element_segments(static_cast<std::size_t>(nodes), 0);
             std::vector<Real> element_largest(static_cast<std::size_t>(nodes), 0.0);
-            for (std::size_t k = 0; k < all.size();) {
-                std::size_t m = k;
-                Real w = 0.0;
-                Moment mom{};
-                while (m < all.size() && all[m].source == all[k].source && all[m].destination == all[k].destination) {
-                    w += all[m].weight;
-                    element_segments[static_cast<std::size_t>(all[m].source)] += 1;
-                    element_largest[static_cast<std::size_t>(all[m].source)] =
-                        std::max(element_largest[static_cast<std::size_t>(all[m].source)], all[m].weight);
-                    for (std::size_t q = 0; q < MOMENT_COMPONENTS; ++q) {
-                        mom[q] += all[m].mom[q];
-                    }
-                    ++m;
-                }
-                Column& col = column_of(all[k].source);
-                col.nu += w;
-                if (all[k].destination < nA) {
-                    col.arrive.push_back(all[k].destination);
-                    col.arrive_tau.push_back(w);
-                    col.arrive_mom.push_back(mom);
-                } else {
-                    col.out.push_back(all[k].destination - nA);
-                    col.out_tau.push_back(w);
-                    col.out_mom.push_back(mom);
-                }
-                k = m;
+            // (the sums of a source stand together: each source adds up its own)
+            std::vector<std::size_t> first_of(static_cast<std::size_t>(nodes) + 1, 0);
+            for (const Triple& x : all) {
+                ++first_of[static_cast<std::size_t>(x.source) + 1];
             }
+            std::partial_sum(first_of.begin(), first_of.end(), first_of.begin());
+            for_all(static_cast<std::size_t>(nodes), ROWS_TOGETHER, [&](std::size_t source) {
+                const std::size_t end = first_of[source + 1];
+                for (std::size_t k = first_of[source]; k < end;) {
+                    std::size_t m = k;
+                    Real w = 0.0;
+                    Moment mom{};
+                    while (m < end && all[m].destination == all[k].destination) {
+                        w += all[m].weight;
+                        element_segments[static_cast<std::size_t>(all[m].source)] += 1;
+                        element_largest[static_cast<std::size_t>(all[m].source)] =
+                            std::max(element_largest[static_cast<std::size_t>(all[m].source)], all[m].weight);
+                        for (std::size_t q = 0; q < MOMENT_COMPONENTS; ++q) {
+                            mom[q] += all[m].mom[q];
+                        }
+                        ++m;
+                    }
+                    Column& col = column_of(all[k].source);
+                    col.nu += w;
+                    if (all[k].destination < nA) {
+                        col.arrive.push_back(all[k].destination);
+                        col.arrive_tau.push_back(w);
+                        col.arrive_mom.push_back(mom);
+                    } else {
+                        col.out.push_back(all[k].destination - nA);
+                        col.out_tau.push_back(w);
+                        col.out_mom.push_back(mom);
+                    }
+                    k = m;
+                }
+            });
+            std::vector<Triple>().swap(all);
             // THE TABLES ARE HANDED OUT AS A RECIPROCAL SUB-MEASURE of the exact measures, the loss
             // booked. The lines made a symmetric table G (a line adds its weight at both its ends),
             // a sink weight sigma and, for every element a, an EXACT measure e_a (an in-entry's, pi
@@ -1892,7 +1996,9 @@ namespace bolt {
             // an element with a target and no line at all has l = e. Per connected component of the
             // support graph the candidate of least loss is kept among the raw table and the checkpoints
             // 16, 32, 64, ... of the sweeps. balance_stop: 0 rounded, 1 settled, 2 flat, 3 not
-            // decreasing, 4 at the limit.
+            // decreasing, 4 at the limit. A later balance of a cell (KeptLines) makes the same sweeps on
+            // the elements' factors, which go back into the edges' logarithms at the checkpoints and
+            // where one grows large.
             const SlotGraph graph = slot_graph(tau, nin, nodes, nA, node_of);
             const std::size_t slot_count = graph.to.size();
             const Real NEG = -std::numeric_limits<Real>::infinity();
@@ -2136,31 +2242,127 @@ namespace bolt {
                         active[static_cast<std::size_t>(s)] ? exact[static_cast<std::size_t>(s)] : Real(0.0);
                 }
                 bool kept_last = true;
-                while (sweeps < limit && worst > BALANCE_TOLERANCE) {
-                    const Span moves = span_of_nodes(NODES_TOGETHER, [&](std::size_t s) {
-                        const Real v = active[s] ? Real(0.5) * (log_e[s] - log_r[s]) : Real(0.0);
-                        u[s] = std::isfinite(v) ? v : Real(0.0);
-                        return v;
-                    });
-                    const bool bad = std::isnan(moves.least);
-                    if (bad) {
-                        tau.balance_stop = 3;
-                        tau.balance_note = tau.balance_note.empty() ? "a row left the finite range after " +
-                                                                          std::to_string(sweeps) + " sweeps"
-                                                                    : tau.balance_note;
-                        break;
-                    }
-                    for_all(static_cast<std::size_t>(nodes), NODES_TOGETHER, [&](std::size_t number) {
-                        const int s = static_cast<int>(number);
-                        log_s[static_cast<std::size_t>(s)] += u[static_cast<std::size_t>(s)];
-                        for (int slot = graph.start[static_cast<std::size_t>(s)];
-                             slot < graph.start[static_cast<std::size_t>(s) + 1]; ++slot) {
+                // The elements' moves `u` into the edges' logarithms, where a pair's two add up.
+                const auto put_back = [&] {
+                    for_all(static_cast<std::size_t>(nodes), NODES_TOGETHER, [&](std::size_t s) {
+                        log_s[s] += u[s];
+                        for (int slot = graph.start[s]; slot < graph.start[s + 1]; ++slot) {
                             log_j[static_cast<std::size_t>(slot)] +=
-                                u[static_cast<std::size_t>(s)] +
-                                u[static_cast<std::size_t>(graph.to[static_cast<std::size_t>(slot)])];
+                                u[s] + u[static_cast<std::size_t>(graph.to[static_cast<std::size_t>(slot)])];
                         }
                     });
-                    ++sweeps;
+                };
+                // THE SAME SWEEPS ON THE ELEMENTS' FACTORS f and not on the edges' logarithms: r_a = f_a (sigma_a +
+                // sum_b J_ab f_b), f_a times the root of e_a / r_a. A sum of products for an edge in the place of an
+                // exponential and a logarithm. The factors go back into the logarithms at the end and as soon as one
+                // passes numerics().balance_factor_range, for those of a part that has no exact scaling grow without
+                // end. The numbers below the type's normal ones count as zero where a row's together, with the most
+                // that two factors can make of them, are less than the rounding of its measure.
+                struct Stretch {
+                    int sweeps = 0;    // made, of those asked for: fewer where a row needs the logarithms
+                    Real moved = 0.0;  // the largest move of the last one
+                };
+                std::vector<Real> plain_j, plain_s, plain_e, f, next;
+                const auto factor_sweeps = [&](int count) {
+                    constexpr Real NONE = std::numeric_limits<Real>::quiet_NaN();
+                    const Real range = numerics().balance_factor_range, log_growth = 2 * std::log(range);
+                    plain_j.resize(slot_count);
+                    plain_s.resize(static_cast<std::size_t>(nodes));
+                    plain_e.resize(static_cast<std::size_t>(nodes));
+                    next.resize(static_cast<std::size_t>(nodes));
+                    Stretch made;
+                    bool held = true;
+                    while (held && made.sweeps < count) {
+                        f.assign(static_cast<std::size_t>(nodes), 1.0);
+                        const Span numbers = span_of_nodes(ROWS_TOGETHER, [&](std::size_t s) {
+                            Real dropped = 0.0;
+                            const auto number = [&](Real x) {
+                                const Real value = x > NEG ? std::exp(x) : Real(0.0);
+                                if (x > NEG && !std::isnormal(value)) {
+                                    dropped += std::exp(x - log_e[s] + log_growth);
+                                    return Real(0.0);
+                                }
+                                return value;
+                            };
+                            if (!active[s]) {
+                                return Real(0.0);
+                            }
+                            plain_e[s] = std::exp(log_e[s]);
+                            plain_s[s] = number(log_s[s]);
+                            for (int slot = graph.start[s]; slot < graph.start[s + 1]; ++slot) {
+                                plain_j[static_cast<std::size_t>(slot)] = number(log_j[static_cast<std::size_t>(slot)]);
+                            }
+                            return std::isnormal(plain_e[s]) && dropped <= std::numeric_limits<Real>::epsilon()
+                                       ? Real(0.0)
+                                       : NONE;
+                        });
+                        held = !std::isnan(numbers.least);
+                        std::atomic<bool> far{false};
+                        while (held && !far && made.sweeps < count) {
+                            const Span by = span_of_nodes(ROWS_TOGETHER, [&](std::size_t s) {
+                                next[s] = f[s];
+                                if (!active[s]) {
+                                    return Real(0.0);
+                                }
+                                Real sum = plain_s[s];
+                                for (int slot = graph.start[s]; slot < graph.start[s + 1]; ++slot) {
+                                    sum += plain_j[static_cast<std::size_t>(slot)] *
+                                           f[static_cast<std::size_t>(graph.to[static_cast<std::size_t>(slot)])];
+                                }
+                                const Real row = f[s] * sum, times = std::sqrt(plain_e[s] / row);
+                                next[s] = f[s] * times;
+                                if (next[s] > range || next[s] * range < 1) {
+                                    far.store(true, std::memory_order_relaxed);
+                                }
+                                return std::isnormal(row) && std::isnormal(next[s]) ? times - Real(1.0) : NONE;
+                            });
+                            held = !std::isnan(by.least);
+                            if (held) {
+                                f.swap(next);
+                                ++made.sweeps;
+                                made.moved = std::max(-by.least, by.greatest);
+                            }
+                        }
+                        for_all(static_cast<std::size_t>(nodes), ROWS_TOGETHER,
+                                [&](std::size_t s) { u[s] = std::log(f[s]); });
+                        put_back();
+                    }
+                    return made;
+                };
+                // Up to this many sweeps they are made by the logarithms.
+                int by_logarithms = later ? 0 : limit;
+                while (sweeps < limit && worst > BALANCE_TOLERANCE) {
+                    Real moved = 0.0;
+                    if (sweeps >= by_logarithms) {
+                        // (from one checkpoint to the next)
+                        const int count = std::min(limit, std::max(BALANCE_FIRST_CHECK, 2 * sweeps)) - sweeps;
+                        const Stretch made = factor_sweeps(count);
+                        if (made.sweeps < count) {
+                            by_logarithms = sweeps + count;
+                            tau.balance_by_logarithms += count - made.sweeps;
+                        }
+                        if (made.sweeps == 0) {
+                            continue;
+                        }
+                        sweeps += made.sweeps;
+                        moved = made.moved;
+                    } else {
+                        const Span moves = span_of_nodes(NODES_TOGETHER, [&](std::size_t s) {
+                            const Real v = active[s] ? Real(0.5) * (log_e[s] - log_r[s]) : Real(0.0);
+                            u[s] = std::isfinite(v) ? v : Real(0.0);
+                            return v;
+                        });
+                        if (std::isnan(moves.least)) {
+                            tau.balance_stop = 3;
+                            tau.balance_note = tau.balance_note.empty() ? "a row left the finite range after " +
+                                                                              std::to_string(sweeps) + " sweeps"
+                                                                        : tau.balance_note;
+                            break;
+                        }
+                        moved = moves.factor();
+                        put_back();
+                        ++sweeps;
+                    }
                     rows_pass(log_j, log_s);
                     kept_last = false;
                     if (!std::isfinite(worst)) {
@@ -2170,7 +2372,7 @@ namespace bolt {
                     if (worst <= BALANCE_TOLERANCE) {
                         break;
                     }
-                    if (moves.factor() <= numerics().solve_stop) {
+                    if (moved <= numerics().solve_stop) {
                         tau.balance_stop = 1;  // settled: no factor moves
                         break;
                     }
@@ -2384,8 +2586,8 @@ namespace bolt {
                                           lost, sink_share, unmatched);
             }
             // The material's matrix: a column of B by arriving state, the law's leaving lines
-            // over the weight that arrived there; a uniform side's is the mean albedo of what
-            // arrived (the patch's area mean where nothing did).
+            // over the weight that arrived there; a uniform side's is the patch's own reflectance
+            // (Patch::rho), which no line has a part in.
             tau.matrix_x.assign(static_cast<std::size_t>(nA), {});
             tau.matrix_z.assign(static_cast<std::size_t>(nA), {});
             tau.arrived = arrived;
@@ -2404,10 +2606,8 @@ namespace bolt {
                 const int p = patches.patch_of_arriving(a);
                 const Patch& P = patches.patch(p);
                 if (P.uniform) {
-                    const Real w = arrived[static_cast<std::size_t>(a)];
-                    const Colour rho = w > 0.0 ? (1.0 / w) * albedo[static_cast<std::size_t>(a)] : P.rho;
-                    tau.matrix_x[static_cast<std::size_t>(a)].push_back({patches.leaving_first(p), rho});
-                    tau.matrix_z[static_cast<std::size_t>(a)].push_back({patches.leaving_first(p), rho});
+                    tau.matrix_x[static_cast<std::size_t>(a)].push_back({patches.leaving_first(p), P.rho});
+                    tau.matrix_z[static_cast<std::size_t>(a)].push_back({patches.leaving_first(p), P.rho});
                 }
             }
             // The boxes of a medium whose phase function is not isotropic: B = albedo times the
@@ -2433,20 +2633,8 @@ namespace bolt {
                     }
                 }
             }
-            for (const auto& [key, v] : law) {
-                const int l = static_cast<int>(key >> 32), a = static_cast<int>(key & 0xFFFFFFFFULL);
-                const Real w = arrived_z[static_cast<std::size_t>(a)];
-                if (w > 0.0) {
-                    tau.matrix_z[static_cast<std::size_t>(a)].push_back({l, (1.0 / w) * v});
-                }
-            }
-            for (const auto& [key, v] : law_x) {
-                const int l = static_cast<int>(key >> 32), a = static_cast<int>(key & 0xFFFFFFFFULL);
-                const Real w = arrived_x[static_cast<std::size_t>(a)];
-                if (w > 0.0) {
-                    tau.matrix_x[static_cast<std::size_t>(a)].push_back({l, (1.0 / w) * v});
-                }
-            }
+            matrix_of(std::move(law), arrived_z, &tau.matrix_z);
+            matrix_of(std::move(law_x), arrived_x, &tau.matrix_x);
             // What the cell hands over as MIXED, by in-entry (for the relation's `kept` to be added
             // to), and the worst column sums of B_x and B_z (the largest channel).
             tau.in_mixed.assign(static_cast<std::size_t>(nin), 0.0);
@@ -2458,9 +2646,13 @@ namespace bolt {
                     }
                     return sum;
                 };
+                std::vector<Colour> top_x(static_cast<std::size_t>(nA)), top_z(static_cast<std::size_t>(nA));
+                for_all(static_cast<std::size_t>(nA), STATES_TOGETHER, [&](std::size_t a) {
+                    top_x[a] = column_top(tau.matrix_x[a]);
+                    top_z[a] = column_top(tau.matrix_z[a]);
+                });
                 for (int a = 0; a < nA; ++a) {
-                    const Colour x = column_top(tau.matrix_x[static_cast<std::size_t>(a)]);
-                    const Colour z = column_top(tau.matrix_z[static_cast<std::size_t>(a)]);
+                    const Colour x = top_x[static_cast<std::size_t>(a)], z = top_z[static_cast<std::size_t>(a)];
                     tau.b_x_worst = std::max({tau.b_x_worst, x.x, x.y, x.z});
                     tau.b_z_worst = std::max({tau.b_z_worst, z.x, z.y, z.z});
                 }
@@ -2468,8 +2660,7 @@ namespace bolt {
                     const Column& col = tau.in_columns[static_cast<std::size_t>(i)];
                     Colour mixed{}, rays{}, passage{};
                     for (std::size_t k = 0; k < col.arrive.size(); ++k) {
-                        mixed = mixed +
-                                col.arrive_tau[k] * column_top(tau.matrix_x[static_cast<std::size_t>(col.arrive[k])]);
+                        mixed = mixed + col.arrive_tau[k] * top_x[static_cast<std::size_t>(col.arrive[k])];
                         rays = rays + col.arrive_tau[k] * tau.first_rays[static_cast<std::size_t>(col.arrive[k])];
                     }
                     for (const Real v : col.out_tau) {

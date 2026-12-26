@@ -116,11 +116,14 @@ namespace bolt::front {
         passes_.assign(index_->branches(), 0);
         for (std::size_t k = 0; k < held_.size(); ++k) {
             const SourceIndex::Branch b = index_->branch(static_cast<int>(k));
-            held_[k] = b.left < 0 ? governed_[static_cast<std::size_t>(b.cell)]
-                                  : held_[static_cast<std::size_t>(b.left)] + held_[static_cast<std::size_t>(b.right)];
-            const bool passes = b.left < 0 ? carrier.cell(b.cell).abilities.has(Ability::PASSES_IN_PART)
-                                           : passes_[static_cast<std::size_t>(b.left)] != 0 ||
-                                                 passes_[static_cast<std::size_t>(b.right)] != 0;
+            bool passes = b.left < 0 && carrier.cell(b.cell).abilities.has(Ability::PASSES_IN_PART);
+            held_[k] = b.left < 0 ? governed_[static_cast<std::size_t>(b.cell)] : 0;
+            for (const int under : {b.left, b.right}) {
+                if (under >= 0) {
+                    held_[k] += held_[static_cast<std::size_t>(under)];
+                    passes = passes || passes_[static_cast<std::size_t>(under)] != 0;
+                }
+            }
             passes_[k] = passes ? 1 : 0;
         }
     }
@@ -679,7 +682,9 @@ namespace bolt::front {
             bool dark = false;
             if (b.left >= 0 && entries < longest_) {
                 look(b.left);
-                look(b.right);
+                if (b.right >= 0) {
+                    look(b.right);
+                }
                 continue;
             }
             // A closed node, and a branch that holds one, is asked about by the wide tile alone: a narrower one seldom
@@ -757,21 +762,6 @@ namespace bolt::front {
         for (Landed& at : landing.events) {
             at.group = find(pixel, at);
         }
-    }
-
-    std::map<int, long> KnownLamps::in_part(bool all, Real share) const {
-        std::map<int, long> out;
-        for (const std::vector<LampGroup>& groups : groups_) {
-            for (const LampGroup& g : groups) {
-                const Vec3 centre = middle_of(g);
-                for (const LampGroup::Rest& r : g.rest) {
-                    if (r.cell >= 0 && (all || index_->is_near(r.node, centre, g.normal, share * 2 * PI))) {
-                        out[r.cell] += g.events;
-                    }
-                }
-            }
-        }
-        return out;
     }
 
     std::string KnownLamps::report() const {

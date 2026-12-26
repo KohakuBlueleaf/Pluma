@@ -19,6 +19,7 @@ bolt_app(frontend/triangles furnace_faces bolt_frontend_triangles bolt_backend_l
 
 bolt_check(frontend/triangles glass_in_medium bolt_frontend_triangles bolt_scene)
 bolt_check(frontend/triangles lamp_pieces bolt_frontend_triangles bolt_scene)
+bolt_check(frontend/triangles event_at bolt_frontend_triangles bolt_scene)
 
 bolt_check(frontend/triangles source_forms bolt_frontend_triangles bolt_frontend_emitter bolt_frontend_handmade
            bolt_backend_assembly bolt_scene)

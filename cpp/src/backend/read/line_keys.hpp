@@ -18,6 +18,7 @@ namespace bolt::line_keys {
     inline constexpr std::uint64_t PURPOSE_LAMP_CHOICE = 3200;    // which lamps an event takes
     inline constexpr std::uint64_t PURPOSE_LAMP_POINT = 3201;     // + 0, 1
     inline constexpr std::uint64_t PURPOSE_PLACE = 3203;          // which places of unfound light an event takes
+    inline constexpr std::uint64_t PURPOSE_AIM = 3220;            // which points of patches the places go to
     inline constexpr std::uint64_t PURPOSE_LAMP_KEPT = 3204;      // which of the lamps drawn for a lobe
     inline constexpr std::uint64_t PURPOSE_PIXEL_REGION = 3205;   // where in its pixel a line goes on: + 0 to 3
     inline constexpr std::uint64_t PURPOSE_SKY_CHOICE = 3210;     // which squares of the sky an event takes

@@ -18,9 +18,9 @@ namespace bolt {
 
     // The blocked set of the plane: the points where the inside of a closed mesh lies on both
     // sides (the section at +0 intersected with the section at -0), as convex pieces in
-    // (s, t), one mesh after another (two meshes' sets may overlap). A surface lying in the
-    // plane blocks nothing.
-    ConvexSet blocked_set(const std::vector<Triangle>& triangles, const PlaneCoords& plane);
+    // (s, t), one mesh after another (two meshes' sets may overlap), as far as they lie in the convex
+    // polygon `within` (counter-clockwise). A surface lying in the plane blocks nothing.
+    ConvexSet blocked_set(const std::vector<Triangle>& triangles, const PlaneCoords& plane, const Polygon& within);
 
     // The closed meshes of a triangle list, each its triangles (in their order) and its box
     // (widened by 1e-9 of its size: it only skips a mesh wholly on one side of a plane).
@@ -33,6 +33,6 @@ namespace bolt {
 
     // blocked_set from the index: the same answer, a mesh whose box lies wholly on one side
     // of the plane (beyond its tolerance) not sliced.
-    ConvexSet blocked_set(const MeshIndex& index, const PlaneCoords& plane);
+    ConvexSet blocked_set(const MeshIndex& index, const PlaneCoords& plane, const Polygon& within);
 
 }  // namespace bolt

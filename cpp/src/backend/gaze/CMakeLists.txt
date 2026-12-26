@@ -26,6 +26,7 @@ bolt_check(backend/gaze gaze_unfound bolt_backend_gaze bolt_frontend_triangles b
 bolt_check_single(backend/gaze turned_solve bolt_backend_gaze bolt_backend_lamp bolt_backend_carry
                   bolt_backend_assembly bolt_frontend_triangles bolt_scene)
 bolt_check(backend/gaze own_lines bolt_backend_gaze bolt_frontend_triangles bolt_scene)
+bolt_check(backend/gaze line_tiles bolt_backend_gaze)
 bolt_check(backend/gaze connections bolt_backend_gaze bolt_frontend_handmade)
 bolt_check(backend/gaze past_the_field bolt_backend_gaze bolt_frontend_handmade)
 bolt_check(backend/gaze gaze_sources bolt_backend_gaze bolt_frontend_handmade bolt_frontend_empty)

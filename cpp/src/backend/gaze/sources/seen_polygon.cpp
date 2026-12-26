@@ -88,36 +88,4 @@ namespace bolt::gaze {
         return p[k + 1] + r * bc;
     }
 
-    Real directions_to(const UnifiedCell& cell, const EntryPiece& piece, Vec3 x, int n, Vec3 turn,
-                       std::vector<Vec3>* directions) {
-        const FaceGeometry& face = cell.geometry.faces[static_cast<std::size_t>(piece.face)];
-        const Vec3 at = cell.placement.to_local(x);
-        std::vector<SeenPolygon> polygons;
-        std::vector<Real> up_to;
-        Real whole = 0;
-        for (const Polygon& p : piece.polygons) {
-            polygons.emplace_back(face, p, at);
-            whole += polygons.back().solid_angle();
-            up_to.push_back(whole);
-        }
-        if (!(whole > 0)) {
-            return Real(0);
-        }
-        // The first n points of one pattern: steps of three numbers whose powers are far from every fraction.
-        constexpr Real STEP_T = 0.8191725133961645, STEP_U = 0.6710436067037893, STEP_V = 0.5497004779019703;
-        for (int i = 0; i < n; ++i) {
-            const Real along = turn.x + static_cast<Real>(i) * STEP_T;
-            const Real t = (along - std::floor(along)) * whole;
-            const auto q =
-                std::min(static_cast<std::size_t>(std::upper_bound(up_to.begin(), up_to.end(), t) - up_to.begin()),
-                         up_to.size() - 1);
-            const Real before = q > 0 ? up_to[q - 1] : Real(0), size = polygons[q].solid_angle();
-            const Real u = turn.y + static_cast<Real>(i) * STEP_U, v = turn.z + static_cast<Real>(i) * STEP_V;
-            const Vec2 st = polygons[q].at(std::clamp((t - before) / size, Real(0), Real(1)),
-                                           {u - std::floor(u), v - std::floor(v)});
-            directions->push_back(cell.placement.to_world_direction(normalize(face.point(st) - at)));
-        }
-        return whole;
-    }
-
 }  // namespace bolt::gaze

@@ -1,14 +1,16 @@
 // Faces whose pieces are merged (docs/gaze.md 13): a furnace of radiance 1 at one level and at mixed ones, on faces that
 // contacts cut; one random light measured from both sides of the equation, with any nodes open and any blocks; the region by
-// the rule; two boards against the closed form's mean over every group; and a near lamp over a face, which its blocks take by
-// their own looks.
+// the rule; two boards against the closed form's mean over every group; a near lamp over a face, which its blocks take by
+// their own looks; and a block that hardly any light reaches.
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <functional>
+#include <limits>
 #include <map>
 #include <memory>
 #include <set>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -22,6 +24,7 @@
 #include "bolt/backend/gaze/look.hpp"
 #include "bolt/core/keyed.hpp"
 #include "bolt/core/numerics.hpp"
+#include "bolt/frontend/handmade/box.hpp"
 #include "bolt/frontend/handmade/lamp.hpp"
 #include "bolt/frontend/handmade/scattering_box.hpp"
 
@@ -722,6 +725,98 @@ namespace {
         }
     }
 
+    // A block of private places that hardly any light reaches: what radiance 1 brings them has, as a number, no reciprocal,
+    // and one of them gets nothing. A cell with a table by hand, whose dim places and whose bright one the instrument reads
+    // with the weight 1: the waves end, and the demand on what arrives is what the bright one hands on.
+    void dim_block() {
+        constexpr int SIDE = 4, DIM = SIDE * SIDE;
+        const Real faint = std::numeric_limits<Real>::min() / 1024;
+        UnifiedCell cell;
+        cell.geometry = box_geometry({1, 1, 1}, 2, 2);
+        cell.rays.answer = [](const Line&, Receiver&) { return Answer{}; };
+        cell.callbacks.express = [faint](const CellEntries& e) {
+            FieldPart part;
+            PrivateSet set{"by hand", 1 + DIM, 1};
+            set.places.push_back({0, 1, 0, {0, -0.5, 0}, {1, 0, 0}, {0, 0, 1}, {0, 1, 0}, 0.2, 0.04});
+            for (int k = 0; k < DIM; ++k) {
+                const int u = k % SIDE, v = k / SIDE;
+                PrivatePlace place{1 + k, 1, 1, {Real(0.2) * u, 0.5, Real(0.2) * v}, {1, 0, 0}, {0, 0, 1}, {0, 1, 0}, 0.2, 0.04};
+                for (const auto& [du, dv] : {std::pair{-1, 0}, {1, 0}, {0, -1}, {0, 1}}) {
+                    if (u + du >= 0 && u + du < SIDE && v + dv >= 0 && v + dv < SIDE) {
+                        place.neighbours.push_back(1 + k + du + SIDE * dv);
+                    }
+                }
+                set.places.push_back(place);
+            }
+            part.sets.push_back(set);
+            const Colour white{1, 1, 1};
+            Real all = 0;
+            for (const Real nu : e.out_measure) {
+                all += nu;
+            }
+            SparseBlock in, out;
+            for (int i = 0; i < e.in_count(); ++i) {
+                in.rows.push_back(0);
+                in.cols.push_back(i);
+                in.vals.push_back(white);
+            }
+            for (int k = 1; k < DIM; ++k) {
+                in.rows.push_back(1 + k);
+                in.cols.push_back(0);
+                in.vals.push_back((faint / (e.in_measure[0] * DIM)) * white);
+            }
+            for (int j = 0; j < e.out_count(); ++j) {
+                out.rows.push_back(j);
+                out.cols.push_back(0);
+                out.vals.push_back((e.out_measure[static_cast<std::size_t>(j)] / (2 * all)) * white);
+            }
+            const auto block = [](SetKind from, SetKind to, const SparseBlock& t) {
+                Block of;
+                of.from = {from, 0};
+                of.to = {to, 0};
+                of.payload = t;
+                return of;
+            };
+            part.blocks = {block(SetKind::IN, SetKind::PRIVATE, in), block(SetKind::PRIVATE, SetKind::OUT, out)};
+            return part;
+        };
+        std::vector<UnifiedCell> cells{cell};
+        Scene s(std::move(cells), EmptySpace({0, 0, 0}, 20).unified());
+        const Asset& asset = s.world->asset(0);
+        GazeCounts g = counts(1);
+        g.price = 1e6;
+        g.pixel = PI;
+        g.eye = {0, 9, 0};
+        Measurement m;
+        m.beams = 1;
+        FirstEvent event;
+        event.beam = 0;
+        event.cell = 0;
+        event.weight = 1;
+        for (int k = 0; k <= DIM; ++k) {
+            event.row.push_back({{{SetKind::PRIVATE, 0}, k}, Real(1) * Colour{1, 1, 1}});
+        }
+        m.events.push_back(event);
+        Real most = 0;
+        for (const Colour& c : asset.private_measure.at(0)) {
+            most = std::max(most, &c == &asset.private_measure[0][0] ? Real(0) : c.x);
+        }
+        std::printf("a block that hardly any light reaches: %.3g at most in a place\n", double(most));
+        hold("  it gets some light, whose reciprocal is no number", most > 0 && !std::isfinite(1 / most) ? 1 : 0, 1, 0);
+        constexpr Real NONE = std::numeric_limits<Real>::infinity();
+        Real off = NONE;
+        try {
+            const gaze::Region r = find_region_apart(*s.world, m, g, nullptr);
+            off = 0;
+            for (const Colour& w : r.demand.at(0).in) {
+                off = std::isfinite(w.x) ? std::max(off, std::abs(w.x - 1)) : NONE;
+            }
+        } catch (const std::runtime_error& e) {
+            std::printf("  %s\n", e.what());
+        }
+        hold("  the demand on what arrives, its largest distance from 1", off, 0, numerics().check_two_level);
+    }
+
 }  // namespace
 
 int main() {
@@ -744,6 +839,7 @@ int main() {
     boards(0.25);
     boards(1);
     near_lamp();
+    dim_block();
     std::printf("%d failed\n", failures);
     return failures == 0 ? 0 : 1;
 }

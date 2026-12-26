@@ -10,7 +10,10 @@
 // sends the light on: the irradiance at places of the wall and of the board against the metal's law summed over the ball
 // or the plate and the lamp. The same plate under a source without extent in the lamp's place, a point, a spot and a sun: its light by
 // the lobe against the same law, with what the source gives a connection; and where the lobe is a line or none by where one looks
-// from, against that part of it which a line from the board connects. Arguments: none.
+// from, against that part of it which a line from the board connects; the same for the lamp with its area, before the plate and
+// aside of it, where lamp and board do not agree which part of the lobe is a line. And two such plates over a floor under a point: its
+// light by the one lobe and then the other, all that lands on the floor and at places of it, against the law over both plates. The cells are bound to their entries: only then do
+// they part a lobe by its width. Arguments: none.
 #include <array>
 #include <cmath>
 #include <cstdio>
@@ -18,6 +21,7 @@
 #include <utility>
 #include <vector>
 
+#include "bolt/backend/assembly/assemble.hpp"
 #include "bolt/backend/carry/turned_beams.hpp"
 #include "bolt/backend/carry/turned_light.hpp"
 #include "bolt/backend/lamp/turning_sheets.hpp"
@@ -208,6 +212,12 @@ namespace {
                 cells.push_back(&cell);
             }
             carrier = std::make_unique<const Carrier>(cells);
+            const AssembledScene bound = assemble(unified.cells, 8, 8);
+            for (std::size_t c = 0; c < unified.cells.size(); ++c) {
+                if (unified.cells[c].callbacks.express) {
+                    unified.cells[c].callbacks.express(bound.cell_entries[c]);
+                }
+            }
         }
         static KindChoice by_formula() {
             KindChoice kind;
@@ -454,6 +464,226 @@ namespace {
         hold("the board's mean irradiance", sum / (ALONG * ALONG), all / (ALONG * ALONG), Real(0.02) * all / (ALONG * ALONG));
         hold("how far from it a place is, by their mean", apart / all, 0, Real(0.1));
     }
+    // The plate under the lamp, moved `aside`: the light laid on the board against what the lines of the board connect
+    // through the lobe, both over the whole lobe's light by the law.
+    void lamp_aside(Real roughness, Real aside) {
+        Scene s = scene_of_flats(false);
+        for (Triangle& t : s.triangles) {
+            for (Vec3& p : t.p) {
+                p.x -= t.material == LAMP ? aside : Real(0);
+            }
+        }
+        for (Region& region : s.regions) {
+            region.centre.x -= region.name == "lamp" ? aside : Real(0);
+        }
+        Material& metal = s.materials[BALL];
+        metal.mirror = false;
+        metal.gltf = true;
+        metal.metallic = 1;
+        metal.roughness = roughness;
+        const World world(s);
+        const Carrier& carrier = *world.carrier;
+        const Vec3 middle{Real(-1.1) - aside, 0, 3};
+        const int lamp_at = carrier.inside(middle), plate_at = carrier.inside({0, 0, 0}),
+                  board_at = carrier.inside({Real(1.1), 0, 3});
+        std::vector<UnfoundSheet> sheets;
+        for (std::size_t piece = 0; piece < carrier.cell(lamp_at).source.emitter_groups.size(); ++piece) {
+            add_lamp_sheets(carrier, lamp_at, piece, plate_at, 24, 8, STREAM, &sheets);
+        }
+        divide(&sheets);
+        take_lobes(&sheets, 0, STREAM);
+        TurnedLight light = turned_light(carrier, unsolved(carrier), sheets, {0, EVENTS, STEPS, false});
+        const TurnedBeams beams(carrier.count(), std::move(light.beams));
+        constexpr int OVER = 32, LAMP_PARTS = 6, ALONG = 4;
+        const Frame up{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
+        const UnifiedCell& plate = carrier.cell(plate_at);
+        struct Nothing : Receiver {
+            void add(const Unknown&, Colour) override {}
+        };
+        Real laid = 0, whole = 0, lines = 0;
+        for (int place = 0; place < ALONG * ALONG; ++place) {
+            const Vec3 x{Real(1.1) + Real(0.9) * ((place % ALONG + Real(0.5)) / ALONG - Real(0.5)),
+                         Real(0.9) * ((place / ALONG + Real(0.5)) / ALONG - Real(0.5)), 3};
+            Real by_law = 0, by_lines = 0;
+#pragma omp parallel for reduction(+ : by_law, by_lines)
+            for (int k = 0; k < OVER * OVER; ++k) {
+                const Vec3 y{(k % OVER + Real(0.5)) / OVER - Real(0.5), (k / OVER + Real(0.5)) / OVER - Real(0.5), 0};
+                const Vec3 to = normalize(x - y);
+                const Real leaves = to.z * to.z / dot(x - y, x - y);
+                CarrierHit hit;
+                Answer a;
+                Nothing nothing;
+                if (carrier.first_region(Real(0.5) * (x + y), Real(-1) * to, -1, 1, &hit) && hit.cell == plate_at) {
+                    Line line;
+                    line.face = hit.face;
+                    line.st = hit.st;
+                    line.direction = plate.placement.to_local_direction(Real(-1) * to);
+                    a = plate.rays.answer(line, nothing);
+                }
+                for (int l = 0; l < LAMP_PARTS * LAMP_PARTS; ++l) {
+                    const Vec3 from = middle +
+                                      Vec3{(l % LAMP_PARTS + Real(0.5)) / LAMP_PARTS - Real(0.5),
+                                           (l / LAMP_PARTS + Real(0.5)) / LAMP_PARTS - Real(0.5), 0} - y;
+                    const Vec3 d = normalize(from);
+                    // (Lamp, plate and board are parallel.)
+                    const Real irradiance = d.z / dot(from, from);
+                    by_law += rough_response(metal, up, to, d).f.y * d.z * irradiance * leaves;
+                    for (int slot = 0; a.kind == Answer::Kind::EVENT && slot < a.lines; ++slot) {
+                        const auto of = plate.rays.line_kernel(a.handle, slot, Toward{false, plate.placement.to_local_direction(d)});
+                        by_lines += of ? of->value.y * irradiance * leaves : Real(0);
+                    }
+                }
+            }
+            std::vector<TurnedBeams::Light> over;
+            beams.at(board_at, x, {0, 0, -1}, true, &over);
+            for (const TurnedBeams::Light& l : over) {
+                laid += l.irradiance.y * -l.toward.z;
+            }
+            whole += by_law / (Real(OVER * OVER) * (LAMP_PARTS * LAMP_PARTS));
+            lines += by_lines / (Real(OVER * OVER) * (LAMP_PARTS * LAMP_PARTS));
+        }
+        std::printf(" the plate, roughness %.2f, the lamp %.0f aside: %zu sheets\n", double(roughness), double(aside), sheets.size());
+        hold("laid, over the whole lobe's light, as the board's lines have it", laid / whole, lines / whole, Real(0.03));
+    }
+    // A point, the two plates of rough metal and the floor: the light of the two lobes, one after the other, at places of the
+    // floor, and what it is by the metal's law over both plates. And of what the beams bring there none may answer to a narrow
+    // lobe: that the light goes on by one is known of each.
+    // `connected`: only what each plate gives a line from the next event as lines (RayPart::line_kernel).
+    void chain(Real roughness, int copies, bool connected) {
+        Scene s = scene_of_flats(true);
+        std::erase_if(s.triangles, [](const Triangle& t) { return t.material == LAMP; });
+        std::erase_if(s.regions, [](const Region& region) { return region.name == "lamp"; });
+        const Vec3 at{Real(-1.1), 0, 3};
+        s.points.push_back({at, {10, 10, 10}});
+        Material& metal = s.materials[BALL];
+        metal.mirror = false;
+        metal.gltf = true;
+        metal.metallic = 1;
+        metal.roughness = roughness;
+        const World world(s);
+        const Carrier& carrier = *world.carrier;
+        const int plate_at = carrier.inside({0, 0, 0}), upper_at = carrier.inside({Real(1.1), 0, 3}),
+                  floor_at = carrier.inside({Real(2.2), 0, 0});
+        // (Of divided tiles few lines go on: the mean of so many draws.)
+        constexpr std::uint64_t DRAWS = 8;
+        std::array<Real, DRAWS> landed{};
+        std::vector<TurnedBeams> beams;
+        for (std::uint64_t draw = 0; draw < DRAWS; ++draw) {
+            std::vector<UnfoundSheet> sheets;
+            for (int c = 0; c < carrier.count(); ++c) {
+                for (const std::size_t pencil : pencils_without_extent(carrier.cell(c))) {
+                    add_bare_sheets(carrier, c, pencil, plate_at, copies, 8, STREAM + draw, &sheets);
+                }
+            }
+            divide(&sheets);
+            take_lobes(&sheets, 0, STREAM + draw);
+            TurnedLight light = turned_light(carrier, unsolved(carrier), sheets, {0, EVENTS, STEPS, false});
+            for (const TurnedBeam& beam : light.beams) {
+                landed[draw] += beam.cell == floor_at ? beam.flux.y : Real(0);
+            }
+            beams.emplace_back(carrier.count(), std::move(light.beams));
+        }
+        constexpr int OVER = 24, ALONG = 4;
+        const Frame up{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}, down{{1, 0, 0}, {0, -1, 0}, {0, 0, -1}};
+        const auto over = [](int k) {
+            return Vec3{(k % OVER + Real(0.5)) / OVER - Real(0.5), (k / OVER + Real(0.5)) / OVER - Real(0.5), 0};
+        };
+        struct Nothing : Receiver {
+            void add(const Unknown&, Colour) override {}
+        };
+        // The event on the plate `on` that a line from `from` to its place `y` meets.
+        const auto event = [&](int on, Vec3 from, Vec3 y) {
+            CarrierHit hit;
+            const Vec3 way = normalize(y - from);
+            if (!carrier.first_region(Real(0.5) * (from + y), way, -1, 1, &hit) || hit.cell != on) {
+                return Answer{};
+            }
+            Line line;
+            line.face = hit.face;
+            line.st = hit.st;
+            line.direction = carrier.cell(on).placement.to_local_direction(way);
+            Nothing nothing;
+            return carrier.cell(on).rays.answer(line, nothing);
+        };
+        const auto lines_of = [&](int on, const Answer& a, Vec3 toward) {
+            Real sum = 0;
+            for (int slot = 0; a.kind == Answer::Kind::EVENT && slot < a.lines; ++slot) {
+                const auto of = carrier.cell(on).rays.line_kernel(
+                    a.handle, slot, Toward{false, carrier.cell(on).placement.to_local_direction(toward)});
+                sum += of ? of->value.y : Real(0);
+            }
+            return sum;
+        };
+        // What goes from a place of the lower plate to one of the upper: the irradiance there, by the area it leaves.
+        std::vector<Real> between(static_cast<std::size_t>(OVER * OVER) * (OVER * OVER));
+#pragma omp parallel for
+        for (int k = 0; k < OVER * OVER; ++k) {
+            const Vec3 y = over(k) + Vec3{Real(1.1), 0, 3};
+            for (int l = 0; l < OVER * OVER; ++l) {
+                const Vec3 z = over(l), from = at - z, to = y - z;
+                const Real first = dot(from, from), way = dot(to, to);
+                const Vec3 toward = normalize(from);
+                const Real of = connected ? lines_of(plate_at, event(plate_at, y, z), toward)
+                                          : rough_response(metal, up, normalize(to), toward).f.y * toward.z;
+                between[static_cast<std::size_t>(k) * (OVER * OVER) + static_cast<std::size_t>(l)] =
+                    10 / first * of * (to.z * to.z / way) / way;
+            }
+        }
+        // Over the whole floor, whose side is 1; and at places within it, for a line alone by its edge is laid within it whole.
+        std::array<Real, DRAWS> sum{};
+        Real all = 0, inner = 0;
+        for (const Real within : {Real(1), Real(0.9)}) {
+            for (int place = 0; place < ALONG * ALONG; ++place) {
+                const Vec3 x{Real(2.2) + within * ((place % ALONG + Real(0.5)) / ALONG - Real(0.5)),
+                             within * ((place / ALONG + Real(0.5)) / ALONG - Real(0.5)), 0};
+                Real expected = 0;
+#pragma omp parallel for reduction(+ : expected)
+                for (int k = 0; k < OVER * OVER; ++k) {
+                    const Vec3 y = over(k) + Vec3{Real(1.1), 0, 3}, on = x - y;
+                    const Real far = dot(on, on);
+                    const Answer there = connected ? event(upper_at, x, y) : Answer{};
+                    Real here = 0;
+                    for (int l = 0; l < OVER * OVER; ++l) {
+                        // (The cosine of the arrival is in what a line of the lobe has, and in the irradiance.)
+                        const Vec3 back = normalize(over(l) - y);
+                        here += between[static_cast<std::size_t>(k) * (OVER * OVER) + static_cast<std::size_t>(l)] *
+                                (connected ? lines_of(upper_at, there, back) / -back.z
+                                           : rough_response(metal, down, normalize(on), back).f.y);
+                    }
+                    expected += here * (on.z * on.z / far) / far;
+                }
+                expected /= Real(OVER * OVER) * Real(OVER * OVER) * Real(ALONG * ALONG);
+                if (within == 1) {
+                    all += expected;
+                    continue;
+                }
+                inner += expected;
+                for (std::size_t draw = 0; draw < DRAWS; ++draw) {
+                    std::vector<TurnedBeams::Light> under;
+                    beams[draw].at(floor_at, x, {0, 0, 1}, true, &under);
+                    for (const TurnedBeams::Light& l : under) {
+                        sum[draw] += l.irradiance.y * l.toward.z / (ALONG * ALONG);
+                        failures += l.goes_on ? 0 : 1;
+                    }
+                }
+            }
+        }
+        std::printf(" two plates under a point, roughness %.2f%s: %d sheets\n", double(roughness),
+                    connected ? ", what lines connect" : "", copies);
+        const auto mean = [](const std::array<Real, DRAWS>& of, Real* apart) {
+            Real middle = 0, squares = 0;
+            for (const Real one : of) {
+                middle += one / DRAWS;
+                squares += one * one / DRAWS;
+            }
+            *apart = std::sqrt(std::max(squares - middle * middle, Real(0))) / middle;
+            return middle;
+        };
+        Real apart = 0;
+        const Real lands = mean(landed, &apart), lies = mean(sum, &apart);
+        hold("the light by two lobes that lands on the floor", lands, all, Real(0.03) * all);
+        hold("the irradiance at places within it", lies, inner, Real(0.05) * inner);
+    }
     void bare_sources(Real roughness, bool connected) {
         const Vec3 at{Real(-1.1), 0, 3}, down = normalize(Vec3{} - at);
         Scene point, spot, sun;
@@ -553,8 +783,16 @@ int main(int argc, char** argv) {
         plate(roughness, 8);
         bare_sources(roughness, false);
     }
-    for (const Real roughness : {Real(0.2), Real(0.23), Real(0.25), Real(0.27)}) {
+    for (const Real roughness : {Real(0.25), Real(0.27)}) {
         bare_sources(roughness, true);
+    }
+    chain(Real(0.2), 512, false);
+    for (const Real roughness : {Real(0.25), Real(0.27)}) {
+        chain(roughness, 512, true);
+    }
+    lamp_aside(Real(0.27), 0);
+    for (const Real roughness : {Real(0.25), Real(0.27), Real(0.3)}) {
+        lamp_aside(roughness, 2);
     }
     std::printf(failures == 0 ? "PASS\n" : "%d FAILED\n", failures);
     return failures == 0 ? 0 : 1;

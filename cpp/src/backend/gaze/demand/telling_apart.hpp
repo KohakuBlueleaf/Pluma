@@ -8,6 +8,7 @@
 
 #include "bolt/backend/gaze/demand.hpp"
 #include "../look/look_lines.hpp"
+#include "lamp_nodes.hpp"
 
 namespace bolt::gaze {
 
@@ -42,12 +43,14 @@ namespace bolt::gaze {
             look_out;
         // Whether something of this size about a place of the cell's frame spans more than one pixel from the eye.
         std::function<bool(int cell, Vec3 middle, Real side)> spans;
-        // The closed nodes with lamps that stand now, and what closing one costs those who see it in part, a demand
-        // (lamp_nodes.hpp); and those that come to stand when a node opens. Null: no such nodes are told apart for
-        // that.
+        // The closed nodes with lamps that stand now, what closing one costs those who see it in part, a demand, and
+        // the share of the reads' work that it saves (lamp_nodes.hpp); and those that come to stand when a node opens.
+        // Null: no such nodes are told apart for that.
         std::function<std::vector<int>()> lamp_nodes;
         std::function<const std::vector<int>&(int node)> lamp_nodes_in;
-        std::function<Real(int node)> seen_in_part;
+        std::function<LampNodes::Closed(int node)> closed;
+        // The nodes that are open from the start.
+        std::function<const std::vector<int>&()> saving_nothing;
         // What stands of every cell, given: nothing is told apart then, and a closed node joins like a cell. Null: the
         // rule.
         const std::map<int, CellCut>* fixed = nullptr;

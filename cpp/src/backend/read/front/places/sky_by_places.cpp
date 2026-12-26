@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cmath>
 #include "../../line_keys.hpp"
+#include "place_lattice.hpp"
 #include "bolt/core/squares.hpp"
 
 namespace bolt::front {
@@ -46,13 +47,13 @@ namespace bolt::front {
             return false;
         }
         // (By the sky's own law, which finds what is small and bright.)
-        const Real bound = counts.named / 100 * static_cast<Real>(counts.side * counts.side);
+        const Real bound = counts.direction_share / 100 * static_cast<Real>(counts.side * counts.side / 2);
         bool shines = false;
         for (int k = 0; k < DRAWS; ++k) {
             const SourceToward to = empty.source.toward_broad({}, line_keys::lattice_point(k, {Real(0.5), Real(0.5)}));
             const Real here = line_keys::largest(to.radiance);
             shines = shines || here > 0;
-            if (here > bound * brightest_in(empty, sky_piece(-1.0 * to.normal))) {
+            if (cosine_share(1) * here > bound * brightest_in(empty, sky_piece(-1.0 * to.normal))) {
                 return false;
             }
         }

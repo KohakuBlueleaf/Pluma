@@ -185,6 +185,13 @@ namespace bolt::front {
             return w_.in_.lamps_turn && p.given && p.way == Way::STRAIGHT ? w_.in_.pairs : nullptr;
         }
 
+        // The light of the sources without extent through the event's lobes, but for that which comes to the event the
+        // line has left, by lobes alone, from the lamp's side.
+        Colour through_slots(const Packet& p, const Event& e) {
+            const bool brought = w_.in_.lamps_turn && p.given && (p.way == Way::STRAIGHT || by_lobes(p.way));
+            return w_.lamps_.through_slots(e, st_, brought ? w_.in_.pairs : nullptr);
+        }
+
         // What the cell i emits toward the line, where it is the line's to count and does not come to the event it left
         // from the lamp's side.
         void emitted(const Packet& p, int i, Colour radiance, Part part = Part::NONE) {
@@ -254,6 +261,8 @@ namespace bolt::front {
         // Whether of the branches of an event one goes on for all, but for the first event that parts the line, and
         // whether the lamps' light through a slot is wanted.
         bool one_goes_on_ = false, asks_lamps_ = true;
+        // Whether the cells write their rows.
+        bool asks_rows_ = true;
         // Where the path last left a cell by a face into the empty space (-1: it did not).
         int left_by_ = -1;
         Vec2 left_at_{};

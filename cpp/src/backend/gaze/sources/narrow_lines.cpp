@@ -14,6 +14,7 @@
 #include "bolt/core/sum.hpp"
 #include "../demand/entry_groups.hpp"
 #include "../in_parallel.hpp"
+#include "line_tiles.hpp"
 #include "pencil_sheet.hpp"
 
 namespace bolt::gaze {
@@ -25,8 +26,6 @@ namespace bolt::gaze {
         // What a sharp surface sends on of one line is to be at most one part in so many of what a line may carry where
         // the tile lies. Below 4 a tile there need not be finer than those around it (docs/gaze.md 7).
         constexpr Real TURNED = 6;
-        // The tiles a thread decides on at once.
-        constexpr std::size_t DECIDED = 256;
         // The pieces a sheet is divided into before each is a task of its own.
         constexpr std::size_t PIECES = 512;
 
@@ -202,57 +201,6 @@ namespace bolt::gaze {
             const std::function<Line(int, int, Vec2, Vec2)>* emit = nullptr;
         };
 
-        // A line's share of its part: a tile of the sheet, or a box of the unit square of places by the
-        // unit square of directions.
-        struct Tile {
-            SheetTile place, turn;
-            Real share(const Part& part) const {
-                const Real s = place.side * place.side;
-                return part.sheet ? s : s * turn.side * turn.side;
-            }
-            // Makes it the tile that `split` made it of; false: it is the whole.
-            bool widen(const Part& part) {
-                SheetTile& of = part.sheet || place.side < turn.side ? place : turn;
-                if (!(of.side < 1)) {
-                    return false;
-                }
-                const Real side = 2 * of.side;
-                of = {{side * std::floor(of.corner.x / side), side * std::floor(of.corner.y / side)}, side};
-                return true;
-            }
-            // Whether another tile of the same division lies in it.
-            bool holds(const Tile& other) const {
-                const auto in = [](const SheetTile& t, const SheetTile& o) {
-                    return o.side <= t.side && o.corner.x >= t.corner.x && o.corner.x < t.corner.x + t.side &&
-                           o.corner.y >= t.corner.y && o.corner.y < t.corner.y + t.side;
-                };
-                return in(place, other.place) && in(turn, other.turn);
-            }
-        };
-
-        std::vector<Tile> split(const Part& part, const Tile& tile) {
-            const auto quarters = [](const SheetTile& t) {
-                const Real half = t.side / 2;
-                std::vector<SheetTile> out;
-                for (int k = 0; k < 4; ++k) {
-                    out.push_back({t.at({Real(k % 2) / 2, Real(k / 2) / 2}), half});
-                }
-                return out;
-            };
-            // With no sheet the places and the directions are divided in turn, the larger share first.
-            std::vector<Tile> out;
-            if (part.sheet || tile.place.side >= tile.turn.side) {
-                for (const SheetTile& place : quarters(tile.place)) {
-                    out.push_back({place, tile.turn});
-                }
-            } else {
-                for (const SheetTile& turn : quarters(tile.turn)) {
-                    out.push_back({tile.place, turn});
-                }
-            }
-            return out;
-        }
-
         // A wanted face as one sheet sees it: the largest measure that a line of the sheet may stand for
         // where it can meet the face.
         struct SeenFace {
@@ -267,7 +215,7 @@ namespace bolt::gaze {
         class Divided {
         public:
             Divided(const Part& part, const std::vector<Wanted>& faces, std::vector<SeenFace> near, Real inside)
-                : part_(part), faces_(faces), inside_(inside), open_{{Tile{}, std::move(near), false}} {}
+                : part_(part), faces_(faces), inside_(inside), open_{{LineTile{}, std::move(near), false}} {}
 
             // Divides until there are `wanted` pieces, or all are tiles. The pieces keep the order of their tiles.
             void open(std::size_t wanted) {
@@ -285,22 +233,22 @@ namespace bolt::gaze {
                 }
             }
             std::size_t pieces() const { return open_.size(); }
-            std::vector<Tile> tiles_of(std::size_t piece) const {
-                std::vector<Tile> out;
+            std::vector<LineTile> tiles_of(std::size_t piece) const {
+                std::vector<LineTile> out;
                 gather(open_[piece], &out);
                 return out;
             }
 
         private:
             struct Piece {
-                Tile tile;
+                LineTile tile;
                 std::vector<SeenFace> near;  // the faces its parent meets
                 bool is_tile = false;        // it is fine enough
             };
 
             // What becomes of a piece: nothing, itself as a tile, or its quarters (then true).
             bool step(const Piece& piece, std::vector<Piece>* out) const {
-                const Real measure = part_.sheet->measure() * piece.tile.share(part_);
+                const Real measure = part_.sheet->measure() * piece.tile.share();
                 std::vector<SeenFace> here;
                 // What a line may stand for here, by the faces it can meet, and the largest share that one of them
                 // turns.
@@ -319,12 +267,12 @@ namespace bolt::gaze {
                     out->push_back({piece.tile, {}, true});
                     return false;
                 }
-                for (const Tile& quarter : split(part_, piece.tile)) {
+                for (const LineTile& quarter : quarters(piece.tile)) {
                     out->push_back({quarter, here, false});
                 }
                 return true;
             }
-            void gather(const Piece& piece, std::vector<Tile>* out) const {
+            void gather(const Piece& piece, std::vector<LineTile>* out) const {
                 if (piece.is_tile) {
                     out->push_back(piece.tile);
                     return;
@@ -346,17 +294,18 @@ namespace bolt::gaze {
         public:
             Lines(World& world, const Region& region, const MetCellOf& met, const GazeCounts& counts,
                   const WantedFaces& wanted)
-                : world_(world), region_(region), met_(met), counts_(counts), wanted_(wanted) {}
+                : world_(world), region_(region), met_(met), counts_(counts), wanted_(wanted),
+                  most_share_(counts.line_price / region.reads) {}
 
             // The rounds of docs/gaze.md 7: the lines of one say which tiles are divided for the next.
             void run(const std::vector<Part>& parts, const TakeLines& take, NarrowLight* out) {
-                std::vector<std::vector<Tile>> tiles = first_tiles(parts);
+                std::vector<std::vector<LineTile>> tiles = first_tiles(parts);
                 // By tile: the share its estimate has in that of the first tile it lies in.
                 std::vector<std::vector<Real>> weights(parts.size());
                 for (std::size_t p = 0; p < parts.size(); ++p) {
                     weights[p].assign(tiles[p].size(), 1);
                 }
-                EvenShare even;
+                FirstRound first;
                 for (std::uint64_t round = 0;; ++round) {
                     std::vector<std::vector<LightLine>> lines(parts.size());
                     std::vector<std::vector<Found>> found(parts.size());
@@ -374,24 +323,14 @@ namespace bolt::gaze {
                         return;
                     }
                     if (round == 0) {
-                        even = EvenShare(found);
+                        first = FirstRound(found);
                     }
                     for (std::size_t p = 0; p < parts.size(); ++p) {
                         out->lines += static_cast<long>(tiles[p].size());
-                        const std::vector<char> divided = divides(parts[p], tiles[p], found[p], even, round == 0);
-                        std::vector<Tile> next;
-                        std::vector<Real> next_weights;
+                        NextRound next = next_round(tiles[p], weights[p], found[p], first, round == 0, most_share_);
+                        out->divided += next.divided;
                         for (std::size_t k = 0; k < tiles[p].size(); ++k) {
-                            if (divided[k] == 0) {
-                                weigh(&lines[p][k], weights[p][k]);
-                                continue;
-                            }
-                            ++out->divided;
-                            const std::vector<Tile> quarters = split(parts[p], tiles[p][k]);
-                            const Real own = 1 / static_cast<Real>(quarters.size() + 1);
-                            weigh(&lines[p][k], own * weights[p][k]);
-                            next.insert(next.end(), quarters.begin(), quarters.end());
-                            next_weights.insert(next_weights.end(), quarters.size(), (1 - own) * weights[p][k]);
+                            weigh(&lines[p][k], next.counts[k]);
                         }
                         if (!lines[p].empty()) {
                             take(parts[p].source, lines[p]);
@@ -400,15 +339,15 @@ namespace bolt::gaze {
                             keep_unfound(parts[p], tiles[p], lines[p], out);
                         }
                         lines[p] = {};
-                        tiles[p] = std::move(next);
-                        weights[p] = std::move(next_weights);
+                        tiles[p] = std::move(next.tiles);
+                        weights[p] = std::move(next.weights);
                     }
                 }
             }
 
         private:
             // The lines say what of this light is laid, and with how much; the corners of a tile only over what.
-            void keep_unfound(const Part& part, const std::vector<Tile>& tiles, const std::vector<LightLine>& lines,
+            void keep_unfound(const Part& part, const std::vector<LineTile>& tiles, const std::vector<LightLine>& lines,
                               NarrowLight* out) const {
                 // By line that has any: its landings, and where the first of them stands among all.
                 struct OfLine {
@@ -444,7 +383,7 @@ namespace bolt::gaze {
             }
             bool seen(int cell) const { return region_.seen.count(cell) > 0; }
             // The landings of a line, each between the corners of its tile where all four come to it.
-            std::vector<UnfoundLanding> spread(const Part& part, const Tile& tile,
+            std::vector<UnfoundLanding> spread(const Part& part, const LineTile& tile,
                                                const std::vector<const Landing*>& landings) const {
                 std::vector<UnfoundLanding> out(landings.size());
                 // Those that a line beside it can come to, and their places among all.
@@ -502,7 +441,7 @@ namespace bolt::gaze {
 
             // The lines a face asks for are divided among the parts by what each could bring there, so that
             // each of its lines carries about the same flux and a far lamp gets few.
-            std::vector<std::vector<Tile>> first_tiles(const std::vector<Part>& parts) const {
+            std::vector<std::vector<LineTile>> first_tiles(const std::vector<Part>& parts) const {
                 const std::vector<Wanted>& faces = wanted_.faces();
                 std::vector<std::vector<Real>> brings(parts.size());
                 std::vector<Real> at_face(faces.size());
@@ -517,15 +456,15 @@ namespace bolt::gaze {
                         at_face[f] += brings[p].back();
                     }
                 }
-                std::vector<std::vector<Tile>> tiles(parts.size());
+                std::vector<std::vector<LineTile>> tiles(parts.size());
                 std::vector<std::optional<Divided>> sheets(parts.size());
                 in_parallel(parts.size(), [&](std::size_t p) {
                     if (!parts[p].sheet) {
                         // Nothing says where such lines go: as many as the faces ask for, evenly.
                         const Real lines = power > 0 ? asked * largest(whole_flux(parts[p])) / power : Real(1);
-                        tiles[p].push_back({});
+                        tiles[p].push_back({{}, {}, false});
                         while (static_cast<Real>(tiles[p].size()) < lines) {
-                            tiles[p] = split_all(parts[p], tiles[p]);
+                            tiles[p] = quarters_of_all(tiles[p]);
                         }
                         return;
                     }
@@ -552,11 +491,11 @@ namespace bolt::gaze {
                         pieces.push_back({p, k});
                     }
                 }
-                std::vector<std::vector<Tile>> found(pieces.size());
+                std::vector<std::vector<LineTile>> found(pieces.size());
                 in_parallel(pieces.size(),
                             [&](std::size_t n) { found[n] = sheets[pieces[n].first]->tiles_of(pieces[n].second); });
                 for (std::size_t n = 0; n < pieces.size(); ++n) {
-                    std::vector<Tile>& to = tiles[pieces[n].first];
+                    std::vector<LineTile>& to = tiles[pieces[n].first];
                     to.insert(to.end(), found[n].begin(), found[n].end());
                 }
                 return tiles;
@@ -565,90 +504,7 @@ namespace bolt::gaze {
             // The power of the lines of a part with no sheet.
             Colour whole_flux(const Part& part) const { return world_.cell(part.source).source.bounds.power; }
 
-            static std::vector<Tile> split_all(const Part& part, const std::vector<Tile>& tiles) {
-                std::vector<Tile> out;
-                for (const Tile& tile : tiles) {
-                    const std::vector<Tile> parts = split(part, tile);
-                    out.insert(out.end(), parts.begin(), parts.end());
-                }
-                return out;
-            }
-
-            // What a line found: what its light is worth, and whether some of it lies after a turn.
-            struct Found {
-                Real value = 0;
-                bool turned = false;
-            };
-
-            // What a line of the first round finds in the mean, of all sources together.
-            class EvenShare {
-            public:
-                EvenShare() = default;
-                explicit EvenShare(const std::vector<std::vector<Found>>& found) {
-                    CompensatedSum all;
-                    for (const std::vector<Found>& of : found) {
-                        for (const Found& f : of) {
-                            all.add(f.value);
-                            ++count_;
-                        }
-                    }
-                    all_ = all.value();
-                }
-                Real of_all() const { return all_ / static_cast<Real>(count_); }
-                // Without the one of that value; infinite where it is alone.
-                Real of_others(Real value) const {
-                    return count_ > 1 ? (all_ - value) / static_cast<Real>(count_ - 1)
-                                      : std::numeric_limits<Real>::infinity();
-                }
-
-            private:
-                Real all_ = 0;
-                std::size_t count_ = 0;
-            };
-
-            // By tile, whether it is divided, from what the lines of the others found (docs/gaze.md 7). The tiles stand
-            // in the order of their division, so those of one square of it stand together.
-            std::vector<char> divides(const Part& part, const std::vector<Tile>& tiles, const std::vector<Found>& found,
-                                      const EvenShare& even, bool first_round) const {
-                std::vector<char> out(tiles.size());
-                if (part.sheet && std::none_of(found.begin(), found.end(), [](const Found& f) { return f.turned; })) {
-                    return out;
-                }
-                in_parallel((tiles.size() + DECIDED - 1) / DECIDED, [&](std::size_t block) {
-                    for (std::size_t k = block * DECIDED; k < std::min(tiles.size(), (block + 1) * DECIDED); ++k) {
-                        const Real share = first_round ? even.of_others(found[k].value) : even.of_all();
-                        const Found expected = beside(part, tiles, found, k);
-                        out[k] = share > 0 && expected.value > share && (expected.turned || !part.sheet) ? 1 : 0;
-                    }
-                });
-                return out;
-            }
-
-            // What a tile is expected to hold by the lines of the others in the smallest square of the division that
-            // holds any.
-            static Found beside(const Part& part, const std::vector<Tile>& tiles, const std::vector<Found>& found,
-                                std::size_t k) {
-                Found out;
-                Real share = 0;
-                std::size_t begin = k, end = k + 1;
-                const auto take = [&](std::size_t of) {
-                    out.value += found[of].value;
-                    out.turned = out.turned || found[of].turned;
-                    share += tiles[of].share(part);
-                };
-                for (Tile square = tiles[k]; !(share > 0) && square.widen(part);) {
-                    while (begin > 0 && square.holds(tiles[begin - 1])) {
-                        take(--begin);
-                    }
-                    while (end < tiles.size() && square.holds(tiles[end])) {
-                        take(end++);
-                    }
-                }
-                out.value = share > 0 ? out.value * (tiles[k].share(part) / share) : Real(0);
-                return out;
-            }
-
-            LightStart start_of(const Part& part, const Tile& tile, std::uint64_t round, std::size_t k) const {
+            LightStart start_of(const Part& part, const LineTile& tile, std::uint64_t round, std::size_t k) const {
                 const Vec2 place{uniform(part, round, k, DRAW_PLACE_U), uniform(part, round, k, DRAW_PLACE_V)};
                 const Vec2 turn{uniform(part, round, k, DRAW_TURN_U), uniform(part, round, k, DRAW_TURN_V)};
                 const UnifiedCell& cell = world_.cell(part.source);
@@ -674,14 +530,14 @@ namespace bolt::gaze {
                     emitted_line(cell, part.source, (*part.emit)(0, 1, tile.place.at(place), tile.turn.at(turn)));
                 start.key = key;
                 start.keeps_home = !start.extent;
-                start.weight = tile.share(part) * start.weight;
+                start.weight = tile.share() * start.weight;
                 return start;
             }
 
             // The lines of the tiles, whose light is to count by `weights`: each(k, line) by the thread that followed
             // it, with its whole light.
             template <typename Each>
-            void follow(const Part& part, const std::vector<Tile>& tiles, const std::vector<Real>& weights,
+            void follow(const Part& part, const std::vector<LineTile>& tiles, const std::vector<Real>& weights,
                         std::uint64_t round, NarrowLight* out, const Each& each) const {
                 std::vector<Colour> emitted(tiles.size());
                 std::vector<long> segments(tiles.size());
@@ -707,6 +563,8 @@ namespace bolt::gaze {
             const MetCellOf& met_;
             const GazeCounts& counts_;
             const WantedFaces& wanted_;
+            // What one line may bring of the light that the measurement gets from all of them.
+            const Real most_share_;
         };
 
     }  // namespace

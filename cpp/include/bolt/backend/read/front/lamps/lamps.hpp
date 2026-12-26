@@ -77,7 +77,8 @@ namespace bolt::front {
         bool has_broad() const { return has_broad_; }
         // Per unit weight, the event's whole continuous response toward a place light arrives from, its narrow lobes'
         // with it, times the irradiance there for a strength of one (ArrivalPlace::spread).
-        Colour response(const Event& e, const ArrivalPlace& place) const;
+        // `lobes`: with that of the narrow lobes' lines.
+        Colour response(const Event& e, const ArrivalPlace& place, bool lobes = true) const;
         // Per unit weight, through the sharp slots of the event: the light of the sources no line can hit.
         // `brought`: the sources whose light by the event's lobes is not wanted (TurnedPairs::has_bare).
         Colour through_slots(const Event& e, ReadStats& stats, const TurnedPairs* brought = nullptr) const;
@@ -120,8 +121,12 @@ namespace bolt::front {
         bool shared(int cell) const;
 
     private:
+        // Whether the event takes the source of that cell from its map. One whose group's lists speak of the source
+        // never does: it is asked by connections, on an edge by more of them. So what a tile finds decides how many
+        // connections there are and never which of two computations gives the light.
+        bool by_map(const Event& e, int cell) const;
         // Whether the event may stand on the edge of the shadow in the light of that source, by its group's trial. It
-        // then asks the source by `part_draws` connections, though there be a map of it.
+        // then asks the source by `part_draws` connections.
         static bool at_edge(const Event& e, int cell);
         // The source `k` of the connector at a camera line's event, but for its map. `least`: that many draws at least.
         Colour one_source(const Event& e, std::size_t k, ReadStats& stats, bool& random, bool broad,

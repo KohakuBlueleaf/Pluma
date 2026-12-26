@@ -80,6 +80,7 @@ namespace bolt {
         LobeBoundFn lobe_bound_of() const;
         // The handle of a line that starts on a piece's surface (event_place.hpp), for the formula kind's tables.
         EventStartFn event_start() const;
+        EventAtFn event_at() const;
 
         int piece_count() const;
         int emitter_count() const;

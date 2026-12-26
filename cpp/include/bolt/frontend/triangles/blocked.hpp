@@ -14,6 +14,8 @@ namespace bolt {
     // By face of `region`: the cross-section of the closed meshes by the face's plane
     // (blocked_set), in the face's (s, t), within the face's polygon.
     std::vector<ConvexSet> blocked_sets(const MeshIndex& meshes, const Region& region);
+    // The same of every region, their faces on all threads.
+    std::vector<std::vector<ConvexSet>> blocked_sets(const MeshIndex& meshes, const std::vector<Region>& regions);
     // The same from the scene's triangles.
     std::vector<ConvexSet> blocked_sets(const Scene& scene, const Region& region);
 

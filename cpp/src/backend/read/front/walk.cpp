@@ -106,7 +106,7 @@ namespace bolt::front {
             }
             // A cell whose light is not solved may never have made what it writes a row from: it is asked for its lines
             // alone.
-            line.rows = known(i);
+            line.rows = asks_rows_ && known(i);
             const auto row_first = static_cast<std::uint32_t>(out_.weights.size());
             if (question_ != nullptr) {
                 question_->chart = -1;

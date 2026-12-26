@@ -7,7 +7,8 @@
 // thousand times as large makes the same claims. (e) Of more lamps than a list holds a few draws have the mean of a
 // connection to every one, and so have those of an event that knows nothing, chosen among candidates. (f) In a closed
 // room whose walls all send radiance L each point of them takes albedo x L,
-// with no line.
+// with no line. (g) A lamp that has maps is asked by connections all the same where a group speaks of it, whatever its trial
+// found, and read from the maps by an event in no group.
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -17,6 +18,7 @@
 
 #include "bolt/backend/carry/carrier.hpp"
 #include "bolt/backend/carry/source_index.hpp"
+#include "bolt/backend/lamp/lamp_side.hpp"
 #include "bolt/backend/read/front/lamps/known_lamps.hpp"
 #include "bolt/backend/read/front/lamps/lamps.hpp"
 #include "bolt/backend/read/reader.hpp"
@@ -253,6 +255,62 @@ namespace {
         return claims;
     }
 
+    // The lamp has maps too.
+    void beside_maps() {
+        auto scene = std::make_shared<Scene>();
+        scene->name = "floor, board and lamp";
+        scene->materials.resize(3);
+        scene->materials[0].rho = {ALBEDO, ALBEDO, ALBEDO};
+        scene->materials[2].rho = {0, 0, 0};
+        scene->materials[2].emitted = {EMITTED, EMITTED, EMITTED};
+        region(scene.get(), "floor", {-2, -0.1, -2}, {2, 0.1, 2});
+        region(scene.get(), "board", {-4, 0.9, -4}, {0, 1.1, 4});
+        region(scene.get(), "lamp", {-1, 1.9, -1}, {1, 2.1, 1});
+        quad(scene.get(), {-2, 0, -2}, {0, 0, 4}, {4, 0, 0}, 0);
+        quad(scene.get(), {-4, 1, -4}, {4, 0, 0}, {0, 0, 8}, 1);
+        quad(scene.get(), {-HALF_LAMP, 2, -HALF_LAMP}, {2 * HALF_LAMP, 0, 0}, {0, 0, 2 * HALF_LAMP}, 2);
+        World world(scene);
+        for (int j = 0; j < SIDE; ++j) {
+            for (int i = 0; i < SIDE; ++i) {
+                world.add(0, {Real(-1.5) + 3 * (i + Real(0.5)) / SIDE, 0.05, Real(-1.5) + 3 * (j + Real(0.5)) / SIDE}, {0, -1, 0});
+            }
+        }
+        const SourceIndex index(*world.carrier);
+        ReadOptions options;
+        options.arrival = ArrivalMode::MAP;
+        options.g_direct = 1;
+        options.lamp_draws = DRAWS;
+        front::KnownLamps known(*world.carrier, &index, TILE, DRAWS, 0, 0, true, front::GroupTrials{options.part_draws, true, 0});
+        known.learn(world.landings, SIDE, 1, SIDE * SIDE, nullptr);
+        std::vector<SourceCarrier> of(static_cast<std::size_t>(world.carrier->count()), SourceCarrier::FIELD);
+        const auto made = read_light_maps(*world.carrier, PieceScale{0.01, 4}, LampCounts{}, of, {}, nullptr);
+        std::vector<ReadLightMap> given;
+        for (const LampSide::LightMap& m : made) {
+            given.push_back({m.cell, &m.map});
+        }
+        const LightMaps maps(*world.carrier, given), none(*world.carrier, {});
+        front::LampIndex lamps;
+        lamps.index = &index;
+        const front::Lamps with(*world.carrier, maps, options, &lamps), without(*world.carrier, none, options, &lamps);
+        ReadStats grouped, alone, plain;
+        Real apart = 0;
+        long part = 0;
+        const std::vector<front::Landed>& events = world.landings[0].events;
+        for (std::size_t k = 0; k < events.size(); k += 7) {
+            const front::Landed& at = events[k];
+            apart = std::max(apart, std::fabs(light_of(with, at, at.group, &grouped, 4).mean - light_of(without, at, at.group, &plain, 4).mean));
+            light_of(with, at, nullptr, &alone, 4);
+            part += at.group->rest.empty() ? 0 : 1;
+        }
+        char text[200];
+        std::snprintf(text, sizeof text, "%zu maps; %ld events in part", given.size(), part);
+        hold("the case", !given.empty() && part > 0, text);
+        std::snprintf(text, sizeof text, "%.3g apart, %ld look-ups", double(apart), long(grouped.arrival_map));
+        hold("events in a group: the light of the connections, and no map", apart == 0 && grouped.arrival_map == 0, text);
+        std::snprintf(text, sizeof text, "%ld look-ups, %ld lines", long(alone.arrival_map), alone.connections);
+        hold("events in none: by the maps", alone.arrival_map > 0 && alone.connections == 0, text);
+    }
+
     // More lamps than a list holds, over the same board: few draws by the groups against a connection to every lamp.
     void many_lamps() {
         constexpr int ROW = 10, FEW = 6;
@@ -388,6 +446,8 @@ int main() {
     std::printf("a floor of Lambert's law, a thousand times as large\n");
     const Claims large = floor_and_board(0, 1000);
     hold("the same claims", one.whole == large.whole && one.hidden == large.hidden && one.part == large.part, "");
+    std::printf("a lamp that has maps\n");
+    beside_maps();
     std::printf("many lamps\n");
     many_lamps();
     std::printf("a furnace\n");

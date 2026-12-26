@@ -201,6 +201,9 @@ namespace bolt {
         // there, of light or of radiance. Set only on a side the cell holds by direction squares, whose unknowns do not
         // keep where light came from, and that has a response with a density; -1 on any other.
         int patch = -1;
+        // Of the places that the cell's first private set says where they lie (PrivateSet::places) the one the event
+        // lies on, of any kind; -1: the cell does not say.
+        int place = -1;
         // The area of the cell's patch the event lies on, of any kind (0: the cell has none, or does not say).
         Real patch_area = 0.0;
         // This clean first event (its handle, its visibility and its row) does not depend on the line's key: asked
@@ -261,22 +264,15 @@ namespace bolt {
         Visibility visibility;
         int flight_chart = -1;
         int patch = -1;
+        int place = -1;
         Real patch_area = 0.0;
         bool diffuse_row = false, directional_row = false, front_side_only = false;
         Answer::Fine fine;
 
         static RepeatedEvent of(const Answer& a) {
-            return {a.distance,
-                    a.point,
-                    a.handle,
-                    a.visibility,
-                    a.flight_chart,
-                    a.patch,
-                    a.patch_area,
-                    a.flight_diffuse_row,
-                    a.flight_directional_row,
-                    a.front_side_only,
-                    a.fine};
+            return {a.distance,        a.point, a.handle,     a.visibility,         a.flight_chart,
+                    a.patch,           a.place, a.patch_area, a.flight_diffuse_row, a.flight_directional_row,
+                    a.front_side_only, a.fine};
         }
         Answer answer() const {
             Answer a;
@@ -287,6 +283,7 @@ namespace bolt {
             a.visibility = visibility;
             a.flight_chart = flight_chart;
             a.patch = patch;
+            a.place = place;
             a.patch_area = patch_area;
             a.flight_diffuse_row = diffuse_row;
             a.flight_directional_row = directional_row;

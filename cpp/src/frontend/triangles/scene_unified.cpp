@@ -67,6 +67,7 @@ namespace bolt {
         for (const Texture& t : scene->textures) {
             texture_numbers.push_back(texture_number(t));
         }
+        std::vector<std::vector<ConvexSet>> blocked = blocked_sets(meshes, scene->regions);
         UnifiedScene out;
         for (std::size_t c = 0; c < scene->regions.size(); ++c) {
             const Region& r = scene->regions[c];
@@ -76,13 +77,13 @@ namespace bolt {
             const std::string refusal = kind.formula ? formula_refusal(*scene, own.cells[c], medium_of[c])
                                                      : "the line-built kind was asked for";
             // The formula kind adds the medium itself (9.5): its triangle cell is the surfaces only.
-            const TriangleRegion region(scene, static_cast<int>(c), own.cells[c], cell_n, cell_K,
-                                        blocked_sets(meshes, r), tolerance, texture_numbers,
-                                        refusal.empty() ? nullptr : medium_of[c], body_sections(*scene, meshes, r));
+            const TriangleRegion region(scene, static_cast<int>(c), own.cells[c], cell_n, cell_K, std::move(blocked[c]),
+                                        tolerance, texture_numbers, refusal.empty() ? nullptr : medium_of[c],
+                                        body_sections(*scene, meshes, r));
             if (refusal.empty()) {
                 out.cells.push_back(formula_cell(region.unified_cell(), scene, own.cells[c], kind.lattice, medium_of[c],
                                                  r.name, region.lobe_of(), region.event_place(), region.event_start(),
-                                                 region.lobe_kernel_of(), region.lobe_kernels_of()));
+                                                 region.event_at(), region.lobe_kernel_of(), region.lobe_kernels_of()));
                 out.kinds.push_back(medium_of[c] ? "formula (with its medium)" : "formula");
             } else {
                 out.cells.push_back(region.unified_cell());

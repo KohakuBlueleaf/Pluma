@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "bolt/backend/carry/carrier.hpp"
+#include "bolt/unified/scale_tree.hpp"
 
 namespace bolt {
 
@@ -26,6 +27,10 @@ namespace bolt {
     class SourceIndex {
     public:
         explicit SourceIndex(const Carrier& carrier);
+        // Of what stands of a world with a tree, whose cells and nodes are `cells`. The index has the shape of that
+        // tree, whatever is open: a node with lamps inside has one place in it, a source where the node is closed and
+        // the branch of what it holds where it is open, with the same bound (docs/gaze.md 13).
+        SourceIndex(const Carrier& carrier, const std::vector<const UnifiedCell*>& cells, const ScaleTree& tree);
 
         // Each counts the boxes tested. A face is a point x, its reach and its normal n; n = 0: it takes light from
         // every side.
@@ -37,17 +42,22 @@ namespace bolt {
         // Whether the cell is one of them.
         bool holds(int cell) const { return node_of_.count(cell) > 0; }
         std::size_t lamps() const { return node_of_.size(); }
+        // Where the source with extent stands among the others, in the order of the tree; -1: it is none.
+        int place(int cell) const {
+            const auto found = node_of_.find(cell);
+            return found == node_of_.end() ? -1 : found->second;
+        }
         // The bound of the source of that cell there, and the probability with which `draw` gives it.
         SourceDrawn chance(Vec3 x, Real reach, Vec3 n, int cell, long* tested) const;
         // The bound of a source with extent, by one test.
         Real bound_of_lamp(Vec3 x, Real reach, Vec3 n, int cell) const;
-        // The same of a cell that need not be in an index.
-        using LampBound = std::function<Real(Vec3 x, Real reach, Vec3 n)>;
-        static LampBound bound_of(const UnifiedCell& cell);
+        // The same of the place of a node with lamps inside, whether it stands, is open or lies in another.
+        Real bound_of_place(Vec3 x, Real reach, Vec3 n, int node) const;
         SourceDrawn chance_of_lamp(Vec3 x, Real reach, Vec3 n, int cell, long* tested) const;
         long near(Vec3 lo, Vec3 hi, Vec3 n, Real span, std::vector<SourceItem>* sources) const;
         // The tree of the sources with extent, by branch: its box, and its two branches or, for one source, its cell.
-        // The root is -1 where there is none.
+        // The branch of an open node that holds one thing with light has the left one alone. The root is -1 where there
+        // is none.
         struct Branch {
             Vec3 lo{}, hi{};
             int left = -1, right = -1, cell = -1;
@@ -75,6 +85,10 @@ namespace bolt {
         struct Emitters {
             Vec3 lo{}, hi{}, axis{};
             Real cone_cosine = -1, power = 0, radiance = 0;
+            // The box of what shines of itself: of a node the lamps inside. And of the power what may come from
+            // anywhere in [lo, hi], sent on by what else is in a node.
+            Vec3 lamp_lo{}, lamp_hi{};
+            Real sent_on = 0;
             SourceItem source;
             int left = -1, right = -1;
         };
@@ -85,8 +99,13 @@ namespace bolt {
             std::vector<int> parent;
         };
         static Emitters joined(const Emitters& a, const Emitters& b);
-        static int build(std::vector<Emitters>& leaves, int begin, int end, Tree* tree);
+        // A tree over the leaves, cut at the middle of their number; `place` puts one into it.
+        using Place = std::function<int(const Emitters& leaf)>;
+        static int build(std::vector<Emitters>& leaves, int begin, int end, const Place& place, Tree* tree);
+        // The tree of the lamps, by the world's own.
+        void build_lamps(const Carrier& carrier, const std::vector<const UnifiedCell*>& cells, const ScaleTree& tree);
         static Real bound(const Emitters& e, Vec3 x, Real reach, Vec3 n);
+        static Real cosine_from(Vec3 lo, Vec3 hi, Vec3 x, Real reach, Vec3 n, Real* distance);
         static Emitters emitters_of(const UnifiedCell& cell, int c);
         // Whether a branch is near the box [lo, hi], or may hold one that is (`near`); `sine`: of the half angle it
         // spans.
@@ -103,6 +122,8 @@ namespace bolt {
         Tree lamps_, narrow_;
         // By cell: its node in the tree of the lamps.
         std::unordered_map<int, int> node_of_;
+        // By node of the world with lamps inside, its place.
+        std::unordered_map<int, Emitters> places_;
         // The sky and its bound; the sources without extent that light everything (a direction).
         std::vector<SourceDrawn> skies_;
         std::vector<int> sky_cells_;

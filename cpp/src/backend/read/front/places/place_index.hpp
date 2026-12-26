@@ -196,26 +196,4 @@ namespace bolt::front {
         std::vector<int> roots_;
     };
 
-    // The places that stand so far, in trees that grow: a new one is joined with those that are no larger.
-    class Bounds {
-    public:
-        void add(std::vector<BoundTree::Item> items) {
-            while (!trees_.empty() && trees_.back().size() <= items.size()) {
-                const std::vector<BoundTree::Item>& last = trees_.back().items();
-                items.insert(items.end(), last.begin(), last.end());
-                trees_.pop_back();
-            }
-            if (!items.empty()) {
-                trees_.emplace_back(std::move(items));
-            }
-        }
-        Real bound(Vec3 x, Vec3 n, Real facing, Real most) const {
-            return std::accumulate(trees_.begin(), trees_.end(), most,
-                                   [&](Real m, const BoundTree& t) { return t.bound(x, n, facing, m); });
-        }
-
-    private:
-        std::vector<BoundTree> trees_;
-    };
-
 }  // namespace bolt::front

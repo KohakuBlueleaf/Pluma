@@ -159,7 +159,7 @@ int main() {
             FormulaCounts counts;
             counts.l_p = counts.l_d = side;
             counts.loss_rounds = rounds;
-            return detail::closed_tau(cu, *scene, cu.placement.origin, set, pieces, entries, counts, nullptr, nullptr);
+            return detail::closed_tau(cu, *scene, set, pieces, entries, counts, nullptr, nullptr);
         };
         const detail::ClosedTau open = made(1, 0), closed = made(1, FormulaCounts{}.loss_rounds);
         ++cells;

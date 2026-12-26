@@ -36,7 +36,7 @@ bolt_check(backend/read lobe_lines bolt_backend_read bolt_backend_gaze bolt_back
 bolt_check(backend/read lamps_both_sides bolt_backend_read bolt_backend_carry bolt_backend_pencil bolt_frontend_triangles
            bolt_scene)
 
-bolt_check(backend/read known_lamps bolt_backend_read bolt_backend_carry bolt_backend_pencil bolt_frontend_triangles
+bolt_check(backend/read known_lamps bolt_backend_read bolt_backend_carry bolt_backend_pencil bolt_backend_lamp bolt_frontend_triangles
            bolt_scene)
 
 bolt_check(backend/read mirrored_lamps bolt_backend_read bolt_backend_carry bolt_backend_pencil bolt_frontend_triangles
@@ -80,3 +80,6 @@ bolt_property(backend/read/properties unknown_cells bolt_backend_read bolt_backe
                bolt_backend_solve bolt_backend_lamp bolt_backend_carry bolt_backend_assembly bolt_frontend_triangles
                bolt_frontend_handmade bolt_scene bolt_io)
 bolt_check(backend/read pixel_area bolt_backend_read bolt_frontend_group bolt_frontend_handmade)
+
+# The roots in the loop over patches set no error number and no flag: it goes eight at a time.
+set_source_files_properties(${CMAKE_CURRENT_LIST_DIR}/front/places/lit_patches.cpp PROPERTIES COMPILE_OPTIONS "-fno-math-errno;-fno-trapping-math")

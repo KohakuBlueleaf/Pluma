@@ -4,13 +4,13 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <functional>
 #include <string>
 #include <vector>
 
 #include "bolt/backend/read/front/lamps/open_sky.hpp"
 #include "bolt/backend/carry/camera.hpp"
 #include "bolt/backend/read/front/light.hpp"
+#include "bolt/backend/read/front/places/lit_patches.hpp"
 #include "bolt/backend/read/front/record.hpp"
 #include "bolt/backend/read/front/scattered.hpp"
 
@@ -52,22 +52,6 @@ namespace bolt::front {
         std::size_t bytes() const { return events.size() * sizeof(At); }
     };
 
-    // The pieces of the cells' faces that a place may name, brightest first, by what the solve says of them.
-    struct NamedPieces {
-        struct Piece {
-            int cell = -1, piece = -1;
-            // The largest channel of the scattered radiance that leaves it, over its directions.
-            Real brightest = 0;
-        };
-        std::vector<Piece> pieces;
-        // The largest channel of the radiance of piece k toward a point, by the square that holds the direction from
-        // its middle; negative where the point is not before its face.
-        std::function<Real(std::size_t k, Vec3 x)> toward;
-        // The directions from x to n points of piece k, evenly by solid angle in a pattern turned by `turn` (three
-        // numbers of [0, 1)), and that solid angle.
-        std::function<Real(std::size_t k, Vec3 x, int n, Vec3 turn, std::vector<Vec3>* directions)> join;
-    };
-
     // Of a line of a look: the way to its first event, or infinity, and the share of its weight that goes on from
     // there.
     struct LookTurn {
@@ -76,16 +60,15 @@ namespace bolt::front {
         Colour sky{};
     };
 
-    // An end of a line of a look that nothing had turned: the line, the steps of the record that say what it brings
-    // from there on (the row that is read there, and what the event's lines that go on met), and the piece it entered
-    // the cell by.
+    // Where a line of a look came to a broad event with nothing in its way that turned it: the cell, its place there
+    // (Answer::place; -1: it came to none), the point and the surface's normal, in the world.
     struct LookEnd {
-        std::uint32_t line = 0, first = 0, last = 0;
-        int cell = -1, piece = -1;
+        int cell = -1, place = -1;
+        Vec3 point{}, normal{};
     };
 
     struct PlaceCounts {
-        // A place looks along side x side directions.
+        // A place has side x side lines: half look along the directions of a lattice, half go to patches with light.
         int side = 0;
         // Into how many parts the lattice falls of which a place of the fine levels takes one: 1, 2 or 4.
         int cosets = 0;
@@ -93,10 +76,9 @@ namespace bolt::front {
         Real reach = 0, facing = 0;
         // It is read this many pixels far at the least, however near its surroundings are.
         Real least_pixels = 0;
-        // The step in percent of a place's mean that a direction may print before its piece is named, and the lines
-        // of a place to all its named pieces together.
-        Real named = 0;
-        int named_lines = 0;
+        // The most, in percent, that one direction of the lattice may stand for in what an event takes: where its
+        // response has a narrower lobe the event asks for the sky itself.
+        Real direction_share = 0;
         // Which shift of the lattice, one for the whole picture.
         int shift = 0;
         // Whether a cell that says a response by functions of the cosine (RayPart::by_cosine) is taken at its word.
@@ -104,27 +86,26 @@ namespace bolt::front {
     };
 
     struct PlaceReport {
-        long events = 0, places = 0, lost = 0, lines = 0, segments = 0, links = 0, responses = 0;
+        long events = 0, places = 0, lines = 0, segments = 0, links = 0, responses = 0;
         // The places of the fine levels that looked along all directions, for much is turned close by them.
         long whole = 0;
         // Those that bring the light of the sky.
         long under_sky = 0;
         // The events that read some places by functions of the cosine, and how many functions there are.
         long by_cosine = 0, functions = 0;
-        // The pieces joined, those too many, the places with some, and their lines.
-        long named = 0, unnamed = 0, naming = 0, named_lines = 0;
-        // The places made after the last level, for events that were left open, and the rounds of it; the places that
+        // The patches with light, the lines sent to them, and those that came to the very point.
+        long patches = 0, sent = 0, reached = 0;
+        // The places that
         // look along a part of the directions; the events behind a turn, and of those that no place covers
         // the ones that take the scattered light by patch, their own lines, or neither, for the record has no answer.
-        long again = 0, rounds = 0, fine = 0, turned_events = 0, by_patch = 0, by_lines = 0, unread = 0;
+        long fine = 0, turned_events = 0, by_patch = 0, by_lines = 0, unread = 0;
         std::size_t bytes = 0;
-        // What each part took: whether the events are covered, the first look of the candidates, the choice among them,
-        // the rest of the looks, the bound, the index, the named pieces, and the events that read the places.
+        // What each part took: the line of every event, their means, whether the events are covered, the choice of the
+        // places, their looks, the patches weighed and the lines to them, what the events ask
+        // of the places (the sky, the sums over the cosine), and the events that read them.
         struct Seconds {
-            Real open = 0, first = 0, choose = 0, rest = 0, bound = 0, index = 0, name = 0, read = 0;
+            Real ways = 0, mean = 0, open = 0, choose = 0, look = 0, weigh = 0, sent = 0, ready = 0, read = 0;
         } seconds;
-        // How often some places looked out together.
-        long turns = 0;
         // By level, from the coarsest, and of later repetitions: the places made.
         std::vector<long> by_level;
         std::string text() const;
@@ -135,7 +116,7 @@ namespace bolt::front {
     // event into the records. `open` and `records` are by block. `made`: filled with the places as (pixel, x, y, z,
     // radius, fine), or null.
     PlaceReport light_by_places(const World& world, const Light& light, const Carrier& cells, const CarryCamera& camera,
-                                const PlaceCounts& counts, const NamedPieces& bright, const Scattered& scattered,
+                                const PlaceCounts& counts, const LitPatches& patches, const Scattered& scattered,
                                 const std::vector<OpenPlaces>& open, std::vector<Record>* records, ReadStats* stats,
                                 std::vector<Real>* made);
 

@@ -80,6 +80,11 @@ Each of these is a refusal the code makes where it is met.
   count something twice or the sum lacks a path is open.
 - **The shared reflectance tables.** The metallic-roughness law's budgets are read from tables shared by all
   materials, with nodes at `cos = (i/47)^2` and `roughness = (j/47)^2`, interpolated. Against a fine quadrature of the law's own integral (`breport=1 bfine=512` on `coat_ball`, `mat_metal`, `blog_phen_metal`, `mat_plastic`, run for this page) a lobe's budget differs by up to 2.1e-3 absolute (a ratio of 0.9997 to 1.0026). This is a stated limit of the first version; it is not refined.
+- **The texture of a side with a law.** A patch that reflects evenly takes its reflectance from points of its own; one whose
+  response depends on the direction (a varnish, a gloss) still takes its base colour where the lines meet it, so with
+  one line a side a coarse texture is met at few places: the polished floor of `reading_room` reflects 2.3 % less
+  and the ground of `arcade` 2.5 % less than with four lines a side. The law is linear in the base colour, so its two
+  parts could be summed apart and the patch's own mean put in at the end, for twice the sums at every arrival; that is not built.
 - **Under a coat.** The base's budgets under a clear coat are capped where the tables' interpolation passes the law's
   bound: the interpolation put the sum of the coat's lobe and the base's budgets above 1 by up to 4e-5 where the base
   albedo is 1 (a white metal under a full coat at a grazing arrival), so the base's budgets are scaled to the room the
@@ -102,6 +107,14 @@ Each of these is a refusal the code makes where it is met.
 - **Sources as rays.** `sources=rays` (the comparison setting, every source carried as rays) does not finish on
   `big_lamp` within 2400 s (from a record), and on `slit` it ends out of memory at the lamp end under a
   25 GB limit (from a record).
+- **The edge of a surface that lies in a cell's face.** A line of the tables that starts exactly on such an edge, or on
+  the border of the piece of the face that the surface is cut by, is given to the surface or to the opening beside it by
+  the rounding of a half-open test, and the cell's own answer to the same line can say the other. Given to the other owner
+  these lines move the light of the picture by at most 5e-5 of itself (`workshop` and `reading_room` at 480 x 270).
+- **Slivers of a cell's face.** Where rounding leaves a sliver between the polygons that a face is cut into, it gets an
+  entry point of its own although it weighs nothing: 14 % of the entry points of `workshop` and 8 % of those of
+  `reading_room` weigh under 1e-4 of the largest of their entry. Their lines cost .5 and 1 % of the first frame's wall
+  clock time (2 % of the processors' seconds); without them the light of the picture moves by 3e-5 of itself. They stay.
 - **Single precision.** Single precision is the type of use: a program runs in it with no option and no numerics file, and the
   thresholds that guard rounding are formulas of the type's epsilon (`cpp/src/core/numerics.cpp`; `cpp/configs/numerics_fp32.txt`
   is them as a file). Every sum of the algorithm is single too; a long one, or one whose terms differ widely in size, keeps its
@@ -123,6 +136,9 @@ The read takes one solution and makes a picture of it; what the solution does no
   dark over a whole surface; the calibration by the lines corrects the mean over a node, and a soft shadow narrower than
   a node stays missing (the wall beside the vases of `arcade`). Where the complement is joined across patches it smooths a
   contact shadow too: the floor under the sofa of `reading_room` is too light at its edge.
+- **A dark strip beside a cut.** Light that crosses a cut between two cells is handed over by piece of the face, even over the piece, so what a ledge
+  just below the cut sends up the pillar on it arrives spread out: in the court of Sponza a strip of .14 m on a shaded pillar has a third of its scattered
+  light at n 8 and two thirds at n 32. The calibration does not mend it, for it corrects the mean over a node, and that is nearly right there.
 - **Clear glass at one line a side.** The table that a cell of the formula kind states for its first events loses light
   behind clear glass with one line a side (`lp`, `ld`): a pane that takes nothing gives out .990 of what arrives at n 4,
   K 4, .982 at n 8, K 4, .959 at n 4, K 8, and .973 where it is thick. With two lines a side it is .9999 or more in all
@@ -145,22 +161,32 @@ The read takes one solution and makes a picture of it; what the solution does no
 ## The gaze
 
 - **Whole areas flicker when the camera moves.** Every frame is solved from nothing, so its error is drawn anew. In an arcade of
-  the scene Sponza lit by six lanterns, a camera that goes 2.2 mm a frame changes the error of areas wider than some 12 pixels by .27 to
-  .42 levels of 255 (root mean square) with Quill, up to 4 levels in one place, and by .20 to .25 with Flight. Two causes are known.
-  Quill chooses its places anew from the grid of the pixels; and in the solve the number of connections from a face to the
-  lamps, the lamp and the piece that each of them takes follow the demand, so that one connection more gives nearly all of them another lamp. With the
-  places kept and the connections held fixed .05 to .07 levels are left with Quill. Flight has a rest whose cause is not known.
-- **Quill and what is small and bright.** What is smaller than one of its directions stands for and is not named is printed on
-  the surface as a faint spot or streak. In `reading_room` a row of bright dashes stands along the edge of the ceiling. Where a patch is lit by the
+  the scene Sponza lit by six lanterns, a camera that goes 2.2 mm a frame changes the error of areas wider than some 12 pixels by .085
+  levels of 255 with Quill (root mean square, the mean of 23 steps), .9 levels at the most in one place, and by .19 with Flight, 2.7 at the most. What is left with
+  Quill comes from its places, which are chosen anew from the grid of the pixels, and from the solve, where the number of connections from a face to the
+  lamps, the lamp and the piece that each of them takes follow the demand, so that one connection more gives nearly all of them another lamp. Flight's
+  comes nearly all from its calibration: a node of a surface is corrected by the lines of the pixels that see it, so other pixels give the whole
+  node another correction. Without it .07 to .12 are left, but the error of the picture itself is more than twice as large.
+  Correcting the nodes at fixed points of the surfaces instead, by 128 lines a node's box, was tried and is not built: in the arcade a step of 2.2 mm
+  then moves the areas by .08 to .16 in place of .20 to .24. But in rooms where the light changes strongly within a node the picture gets worse (`reading_room`
+  1.6 levels in place of 1.2, `workshop` 1.5 in place of 1.3), and the error scatters twice as much from draw to draw.
+- **Quill behind a board with holes.** A surface seen through small holes is .91 as bright as it should be (`workshop`, eight frames).
+- **Dim corners are too dark**, in the same arcade by 9 to 16 % with Quill and 9 to 21 % with Flight, the same in every frame, so what they miss is missing in the solve. The
+  cause is not known.
+- **The sky through a narrow slit** is met by few lines, and the floor that it lights is strewn with white dots (the sun's arcade of Sponza, below the
+  gap over the curtains; both readers). To aim at the very point where a line came through halves them, but makes the floors behind wide openings grainier; it is not built.
+- **Quill and what is small and bright.** Half of a place's lines go to patches with light. What is smaller than one of the others stands for and is seen by a turn
+  only (in a mirror, through glass), or is mostly hidden, is printed on the surface as a faint spot or streak. Where a patch is lit by the
   sun in part, a place close to it reads the mean of the whole patch, so the shaded thing beside it comes out too bright (a vault
   behind a sunlit curtain 2.3 times).
+- **Quill weighs every patch with light for every place.** The time grows with places times patches of the solve: 16,000 places and 88,000 patches
+  take .12 s on 56 threads, so 1 million patches would take some 1.4 s a frame. Nothing is built for that.
 - **A little too dark where light comes by reflection alone.** `arcade` by Quill has .973 of the light of the reference, `reading_room` .993,
   `hall` .995, `workshop` .999 and `blog_spheres` 1.000 (one frame each). Two causes are known and not mended: the solve's direction squares spread
   the light a little at every cell that it crosses, and the mean reflectance of a textured patch is taken at the few points
   where the builder's lines meet it (the floor of `reading_room` reflects 2.3 % too little so).
-- **`apart=rule`.** In the court of Sponza it ends with an error, "the waves of demand did not end"; with `privateblocks=0` it ends as it
-  should. In small closed scenes it can wash out a shadow (`blog_bleed`: the error of blocks of pixels is .059 in place of .028), which `price=0.1`
-  mends. In `hall` it costs 8 to 11 % more processors' time and brings nothing. It is off by default.
+- **`apart=rule`.** In small closed scenes it can wash out a shadow (`blog_bleed`: the error of blocks of pixels is .059 in place of .028), which `price=0.1`
+  mends. Where nothing is worth merging it costs more and brings nothing: a later frame of `hall` and of its street takes 4 to 5 % longer. It is off by default.
 - **The first frame of a scene** makes the matrices of the objects that it meets, and takes 1.4 to 1.9 times a later one in the
   five rooms.
 

@@ -46,6 +46,7 @@ namespace bolt {
             multiple,
             cube_root,
             smallest_normal,
+            quarter_range,
             plane_distance,
             face_distance,
             parallel_normals,
@@ -176,6 +177,8 @@ namespace bolt {
                     return e.value * std::cbrt(eps / eps64);
                 case Single::smallest_normal:
                     return std::numeric_limits<float>::min();
+                case Single::quarter_range:
+                    return std::ldexp(Real(1), std::numeric_limits<float>::max_exponent / 4);
                 case Single::plane_distance:
                     return plane_distance_bound(eps);
                 case Single::face_distance:
@@ -319,6 +322,9 @@ namespace bolt {
             // the lengths of two cells by 2 eps W; as much again for a point that was placed through a turn (two
             // products and two sums more). Measured in a hall of 24 m: .4 eps W.
             {"moved_length", &Numerics::moved_length, 4 * std::pow(Real(2), Real(-52)), Single::multiple},
+            // 2^256, and 2^32 in single precision: a power of two, a quarter of the type's largest exponent.
+            {"balance_factor_range", &Numerics::balance_factor_range,
+             std::ldexp(Real(1), std::numeric_limits<Real>::max_exponent / 4), Single::quarter_range},
             {"carry_pass_straight", &Numerics::carry_pass_straight, 1e-12, Single::root},
             {"channel_pad", &Numerics::channel_pad, 1e-9, Single::same},
             {"check_carry_ledger", &Numerics::check_carry_ledger, 1e-9, Single::root},
@@ -364,6 +370,7 @@ namespace bolt {
             {"unfound_points", &Numerics::unfound_points, 1.0, Single::same},
             {"unfound_near", &Numerics::unfound_near, 0.25, Single::same},
             {"place_turn", &Numerics::place_turn, 1e-3, Single::same},
+            {"place_reached", &Numerics::place_reached, 1e-3, Single::same},
         };
 
         Numerics& in_force() {

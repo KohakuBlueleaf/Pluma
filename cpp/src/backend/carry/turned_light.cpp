@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <iterator>
 #include <limits>
 #include <optional>
 #include <stdexcept>
@@ -20,7 +21,7 @@ namespace bolt {
         using carry_detail::Thread;
         using front::Way;
 
-        constexpr std::uint64_t PURPOSE_LINE = 3500;
+        constexpr std::uint64_t PURPOSE_LINE = 3500, PURPOSE_LOBE = 3501, PURPOSE_GOES_ON = 3502;
         // The tiles of a sheet one thread takes at a time.
         constexpr std::size_t RUN = 4;
         // A tile's light is laid evenly between its corners where the area it is spread over changes by no more than
@@ -36,6 +37,9 @@ namespace bolt {
         constexpr Real BESIDE = 0.25;
         // A tile wider than this part of what its sheet spans, a side, is divided though no corner of it met the cell.
         constexpr Real SEEN = 0.25;
+        // A line that goes on behind a second lobe stands for no more than this part of its sheet: with a fourth,
+        // single lines are seen as strokes on a wall.
+        constexpr Real GOES_ON = Real(1) / 16;
         // The width, in tiles, that the light of a line alone is laid with where no lines beside it come its way (what
         // is round it is not known, and wide it is a faint error and no spot); and how many times as wide at the most
         // it is along a surface it slants to.
@@ -118,6 +122,10 @@ namespace bolt {
                 int level = 0;
                 std::vector<Turn> way;
                 Way by = Way::STRAIGHT;
+                // By more than one lobe: `connected_part` of all but the last, and where the light came to that one
+                // from.
+                Colour part{1, 1, 1};
+                Vec3 from{};
                 // As they left the last event of the way.
                 std::array<Corner, 4> corners;
                 // The tile's own line, drawn in it, which decides whether its light comes this way.
@@ -131,7 +139,27 @@ namespace bolt {
             };
 
             // Whether it is this sheet that brings the light of the beam's way.
-            bool wanted(const Beam& b) const { return b.by == (sheet_->lobe ? Way::ONE_LOBE : Way::SHARP); }
+            bool wanted(const Beam& b) const {
+                return b.by == (sheet_->lobe ? Way::ONE_LOBE : Way::SHARP) || goes_on_by_lobes(b.by);
+            }
+            // What came by lobes from a source without extent goes on by the next event's lobe, however many there are.
+            bool goes_on_by_lobes(Way by) const { return sheet_->lobe && bare() && front::by_lobes(by); }
+            // How many lobes a way went by, and the line that the sheet takes of the next.
+            static int lobes_on(const std::vector<Turn>& way) {
+                return static_cast<int>(
+                    std::count_if(way.begin(), way.end(), [](const Turn& turn) { return turn.lobes > 0; }));
+            }
+            UnfoundSheet::LobeLine lobe_line(int before) const {
+                UnfoundSheet::LobeLine out = *sheet_->lobe;
+                if (before > 0) {
+                    const auto number = [&](std::uint64_t n) {
+                        return keyed_uniform(sheet_->key, static_cast<std::uint64_t>(before), n, PURPOSE_LOBE);
+                    };
+                    out.share = number(0);
+                    out.numbers = {number(1), number(2)};
+                }
+                return out;
+            }
 
             // To its next event, and whether that answers to light with a density.
             void go(Thread& t, const Colour* enters) {
@@ -156,23 +184,22 @@ namespace bolt {
             std::vector<int> lobes_of(const Thread& t) const;
             // The sheet is of a source without extent.
             bool bare() const { return !(length(sheet_->part[0]) > 0); }
-            // For such a sheet, whether the event has a response that is no line from here: from the other end it may
-            // be one. It is sent on by the slot after the last (RayPart::line).
+            // For a sheet by a lobe, whether the event has a response that is no line from here: from the other end it
+            // may be one. It is sent on by the slot after the last (RayPart::line).
             bool has_wide(const Thread& t) const {
-                return sheet_->lobe && bare() && cell(t.cell).rays.line &&
+                return sheet_->lobe && cell(t.cell).rays.line &&
                        largest(cell(t.cell).rays.line(t.answer.handle, t.answer.lines, {0.5, 0.5}).weight) > 0;
             }
-            // Of the light by a lobe that landed: the part that a line from there would connect to a source without
-            // extent. The rest of the lobe is wide as seen from there, and in the row of its cell. (Which it is, is
+            // Of the light by a lobe that landed: the part that a line from there would find of the source, or connect
+            // to it. The rest of the lobe is wide as seen from there, and in the row of its cell. (Which it is, is
             // told by where one looks from; the event's own line is asked, so that no light has two owners or none.)
             Colour connected_part(const Thread& line, const Beam& b);
             // After the event by one of its slots; of a lobe's, of which there are `lobes`, by the numbers of the
             // sheet, or by those of `line`.
-            bool goes(const Thread& t, int slot, int lobes, Thread* next) const {
-                return goes(t, slot, lobes, sheet_->lobe, next);
+            bool goes(const Thread& t, const Turn& turn, int before, Thread* next) const {
+                return goes(t, turn, turn.lobes > 0 ? lobe_line(before) : UnfoundSheet::LobeLine{}, next);
             }
-            bool goes(const Thread& t, int slot, int lobes, const std::optional<UnfoundSheet::LobeLine>& line,
-                      Thread* next) const;
+            bool goes(const Thread& t, const Turn& turn, const UnfoundSheet::LobeLine& line, Thread* next) const;
             // A line of the sheet sent a way; none where it goes another.
             Corner sent(Vec2 at, std::uint64_t key, const std::vector<Turn>& way);
             // The tile's own line, drawn in it, sent the beam's way.
@@ -185,7 +212,7 @@ namespace bolt {
             // False: it has no width there that can be told from none.
             bool lay_between(const std::array<LightAt, 4>& at, const Thread& line, const Beam& b, bool together,
                              Colour flux) {
-                if (sheet_->lobe && bare()) {
+                if (sheet_->lobe) {
                     flux = flux * connected_part(line, b);
                     if (!(largest(flux) > 0)) {
                         return true;
@@ -193,6 +220,7 @@ namespace bolt {
                 }
                 TurnedBeam beam;
                 beam.cell = at[0].cell;
+                beam.goes_on = goes_on_by_lobes(b.by);
                 for (std::size_t k = 0; k < 4; ++k) {
                     beam.at[k] = at[k].point;
                     beam.along[k] = at[k].direction;
@@ -258,7 +286,7 @@ namespace bolt {
                 ++done.singles;
                 const Real half = Real(0.5) * APART * std::sqrt(across(b.tile)) *
                                   (sheet_->far ? Real(1) : length(t.at_point - t.place.from));
-                const Colour sent = power(b) * (sheet_->lobe && bare() ? connected_part(t, b) : Colour{1, 1, 1}),
+                const Colour sent = power(b) * (sheet_->lobe ? connected_part(t, b) : Colour{1, 1, 1}),
                              flux = sent * t.weight;
                 if (!(largest(flux) > 0)) {
                     return;
@@ -277,6 +305,7 @@ namespace bolt {
                 const Vec3 a = (half / slant) * u, c = half * v;
                 TurnedBeam beam;
                 beam.cell = t.cell;
+                beam.goes_on = goes_on_by_lobes(b.by);
                 beam.flux = flux;
                 beam.alone = true;
                 beam.along = {t.direction, t.direction, t.direction, t.direction};
@@ -310,7 +339,20 @@ namespace bolt {
             void alone(Thread t, const Beam& b);
             // The slots of an event that go on, the sharp ones or the one of a lobe that the sheet takes: each(the turn
             // but for its kind, the line after it, the way it has come then from `by`).
-            template <typename Each> void slots(const Thread& t, Way by, const Each& each) const;
+            template <typename Each> void slots(const Thread& t, const Beam& b, const Each& each) const;
+            // A tile is made small for the outline of its first landings; behind the second lobe there is none left. So
+            // of tiles that are less than the part GOES_ON of what the sheet spans so many go on that each stands for
+            // that much. `on` has just taken that lobe.
+            bool goes_on_for_others(const Beam& before, Beam* on) const {
+                if (before.by != Way::ONE_LOBE || on->by != Way::LOBES) {
+                    return true;
+                }
+                const UnfoundSheet::Cell &from = sheet_->cells.front(), &to = sheet_->cells.back(), &tile = before.tile;
+                const Real part = (tile.a1 - tile.a0) * (tile.b1 - tile.b0) / ((to.a1 - from.a0) * (to.b1 - from.b0)),
+                           chance = std::min(part / GOES_ON, Real(1));
+                on->gain /= chance;
+                return chance >= 1 || keyed_uniform(before.key, 0, 0, PURPOSE_GOES_ON) < chance;
+            }
             // One draw for all tiles of a sheet: a faint branch has fewer sheets, and each is whole.
             bool goes_on(Real weight, Beam* b) const;
 
@@ -333,6 +375,7 @@ namespace bolt {
         }
 
         Walk::Corner Walk::sent_from(Thread t, const std::vector<Turn>& way) {
+            int before = 0;
             for (const Turn& turn : way) {
                 go(t, nullptr);
                 if (!(kind_of(t) == turn.at) || t.begun != sheet_->turned_by) {
@@ -340,8 +383,9 @@ namespace bolt {
                 }
                 if (turn.slot >= 0) {
                     Thread next;
-                    goes(t, turn.slot, turn.lobes, &next);
+                    goes(t, turn, before, &next);
                     t = next;
+                    before += turn.lobes > 0 ? 1 : 0;
                 }
             }
             return t;
@@ -362,21 +406,24 @@ namespace bolt {
             return least > 0 ? most <= EVEN * least : most < 0 && -least <= EVEN * -most;
         }
 
-        template <typename Each> void Walk::slots(const Thread& t, Way by, const Each& each) const {
+        template <typename Each> void Walk::slots(const Thread& t, const Beam& b, const Each& each) const {
+            const Way by = b.by;
+            const int before = lobes_on(b.way);
             if (sheet_->lobe) {
-                const std::vector<int> lobes = by == Way::STRAIGHT ? lobes_of(t) : std::vector<int>{};
+                const bool goes_on = by == Way::STRAIGHT || goes_on_by_lobes(by);
+                const std::vector<int> lobes = goes_on ? lobes_of(t) : std::vector<int>{};
                 if (!lobes.empty()) {
                     const auto all = static_cast<int>(lobes.size());
-                    const int k = std::min(all - 1, static_cast<int>(sheet_->lobe->share * static_cast<Real>(all)));
+                    const int k = std::min(all - 1, static_cast<int>(lobe_line(before).share * static_cast<Real>(all)));
                     const Turn turn{{}, lobes[static_cast<std::size_t>(k)], all};
                     Thread next;
-                    goes(t, turn.slot, all, &next);
+                    goes(t, turn, before, &next);
                     each(turn, next, front::after(by, front::Turn::LOBE));
                 }
-                if (by == Way::STRAIGHT && has_wide(t)) {
+                if (goes_on && has_wide(t)) {
                     const Turn turn{{}, t.answer.lines, 1};
                     Thread next;
-                    goes(t, turn.slot, 1, &next);
+                    goes(t, turn, before, &next);
                     each(turn, next, front::after(by, front::Turn::LOBE));
                 }
                 return;
@@ -387,7 +434,7 @@ namespace bolt {
                 const front::Turn turn = turns_.at(cell(t.cell), t.cell, t.answer, slot, way.direction);
                 if (turn != front::Turn::LOBE) {
                     Thread next;
-                    const bool turned = goes(t, slot, 0, &next);
+                    const bool turned = goes(t, Turn{{}, slot, 0}, before, &next);
                     each(Turn{{}, slot, 0}, next, turned ? front::after(by, turn) : by);
                 }
             }
@@ -404,15 +451,18 @@ namespace bolt {
             return out;
         }
 
-        bool Walk::goes(const Thread& t, int slot, int lobes, const std::optional<UnfoundSheet::LobeLine>& line,
-                        Thread* next) const {
-            if (lobes == 0) {
-                return after(t, slot, t.key, false, 1.0, next);
+        bool Walk::goes(const Thread& t, const Turn& turn, const UnfoundSheet::LobeLine& line, Thread* next) const {
+            if (turn.lobes == 0) {
+                return after(t, turn.slot, t.key, false, 1.0, next);
             }
             // The same line of the lobe for every line of the sheet, so that its tiles lie beside each other.
             Thread from = t;
-            from.answer.handle.shift = line->numbers;
-            return after(from, slot, sheet_->key, true, static_cast<Real>(lobes), next, &line->numbers);
+            from.answer.handle.shift = line.numbers;
+            const bool turned =
+                after(from, turn.slot, sheet_->key, true, static_cast<Real>(turn.lobes), next, &line.numbers);
+            // (What a line back finds is what the lobe beside the source makes of its light.)
+            next->glint = t.glint > 0 ? t.glint : next->glint;
+            return turned;
         }
 
         bool Walk::goes_on(Real weight, Beam* b) const {
@@ -547,17 +597,17 @@ namespace bolt {
             back.key = line.key;
             ++done.lines;
             next_event(back, nullptr);
-            const bool same = back.met == Thread::Met::EVENT && back.cell == sheet_->turned_by;
+            const Turn& last = b.way.back();
+            const bool same = back.met == Thread::Met::EVENT && back.cell == last.at.cell;
             if (!same) {
                 // (By rounding, beside an edge: as it is from the source's side.)
-                const bool narrow =
-                    !b.way.empty() && b.way.front().slot < b.way.front().at.slots + b.way.front().at.lattice;
-                return narrow ? Colour{1, 1, 1} : Colour{};
+                return last.slot < last.at.slots + last.at.lattice ? b.part : Colour{};
             }
             const UnifiedCell& c = cell(back.cell);
             const UnfoundSheet::Corner from = sheet_->corner(b.drawn.x, b.drawn.y);
-            const Toward to = sheet_->far ? Toward{false, c.placement.to_local_direction(Real(-1) * from.direction)}
-                                          : Toward{true, c.placement.to_local(from.point)};
+            const Toward to = b.by == Way::LOBES ? Toward{true, c.placement.to_local(b.from)}
+                              : sheet_->far ? Toward{false, c.placement.to_local_direction(Real(-1) * from.direction)}
+                                            : Toward{true, c.placement.to_local(from.point)};
             Colour lines{}, wide = c.rays.kernel ? c.rays.kernel(back.answer.handle, to).value : Colour{};
             for (int slot = 0; c.rays.line_kernel && slot < back.answer.lines; ++slot) {
                 if (const auto of = c.rays.line_kernel(back.answer.handle, slot, to)) {
@@ -565,15 +615,19 @@ namespace bolt {
                 }
             }
             const auto part = [](Real l, Real w) { return l > 0 ? l / (l + w) : Real(0); };
-            return {part(lines.x, wide.x), part(lines.y, wide.y), part(lines.z, wide.z)};
+            return Colour{part(lines.x, wide.x), part(lines.y, wide.y), part(lines.z, wide.z)} * b.part;
         }
 
         Real Walk::another_line(const Thread& line, const Beam& b) {
             if (!sheet_->lobe || b.way.empty()) {
                 return 0;
             }
-            Turn turn = b.way.front();
-            Corner c = sent(b.drawn, b.key, {});
+            // (Of its last lobe.)
+            Turn turn = b.way.back();
+            Corner c = sent(b.drawn, b.key, {b.way.begin(), std::prev(b.way.end())});
+            if (!c) {
+                return 0;
+            }
             go(*c, nullptr);
             std::vector<int> lobes = kind_of(*c) == turn.at ? lobes_of(*c) : std::vector<int>{};
             if (turn.slot >= c->answer.lines && kind_of(*c) == turn.at) {
@@ -583,17 +637,18 @@ namespace bolt {
                 return 0;
             }
             // Half of all on from the sheet's own.
-            const Real share = sheet_->lobe->share + Real(0.5), of = share < 1 ? share : share - 1;
+            UnfoundSheet::LobeLine other = lobe_line(lobes_on(b.way) - 1);
+            const Real share = other.share + Real(0.5), of = share < 1 ? share : share - 1;
             const std::size_t k = static_cast<std::size_t>(of * static_cast<Real>(lobes.size()));
             // (A lobe that is one line for each pair of numbers: other numbers.)
-            UnfoundSheet::LobeLine other = *sheet_->lobe;
-            if (bare() && lobes.size() == 1) {
+            if ((bare() || turn.slot >= c->answer.lines) && lobes.size() == 1) {
                 other.numbers = {other.numbers.x < Real(0.5) ? other.numbers.x + Real(0.5)
                                                              : other.numbers.x - Real(0.5),
                                  other.numbers.y};
             }
             Thread next;
-            goes(*c, lobes[std::min(k, lobes.size() - 1)], turn.lobes, other, &next);
+            turn.slot = lobes[std::min(k, lobes.size() - 1)];
+            goes(*c, turn, other, &next);
             const Vec3 from = next.point, toward = next.direction;
             go(next, nullptr);
             if (kind_of(next) == kind_of(line)) {
@@ -665,11 +720,18 @@ namespace bolt {
             if (b.lands) {
                 return;
             }
-            slots(t, b.by, [&](Turn turn, const Thread& after, Way by) {
+            slots(t, b, [&](Turn turn, const Thread& after, Way by) {
                 Beam on = b;
                 turn.at = kind_of(t);
                 on.way.push_back(turn);
                 on.by = by;
+                if (by == Way::LOBES) {
+                    if (!goes_on_for_others(b, &on)) {
+                        return;
+                    }
+                    on.part = connected_part(t, b);
+                    on.from = t.place.from;
+                }
                 if (goes_on(largest(after.weight), &on)) {
                     Thread line = after;
                     const Colour enters = power(on);
@@ -768,19 +830,34 @@ namespace bolt {
             if (b.lands) {
                 return;
             }
-            slots(first, b.by, [&](Turn turn, const Thread& to, Way by) {
+            slots(first, b, [&](Turn turn, const Thread& to, Way by) {
                 Beam on = b;
                 on.by = by;
+                if (by == Way::LOBES) {
+                    if (!b.line || !goes_on_for_others(b, &on)) {
+                        return;
+                    }
+                    on.part = connected_part(*b.line, b);
+                    on.from = b.line->place.from;
+                }
                 turn.at = kind;
                 on.way.push_back(turn);
                 if (!goes_on(largest(to.weight), &on)) {
                     return;
                 }
+                if (by == Way::LOBES && b.by == Way::ONE_LOBE && b.level > 0) {
+                    Thread line;
+                    goes(*b.line, turn, lobes_on(b.way), &line);
+                    const Colour enters = power(on);
+                    go(line, &enters);
+                    alone(line, on);
+                    return;
+                }
                 for (std::size_t k = 0; k < 4; ++k) {
-                    goes(*b.corners[k], turn.slot, turn.lobes, &*on.corners[k]);
+                    goes(*b.corners[k], turn, lobes_on(b.way), &*on.corners[k]);
                 }
                 if (b.line) {
-                    goes(*b.line, turn.slot, turn.lobes, &*on.line);
+                    goes(*b.line, turn, lobes_on(b.way), &*on.line);
                 }
                 follow(std::move(on));
             });

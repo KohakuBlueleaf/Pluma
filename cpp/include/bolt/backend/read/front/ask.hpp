@@ -106,11 +106,13 @@ namespace bolt::front {
         std::shared_ptr<const LookLines> look_lines(const OpenPlaces::At& from, const std::vector<Vec3>& directions,
                                                     const std::vector<int>& numbers) const;
         // Some of them, from `begin` to `end`, are followed: one line of `record` each, which holds what they read of
-        // the solved light behind a broad event and nothing else. `near`: for each 1 over the way to it is added.
-        // `ends`: those of the lines that nothing turned. `turned`: of each its first turn; may be null.
+        // the solved light behind a broad event and nothing else.
+        // `ends`: of each where it came to. `turned`: of each its first turn; may be null.
         void look_out(const LookLines& lines, std::size_t begin, std::size_t end, Record& record,
-                      std::vector<LookEnd>* ends, std::vector<Real>* near, std::vector<LookTurn>* turned,
-                      ReadStats& stats) const;
+                      std::vector<LookEnd>* ends, std::vector<LookTurn>* turned, ReadStats& stats) const;
+        // The line of an event along `direction` for its way alone, which asks no light: 1 over the way to where it is
+        // turned or ends, by the weight that does. `number` as in `look_lines`.
+        Real nearness(const OpenPlaces::At& from, Vec3 direction, int number, ReadStats& stats) const;
         // Repetition `rep` of the line of key `line`, whose first kept an event: served without landing again.
         // `sky`: what is proven of the sky for its first event, or null.
         void serve_again(const KeptEvent& kept, std::uint64_t line, int rep, const SkyEvent* sky, Record& record,
@@ -126,6 +128,7 @@ namespace bolt::front {
         class FlightService;
         class QuillService;
         class PlaceLook;
+        class WayLook;
         void serve_flight(const Landing& landing, std::size_t line, Record& record, ReadStats& stats, OpenSky* later,
                           KeptEvent* keep, const KeptEvent* kept) const;
         // Whether the cell has a record of the scattered light.

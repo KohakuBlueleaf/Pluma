@@ -479,8 +479,9 @@ namespace bolt::front {
             w_.lamps_.at_camera_event(e, at.sky.present() ? &at.sky : nullptr, st_, random_, later_ == nullptr, fixed_);
         light(at.weight * lamps, Part::CARRIED);
         leave_sky(e, at.weight, true, Part::CARRIED);
+        // (What a lobe here sends to one before it of the sources without extent the event before is not given.)
+        light(at.weight * w_.lamps_.through_slots(e, st_), Part::CARRIED);
         const TurnedPairs* brought = w_.in_.lamps_turn && at.after_lobe ? w_.in_.pairs : nullptr;
-        light(at.weight * w_.lamps_.through_slots(e, st_, brought), Part::CARRIED);
         if (w_.lamps_.has_sky() && at.answer.handle.lattice > 0 && cell(at.cell).rays.kernel) {
             Lobes lobes{static_cast<std::uint32_t>(&at - landing_.events.data()), -1, false};
             if (later_ != nullptr) {
@@ -552,7 +553,8 @@ namespace bolt::front {
             }
         } else {
             for (const TurnedBeams::Light& l : under_) {
-                sum = sum + l.irradiance * w_.lamps_.response(e, ArrivalPlace{l.toward, true, false, {}, {}});
+                sum =
+                    sum + l.irradiance * w_.lamps_.response(e, ArrivalPlace{l.toward, true, false, {}, {}}, !l.goes_on);
             }
         }
         light(at.weight * sum);
@@ -569,7 +571,7 @@ namespace bolt::front {
         if (written == 0) {
             later_light(p, e);
         }
-        light(p.weight * w_.lamps_.through_slots(e, st_, brought_by_lobe(p)));
+        light(p.weight * through_slots(p, e));
         branch(p, line, a, e);
         if (written > 0) {
             row(p.cell, row_first, written, Row::Kind::EVENT, a.point);

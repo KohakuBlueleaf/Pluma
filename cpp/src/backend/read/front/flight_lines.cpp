@@ -198,7 +198,7 @@ namespace bolt::front {
         const Event e{p.cell, a, cell(p.cell).placement.to_world(a.point), stream_, sample_, p.key};
         own_light(p, a, Part::NONE);
         const std::size_t written = out_.weights.size() - row_first;
-        light(p.weight * w_.lamps_.through_slots(e, st_, brought_by_lobe(p)));
+        light(p.weight * through_slots(p, e));
         branch(p, line, a, e);
         if (written > 0) {
             row(p.cell, row_first, written, Row::Kind::EVENT, a.point);

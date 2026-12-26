@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <limits>
 #include <map>
 #include <stdexcept>
 
@@ -14,6 +13,7 @@
 #include "bolt/geometry/polygon.hpp"
 #include "../in_parallel.hpp"
 #include "seen_polygon.hpp"
+#include "../../read/line_keys.hpp"
 
 namespace bolt::gaze {
 
@@ -23,7 +23,8 @@ namespace bolt::gaze {
             DRAW_TRIANGLE = 1,
             DRAW_PLACE_U,
             DRAW_PLACE_V,
-            DRAW_SOURCE,
+            DRAW_SHIFT_SOURCE,  // of a face: where its sequence of sources begins, and that of its pieces
+            DRAW_SHIFT_PIECE,
             DRAW_LAMP_SIDE,
             DRAW_LAMP_TRIANGLE,
             DRAW_LAMP_U,
@@ -60,14 +61,6 @@ namespace bolt::gaze {
             std::vector<int> parts_;
             std::vector<Real> up_to_;
         };
-
-        // The fraction of k times the golden ratio, from a start given by its bits: in whole numbers, for the product
-        // has no fraction left in a Real where k is large.
-        Real golden_fraction(std::uint64_t k, std::uint64_t start) {
-            constexpr std::uint64_t GOLDEN = 0x9e3779b97f4a7c15ULL;
-            constexpr int DIGITS = std::numeric_limits<Real>::digits;
-            return std::ldexp(static_cast<Real>((k * GOLDEN + start) >> (64 - DIGITS)), -DIGITS);
-        }
 
         // The flux one connection found, on the in-entry that holds its point and direction.
         struct Connected {
@@ -169,8 +162,8 @@ namespace bolt::gaze {
             Real reach = 0;
             Frame outward;  // world
             Shares pieces;
-            // The lamps that the face sees and that connections can bring to it, by bound and by the demand
-            // of the pieces they are not near to; and by lamp the whole probability of a draw, by either half.
+            // The lamps that the face sees and that connections can bring to it, by bound and by the area
+            // of the pieces they are not near to; and by lamp its share of their half of the draws.
             Shares seen;
             std::map<int, Real> chance;
         };
@@ -191,35 +184,35 @@ namespace bolt::gaze {
             for (const Vec2& st : g.polygon) {
                 from.reach = std::max(from.reach, length(cell.placement.to_world(g.point(st)) - from.centre));
             }
-            // Half by demand and half by area: the demand is what a few beams found, and a piece that they
-            // hardly met must not leave its light to one draw.
-            Real demand = 0, all = 0;
+            // Pieces and lamps by what they are to each other, never by the demand: it moves with the camera, and
+            // would move draws from lamp to lamp with it.
             const auto area_of = [&](const LitPiece& piece) {
                 return from.asset->entries.pieces[static_cast<std::size_t>(piece.piece)].area;
             };
-            for (const LitPiece& piece : lit.pieces) {
-                demand += piece.demand;
-                all += area_of(piece);
-            }
             for (std::size_t k = 0; k < lit.pieces.size(); ++k) {
-                from.pieces.add(static_cast<int>(k), lit.pieces[k].demand / demand + area_of(lit.pieces[k]) / all);
+                from.pieces.add(static_cast<int>(k), area_of(lit.pieces[k]));
             }
-            std::map<int, Real> shares;
+            // In the order of the index: where a node opens, its lamps come in its place, and a number that chose
+            // another lamp chooses it still.
+            std::vector<std::pair<int, int>> seen;
             for (const int lamp : lit.seen) {
-                Real demand = 0;
+                seen.push_back({world.source_index().place(lamp), lamp});
+            }
+            std::sort(seen.begin(), seen.end());
+            for (const auto& [place, lamp] : seen) {
+                Real open = 0;
                 for (const LitPiece& piece : lit.pieces) {
-                    demand += lit.asked && piece.near.count(lamp) > 0 ? Real(0) : piece.demand;
+                    open += lit.asked && piece.near.count(lamp) > 0 ? Real(0) : area_of(piece);
                 }
                 const World::SourceDrawn at = world.chance_of(from.centre, from.reach, from.outward.m, lamp);
-                const Real share = demand * at.bound;
+                const Real share = open * at.bound;
                 if (lamp != lit.face.cell && share > 0) {
                     from.seen.add(lamp, share);
-                    from.chance[lamp] = at.probability;
-                    shares[lamp] = share;
+                    from.chance[lamp] = share;
                 }
             }
             for (auto& [lamp, chance] : from.chance) {
-                chance = (chance + shares[lamp] / from.seen.whole()) / 2;
+                chance /= from.seen.whole();
             }
             return from;
         }
@@ -237,14 +230,29 @@ namespace bolt::gaze {
                 }
             }
 
-            // The k-th of `draws` draws of a face.
+            // The k-th of `draws` draws of a face: the same draw whatever `draws` is, which only divides it.
             Connected draw(const From& from, std::uint64_t face, long k, long draws) const {
                 const std::uint64_t key = mix64(face) ^ static_cast<std::uint64_t>(k);
                 const auto number = [&](Draw what) { return keyed_uniform(stream_, STREAM_CONNECTIONS, key, what); };
                 Connected out;
-                const Real in_order = (static_cast<Real>(k) + number(DRAW_SOURCE)) / static_cast<Real>(draws);
+                // Source and piece by two numbers of a sequence every beginning of which is even: more draws of a
+                // face are added after those it had.
+                const auto shift = [&](Draw what) {
+                    return keyed_uniform(stream_, STREAM_CONNECTIONS, mix64(face), what);
+                };
+                const Vec2 place =
+                    line_keys::lattice_point(static_cast<int>(k), {shift(DRAW_SHIFT_SOURCE), shift(DRAW_SHIFT_PIECE)});
+                // The place first, for the index chooses by it.
+                Real of_piece = 0;
+                const LitPiece& lit = from.lit->pieces[static_cast<std::size_t>(from.pieces.at(place.y, &of_piece))];
+                const int p = lit.piece;
+                const UnifiedCell& cell = world_.cell(from.lit->face.cell);
+                const EntryPiece& piece = from.asset->entries.pieces[static_cast<std::size_t>(p)];
+                const FaceGeometry& g = cell.geometry.faces[static_cast<std::size_t>(piece.face)];
+                const Vec2 st = point_of(piece, number(DRAW_TRIANGLE), {number(DRAW_PLACE_U), number(DRAW_PLACE_V)});
+                const Vec3 x = cell.placement.to_world(g.point(st));
                 Real probability = 0;
-                const int lamp = draw_lamp(from, in_order, &probability);
+                const int lamp = draw_lamp(from, x, place.x, &probability);
                 if (lamp < 0) {
                     return out;
                 }
@@ -260,19 +268,6 @@ namespace bolt::gaze {
                 out.by_lines = seen && world_.asset(lamp).emits_by_lines;
                 out.source = lamp;
                 out.sky = sky;
-                // The sources by a regular lattice of the draws; the pieces by the additive recurrence of the
-                // golden ratio, which spreads any stretch of the draws evenly, from one offset a face.
-                const Real place = golden_fraction(static_cast<std::uint64_t>(k),
-                                                   mix64(mix64(face) ^ mix64(stream_ ^ STREAM_CONNECTIONS)));
-                Real of_piece = 0;
-                const LitPiece& lit = from.lit->pieces[static_cast<std::size_t>(from.pieces.at(place, &of_piece))];
-                const int p = lit.piece;
-                const UnifiedCell& cell = world_.cell(from.lit->face.cell);
-                const EntryPiece& piece = from.asset->entries.pieces[static_cast<std::size_t>(p)];
-                const FaceGeometry& g = cell.geometry.faces[static_cast<std::size_t>(piece.face)];
-                const Vec2 st = point_of(piece, number(DRAW_TRIANGLE), {number(DRAW_PLACE_U), number(DRAW_PLACE_V)});
-                const Vec3 x = cell.placement.to_world(g.point(st));
-
                 Way way = sky    ? to_sky(source, x, from.outward, number)
                           : seen ? to_pieces(source, lamp, from, x, number)
                                  : to_faces(source, from, x, number);
@@ -336,23 +331,24 @@ namespace bolt::gaze {
             };
 
             // Half of the draws go to the lamps the face sees, half to the index, which can draw every lamp but
-            // knows nothing of walls (docs/gaze.md 7). `probability`: of the lamp, by either way; -1: none.
-            int draw_lamp(const From& from, Real u, Real* probability) const {
+            // knows nothing of walls (docs/gaze.md 7), by its bounds at the place x of the draw. `probability`: of the
+            // lamp there, by either way; -1: none.
+            int draw_lamp(const From& from, Vec3 x, Real u, Real* probability) const {
                 const Real half = from.seen.whole() > 0 ? Real(0.5) : Real(0);
-                int lamp = -1;
+                World::SourceDrawn drawn;
                 if (u < half) {
-                    lamp = from.seen.at(u / half, probability);
+                    Real share = 0;
+                    drawn = world_.chance_of(x, 0, from.outward.m, from.seen.at(u / half, &share));
                 } else {
-                    World::SourceDrawn drawn;
                     const Real rest = std::min<Real>((u - half) / (1 - half), 1);
-                    if (!world_.draw_source(from.centre, from.reach, from.outward.m, rest, &drawn)) {
+                    if (!world_.draw_source(x, 0, from.outward.m, rest, &drawn)) {
                         return -1;
                     }
-                    lamp = drawn.source.cell;
-                    *probability = (1 - half) * drawn.probability;
                 }
+                const int lamp = drawn.source.cell;
                 const auto seen = from.chance.find(lamp);
-                *probability = seen != from.chance.end() ? seen->second : *probability;
+                *probability =
+                    (seen != from.chance.end() ? half * seen->second : Real(0)) + (1 - half) * drawn.probability;
                 return *probability > 0 ? lamp : -1;
             }
 

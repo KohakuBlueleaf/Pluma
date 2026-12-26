@@ -10,6 +10,7 @@
 #include <map>
 #include <mutex>
 #include <numeric>
+#include <optional>
 
 #include "bolt/core/for_all.hpp"
 #include "bolt/core/numerics.hpp"
@@ -18,6 +19,7 @@
 #include "bolt/core/squares.hpp"
 #include "bolt/scene/base_colour.hpp"
 #include "bolt/unified/build_field.hpp"
+#include "formula_matter.hpp"
 #include "fragment_sweep.hpp"
 
 namespace bolt {
@@ -754,7 +756,7 @@ namespace bolt {
             }
 
             // The geometry of a formula cell from its pieces and entries alone (see PatchShape).
-            std::shared_ptr<const PatchShape> build_shape(const Scene&, const std::vector<Piece>& pieces,
+            std::shared_ptr<const PatchShape> build_shape(const Scene& scene, const std::vector<Piece>& pieces,
                                                           const CellGeometry& geometry, const CellEntries& entries,
                                                           bool with_boxes, long& probes) {
                 auto shape = std::make_shared<PatchShape>();
@@ -1285,9 +1287,7 @@ namespace bolt {
                 // regular sample of the region (4 points a lattice cell along each axis) whose
                 // points inside a closed solid (opaque or transmitting: it displaces the medium) are left out, each box
                 // with its volume (the sample's count of its points times the volume one stands for), centroid and the
-                // disc that holds its samples. A point is inside a closed solid when the first surface of a closed mesh
-                // a ray from it meets, in any of six fixed directions, is met from behind (the inside of a closed mesh)
-                // and in none it is met from the front.
+                // disc that holds its samples (formula_matter.hpp: which points a solid holds).
                 S.first_box = static_cast<int>(S.patches.size());
                 if (with_boxes) {
                     Vec3 lo = geometry.faces[0].point(geometry.faces[0].polygon[0]), hi = lo;
@@ -1304,42 +1304,9 @@ namespace bolt {
                     }
                     const int N = std::min(64, std::max(8, 4 * grid));
                     const Vec3 h{(hi.x - lo.x) / N, (hi.y - lo.y) / N, (hi.z - lo.z) / N};
-                    std::vector<std::array<Vec3, 3>> triangles;
-                    std::vector<int> plane, matter;
-                    for (std::size_t j = 0; j < pieces.size(); ++j) {
-                        triangles.push_back(pieces[j].p);
-                        plane.push_back(pieces[j].plane);
-                        // A closed solid (a mesh) displaces the region's medium, an opaque one and one
-                        // that transmits alike: the medium of the region is not inside it.
-                        if (pieces[j].face < 0 && pieces[j].mesh >= 0) {
-                            matter.push_back(static_cast<int>(j));
-                        }
-                    }
-                    const TriangleTree tree(triangles, plane, matter);
-                    const Vec3 ahead[3] = {{1.0, 0.41421356237309503, 0.2360679774997897},
-                                           {0.2360679774997897, 1.0, 0.41421356237309503},
-                                           {0.41421356237309503, 0.2360679774997897, 1.0}};
-                    const auto in_matter = [&](Vec3 x) {
-                        if (matter.empty()) {
-                            return false;
-                        }
-                        bool behind = false;
-                        for (const Vec3& a : ahead) {
-                            for (const Real sign : {Real(1.0), Real(-1.0)}) {
-                                const Vec3 d = sign * a;
-                                Real t = std::numeric_limits<Real>::infinity();
-                                ++probes;
-                                const int j = tree.nearest(x, d, -1, &t);
-                                if (j >= 0) {
-                                    if (dot(d, pieces[static_cast<std::size_t>(j)].frame.m) < 0.0) {
-                                        return false;
-                                    }
-                                    behind = true;
-                                }
-                            }
-                        }
-                        return behind;
-                    };
+                    // A closed solid (a mesh) displaces the region's medium, an opaque one and one
+                    // that transmits alike: the medium of the region is not inside it.
+                    const Matter matter(scene, pieces);
                     struct Acc {
                         long count = 0;
                         Vec3 sum{};
@@ -1363,7 +1330,7 @@ namespace bolt {
                                 for (const FaceGeometry& f : geometry.faces) {
                                     inside = inside && dot(f.normal(), x - f.origin) <= 0.0;
                                 }
-                                if (!inside || in_matter(x)) {
+                                if (!inside || matter.holds(x)) {
                                     continue;
                                 }
                                 Acc& acc = cells[key_at(x)];
@@ -1373,6 +1340,7 @@ namespace bolt {
                             }
                         }
                     }
+                    probes += matter.probes();
                     const Real cell_volume = h.x * h.y * h.z;
                     const Real half_diagonal = 0.5 * length(h);
                     for (const auto& [key, acc] : cells) {
@@ -1569,6 +1537,45 @@ namespace bolt {
                 return cache;
             }
 
+            // The mean of the base colour over the open surface of a patch, at points of the patch's own, even over the
+            // area of its fragments, whatever lines come to it. A point that a solid stands on (a leg's foot in the
+            // middle of a floor's patch) sends nothing and is left out; a patch without an open point has the mean of
+            // all.
+            template <class Covered>
+            Colour own_albedo(const Scene& scene, const std::vector<Piece>& pieces, Vec3 world_origin,
+                              const std::vector<Fragment>& fragments, const Patch& patch, const Covered& covered) {
+                constexpr Real GOLDEN = 0.6180339887498949;
+                using formula_constants::OWN_POINTS;
+                const Real each = patch.area / static_cast<Real>(OWN_POINTS);
+                // The sums are of what differs from the first point's colour: a patch of one colour has it to the bit.
+                Colour first{}, open{}, all{};
+                int k = 0, opens = 0;
+                Real before = 0.0;
+                for (const int fi : patch.fragments) {
+                    const Fragment& f = fragments[static_cast<std::size_t>(fi)];
+                    const Piece& piece = pieces[static_cast<std::size_t>(f.piece)];
+                    const std::array<Vec3, 3>& triangle = scene.triangles[static_cast<std::size_t>(piece.triangle)].p;
+                    for (std::size_t j = 1; j + 1 < f.poly.size(); ++j) {
+                        const Real part = 0.5 * length(cross(f.poly[j] - f.poly[0], f.poly[j + 1] - f.poly[0]));
+                        for (; k < OWN_POINTS && (k + 0.5) * each < before + part; ++k) {
+                            const Real u = std::max<Real>(0.0, ((k + 0.5) * each - before) / part),
+                                       v = 0.5 + k * GOLDEN;
+                            const Vec3 x = triangle_map(f.poly[0], f.poly[j], f.poly[j + 1], u, v - std::floor(v));
+                            const Colour c =
+                                base_colour(scene, piece.triangle, barycentric(triangle, x + world_origin));
+                            first = k == 0 ? c : first;
+                            all = all + (c - first);
+                            if (!covered(x, piece)) {
+                                open = open + (c - first);
+                                ++opens;
+                            }
+                        }
+                        before += part;
+                    }
+                }
+                return first + (opens > 0 ? (1.0 / opens) * open : k > 0 ? (1.0 / k) * all : Colour{});
+            }
+
         }  // namespace
 
         PatchSet::PatchSet(const Scene& scene, const std::vector<Piece>& pieces, Vec3 world_origin,
@@ -1591,18 +1598,14 @@ namespace bolt {
                 medium_g_ = medium->g;
             }
 
-            // The patches' attributes: material, albedo (the area mean of the base colour at the
-            // fragments' centroids), emission, whether the response is uniform in direction.
+            // The patches' attributes: material, albedo, emission, whether the response is uniform in direction.
+            std::optional<Matter> matter;  // made where a texture asks which points are open
             for (int q = 0; q < shape_->first_box; ++q) {
                 Patch& p = patches_[static_cast<std::size_t>(q)];
-                Colour rho{};
                 p.uniform = true;
                 for (const int fi : p.fragments) {
-                    const Fragment& f = shape_->fragments[static_cast<std::size_t>(fi)];
-                    const Piece& pc = pieces[static_cast<std::size_t>(f.piece)];
-                    const Vec3 w = barycentric(scene.triangles[static_cast<std::size_t>(pc.triangle)].p,
-                                               f.centroid + world_origin);
-                    rho = rho + f.area * base_colour(scene, pc.triangle, w);
+                    const Piece& pc =
+                        pieces[static_cast<std::size_t>(shape_->fragments[static_cast<std::size_t>(fi)].piece)];
                     const Material& m = scene.materials[static_cast<std::size_t>(pc.material)];
                     p.uniform =
                         p.uniform && uniform_surface(scene, m, scene.triangles[static_cast<std::size_t>(pc.triangle)]);
@@ -1610,8 +1613,31 @@ namespace bolt {
                 p.material = pieces[static_cast<std::size_t>(
                                         shape_->fragments[static_cast<std::size_t>(p.fragments.front())].piece)]
                                  .material;
-                p.rho = (1.0 / p.area) * rho;
                 const Material& mat = scene.materials[static_cast<std::size_t>(p.material)];
+                p.rho = mat.rho;
+                if (p.uniform && mat.base_texture >= 0) {
+                    if (!matter) {
+                        matter.emplace(scene, pieces);
+                    }
+                    // Where nothing that stands on the patch ends within it, all of it is open or none, and the mean is
+                    // that of all its points.
+                    const Real gap = formula_constants::COVER_GAP * std::sqrt(p.area);
+                    Vec3 lo = shape_->fragments[static_cast<std::size_t>(p.fragments.front())].poly[0], hi = lo;
+                    for (const int fi : p.fragments) {
+                        for (const Vec3& v : shape_->fragments[static_cast<std::size_t>(fi)].poly) {
+                            lo = {std::min(lo.x, v.x), std::min(lo.y, v.y), std::min(lo.z, v.z)};
+                            hi = {std::max(hi.x, v.x), std::max(hi.y, v.y), std::max(hi.z, v.z)};
+                        }
+                    }
+                    const Vec3 aside{gap, gap, gap};
+                    const int of = shape_->fragments[static_cast<std::size_t>(p.fragments.front())].piece;
+                    const bool parted = matter->ends_within(lo - aside, hi + aside, of);
+                    p.rho =
+                        own_albedo(scene, pieces, world_origin, shape_->fragments, p, [&](Vec3 x, const Piece& piece) {
+                            return parted &&
+                                   matter->covers(x, static_cast<Real>(p.side) * piece.frame.m, piece.plane, gap);
+                        });
+                }
                 // The back emits where the triangle is two-sided and the back is this cell's: the condition of the
                 // emitters' lines (region_emitters.cpp).
                 const Piece& piece = pieces[static_cast<std::size_t>(
@@ -1625,6 +1651,7 @@ namespace bolt {
                                     !mat.opacity.partial() && !mat.coat.present() && !mat.normal.present() &&
                                     mat.base_texture < 0 && p.emitted.x == 0 && p.emitted.y == 0 && p.emitted.z == 0;
             }
+            shape_probes_ += matter ? matter->probes() : 0;
             // A box: its collisions' measure and its response are the medium's.
             for (std::size_t q = static_cast<std::size_t>(shape_->first_box); q < patches_.size(); ++q) {
                 Patch& box = patches_[q];

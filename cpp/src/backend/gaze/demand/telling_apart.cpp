@@ -105,7 +105,8 @@ namespace bolt::gaze {
             lamps.emplace(world, measurement);
             transport.lamp_nodes = [&] { return lamps->standing(); };
             transport.lamp_nodes_in = [&](int node) -> const std::vector<int>& { return lamps->inside(node); };
-            transport.seen_in_part = [&](int node) { return lamps->seen_in_part(node); };
+            transport.closed = [&](int node) { return lamps->closed(node); };
+            transport.saving_nothing = [&]() -> const std::vector<int>& { return lamps->saving_nothing(); };
         }
         Region region = waves_apart(transport, measurement, counts, stands_still);
         region.looks = looks;

@@ -13,6 +13,8 @@ namespace bolt::front {
         SHARP,
         // One lobe with a width and nothing else.
         ONE_LOBE,
+        // Two such lobes or more, one after another, and nothing else.
+        LOBES,
         // A lobe with a width in any other way.
         BROAD
     };
@@ -24,10 +26,18 @@ namespace bolt::front {
         if (turn == Turn::LOBE && way == Way::STRAIGHT) {
             return Way::ONE_LOBE;
         }
-        if (way == Way::ONE_LOBE || way == Way::BROAD || turn == Turn::LOBE) {
+        if (turn == Turn::LOBE && (way == Way::ONE_LOBE || way == Way::LOBES)) {
+            return Way::LOBES;
+        }
+        if (way == Way::ONE_LOBE || way == Way::LOBES || way == Way::BROAD || turn == Turn::LOBE) {
             return Way::BROAD;
         }
         return way == Way::STRAIGHT && turn == Turn::FLAT_MIRROR ? Way::ONE_FLAT_MIRROR : Way::SHARP;
+    }
+
+    // By lobes with a width and nothing else, however many.
+    inline bool by_lobes(Way way) {
+        return way == Way::ONE_LOBE || way == Way::LOBES;
     }
 
 }  // namespace bolt::front

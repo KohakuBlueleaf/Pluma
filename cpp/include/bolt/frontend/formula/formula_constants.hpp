@@ -32,10 +32,13 @@ namespace bolt {
         // the residual halving per doubling at twice the cost, and its loss no longer moves).
         constexpr Real BALANCE_GAIN = 1e-4;
 
-        // An element of which the balance refuses more than this share of its measure gets more lines (the programs'
+        // A cell of which the balance refuses more than this share of its measure asks for more lines (the programs'
         // key `bloss`), so often at the most (`bmore`): the refused part is light the cell only ever loses.
         constexpr Real LOSS_SHARE_DEFAULT = 1e-3;
         constexpr int LOSS_ROUNDS_DEFAULT = 1;
+        // The elements that lose the most and hold this part of the cell's loss together get them, for the loss lies in
+        // few of them (docs/implementation.md: what it keeps and what it costs).
+        constexpr Real LOSS_HELD = 0.9;
         // The most sweeps of a balance after which elements may still ask for more lines: enough to see that a cell
         // loses.
         constexpr int LOSS_LOOK = 64;
@@ -45,6 +48,13 @@ namespace bolt {
         // the state's point): the surface's OWN plane is excluded by the geometry (a flat piece is not
         // met again by a line that leaves it), at any distance.
         constexpr Real SELF_HIT = 1e-9;
+
+        // The points of a patch's own at which its texture is read for the reflectance of the patch.
+        constexpr int OWN_POINTS = 1024;
+
+        // A solid stands on a point of a patch where it holds the point this share of the patch's size (the root of its
+        // area) above the surface.
+        constexpr Real COVER_GAP = 1e-3;
 
         // A direction of the neighbours' spread whose eigenvalue is below this share of the largest
         // carries no slope (the neighbours lie along one line: the spread's smaller axis is rounding).

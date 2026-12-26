@@ -18,6 +18,51 @@ namespace bolt {
             }
             return a.z < b.z;
         }
+
+        // The convex pieces of a section that reach a box, with their own boxes, in their order.
+        struct Boxed {
+            Polygon piece;
+            Vec2 lo, hi;
+        };
+        std::vector<Boxed> reaching(ConvexSet section, Vec2 lo, Vec2 hi) {
+            std::vector<Boxed> out;
+            for (Polygon& p : section) {
+                Boxed b;
+                bounds(p, b.lo, b.hi);
+                if (b.lo.x <= hi.x && lo.x <= b.hi.x && b.lo.y <= hi.y && lo.y <= b.hi.y) {
+                    b.piece = std::move(p);
+                    out.push_back(std::move(b));
+                }
+            }
+            return out;
+        }
+
+        // Adds to `out` what two sections of one mesh have in common within a convex polygon. The pieces of a section
+        // (`trapezoids`) stand in strips one after another along x, so those that a piece can meet stand together.
+        void add_common(const std::vector<Segment>& up, const std::vector<Segment>& down, const Polygon& within,
+                        ConvexSet* out) {
+            Vec2 lo, hi;
+            bounds(within, lo, hi);
+            const std::vector<Boxed> above = reaching(trapezoids(up), lo, hi),
+                                     below = reaching(trapezoids(down), lo, hi);
+            for (const Boxed& p : above) {
+                auto q =
+                    std::partition_point(below.begin(), below.end(), [&](const Boxed& b) { return b.hi.x < p.lo.x; });
+                for (; q != below.end() && q->lo.x <= p.hi.x; ++q) {
+                    if (q->lo.y > p.hi.y || q->hi.y < p.lo.y) {
+                        continue;
+                    }
+                    const Polygon both = intersect_convex(p.piece, q->piece);
+                    if (both.empty()) {
+                        continue;
+                    }
+                    Polygon inside = intersect_convex(both, within);
+                    if (!inside.empty()) {
+                        out->push_back(std::move(inside));
+                    }
+                }
+            }
+        }
     }  // namespace
 
     std::vector<Segment> slice_mesh(const std::vector<Triangle>& triangles, int mesh, const PlaneCoords& plane,
@@ -114,7 +159,7 @@ namespace bolt {
         return index;
     }
 
-    ConvexSet blocked_set(const MeshIndex& index, const PlaneCoords& plane) {
+    ConvexSet blocked_set(const MeshIndex& index, const PlaneCoords& plane, const Polygon& within) {
         const Vec3 n = plane.unit_normal();
         const Real tol = numerics().slice_on_plane * std::max(length(plane.eu), length(plane.ev));
         ConvexSet out;
@@ -141,15 +186,12 @@ namespace bolt {
             if (down.empty()) {
                 continue;
             }
-            ConvexSet both = intersect(trapezoids(up), trapezoids(down));
-            for (Polygon& p : both) {
-                out.push_back(std::move(p));
-            }
+            add_common(up, down, within, &out);
         }
         return out;
     }
 
-    ConvexSet blocked_set(const std::vector<Triangle>& triangles, const PlaneCoords& plane) {
+    ConvexSet blocked_set(const std::vector<Triangle>& triangles, const PlaneCoords& plane, const Polygon& within) {
         std::set<int> meshes;
         for (const Triangle& t : triangles) {
             if (t.mesh >= 0) {
@@ -166,10 +208,7 @@ namespace bolt {
             if (down.empty()) {
                 continue;
             }
-            ConvexSet both = intersect(trapezoids(up), trapezoids(down));
-            for (Polygon& p : both) {
-                out.push_back(std::move(p));
-            }
+            add_common(up, down, within, &out);
         }
         return out;
     }

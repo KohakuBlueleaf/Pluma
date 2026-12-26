@@ -129,11 +129,8 @@ namespace bolt::gaze {
     std::unique_ptr<const front::SkySeen> seen_sky(const World& world, const Carrier& carrier, const Handed& handed,
                                                    const Region& region, const GazeCounts& counts);
 
-    // The pieces of the cells in the solve that send scattered light, their own reflection and the glow of a shade, for
-    // the Quill read. The world and the frame must outlive it.
-    // `turned`: the light that a cell only turns counts for a place too, so those that send none of their own are among
-    // them.
-    front::NamedPieces bright_pieces(World& world, const Frame& frame, bool turned);
+    // The patches of the cells in the solve that send scattered light, for the Quill read.
+    front::LitPatches lit_patches(World& world, const Frame& frame);
 
     // The counters of section 9, as text, one a line.
     std::string report(World& world, const Frame& frame);

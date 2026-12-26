@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <iterator>
 #include <limits>
+#include <numeric>
 #include <queue>
 #include <stdexcept>
 #include <utility>
@@ -20,6 +21,8 @@ namespace bolt::fused {
 
         // The tiles along a cell by which it is asked how a lamp's light is moved and spread by it.
         constexpr int PILOT = 4;
+        // And at most, where that finds too little of what the pair may be worth: twice as many from round to round.
+        constexpr int LAST_PILOT = 32;
         // Where the light is not even the sheets of a pair are divided until a cell is so many tiles across and down as
         // there are times this many specks that the pair would leave in the picture.
         constexpr Real SPECKS = 9;
@@ -41,10 +44,12 @@ namespace bolt::fused {
         struct Piece {
             std::size_t number = 0;
             Real sends = 0, landed = 0, lines = 0;
-            // The sheets of its pilot.
+            // The sheets of its pilot, of the last round it had.
             std::size_t first = 0, last = 0;
             // It is a source without extent, `number` its pencil.
             bool bare = false;
+            // Its light that met first what turns it, and TurnedLight::moved in widths of the first round's tiles.
+            Real reached = 0, moved = 0;
         };
         // A lamp and a cell that turns its light, the way SHARP or the way ONE_LOBE; of a cell's sources without extent
         // (`bare`) the latter alone.
@@ -57,6 +62,8 @@ namespace bolt::fused {
             Real found = 0;
             std::vector<Piece> pieces;
             bool bare = false;
+            // And at the most, however its light lands (0: not known, of sources without extent).
+            Real bound = 0;
         };
 
         // The sheets of a piece over the pair's cell, for points x points points of it.
@@ -175,7 +182,9 @@ namespace bolt::fused {
                 }
                 if (branch.cell < 0) {
                     open.push(bound(branch.left));
-                    open.push(bound(branch.right));
+                    if (branch.right >= 0) {
+                        open.push(bound(branch.right));
+                    }
                     continue;
                 }
                 Pair pair{branch.cell, turning, front::Way::SHARP, 0, 0, 0, 0, {}, false};
@@ -257,7 +266,7 @@ namespace bolt::fused {
         const Real event_lines = static_cast<Real>(counts.event_lines),
                    wanted_lines = counts.found * static_cast<Real>(counts.pixels);
         // (Of a source without extent that is not known: its radiance is what the lobe makes of it.)
-        std::erase_if(pairs, [&](const Pair& pair) {
+        std::erase_if(pairs, [&](Pair& pair) {
             if (pair.bare) {
                 return false;
             }
@@ -265,39 +274,97 @@ namespace bolt::fused {
             for (const Piece& piece : pair.pieces) {
                 spread += piece.sends / radiance_of(carrier, pair.lamp, piece.number);
             }
-            return !(WAYS * event_lines * densest * spread / PI > wanted_lines);
+            pair.bound = WAYS * event_lines * densest * spread / PI;
+            return !(pair.bound > wanted_lines);
         });
-        std::vector<UnfoundSheet> pilots, sheets;
         const auto key_of = [&](const Pair& pair, std::uint64_t of) {
             of ^= pair.bare ? KEY_BARE : 0;
             return mix64(mix64(stream ^ of ^ static_cast<std::uint64_t>(pair.lamp)) ^
                          static_cast<std::uint64_t>(pair.turning));
         };
-        for (Pair& pair : pairs) {
-            const std::size_t begin = pilots.size();
-            for (Piece& piece : pair.pieces) {
-                piece.first = pilots.size();
-                add_piece(carrier, pair, piece, 1, PILOT, stream ^ KEY_PILOT, &pilots);
-                piece.last = pilots.size();
-            }
-            if (pair.way == front::Way::ONE_LOBE) {
-                take_lobes(&pilots, begin, key_of(pair, KEY_LOBE ^ KEY_PILOT));
-            }
-        }
+        // As how many specks would the light of a pair come to the picture by the lines of its events? One of them that
+        // finds the lamp brings the lamp's radiance, less what the turns take, over all the lines of the pixel: beside
+        // the light of the place a speck, or grain. And by the light that lands so many of them find it.
         TurnedWork first, work;
         TurnedCounts of_pilots = lines;
         of_pilots.landings = true;
-        const TurnedLight pilot = turned_light(carrier, scene, pilots, of_pilots, &first);
+        // One round for some of the pairs, `side` tiles along a cell; how many tiles each had.
+        const auto pilot_round = [&](const std::vector<std::size_t>& of, int side) {
+            std::vector<UnfoundSheet> pilots;
+            std::vector<std::size_t> pair_of;
+            std::vector<Real> radiance;
+            std::vector<Real> tiles;
+            for (const std::size_t p : of) {
+                Pair& pair = pairs[p];
+                const std::size_t begin = pilots.size();
+                pair.found = pair.landed = 0;
+                for (Piece& piece : pair.pieces) {
+                    piece.first = pilots.size();
+                    add_piece(carrier, pair, piece, 1, side, stream ^ KEY_PILOT, &pilots);
+                    piece.last = pilots.size();
+                    radiance.resize(pilots.size(),
+                                    piece.bare ? Real(0) : radiance_of(carrier, pair.lamp, piece.number));
+                }
+                pair_of.resize(pilots.size(), p);
+                if (pair.way == front::Way::ONE_LOBE) {
+                    take_lobes(&pilots, begin, key_of(pair, KEY_LOBE ^ KEY_PILOT));
+                }
+                Real sent = 0;
+                for (std::size_t k = begin; k < pilots.size(); ++k) {
+                    sent += static_cast<Real>(pilots[k].cells.size());
+                }
+                tiles.push_back(sent);
+            }
+            const TurnedLight pilot = turned_light(carrier, scene, pilots, of_pilots, &first);
+            for (const std::size_t p : of) {
+                for (Piece& piece : pairs[p].pieces) {
+                    piece.landed = piece.reached = piece.moved = 0;
+                    for (std::size_t k = piece.first; k < piece.last; ++k) {
+                        piece.landed += largest(pilot.landed[k]);
+                        piece.reached += pilot.reached[k];
+                        piece.moved =
+                            std::max(piece.moved, pilot.moved[k] * static_cast<Real>(PILOT) / static_cast<Real>(side));
+                    }
+                    pairs[p].landed += piece.landed;
+                }
+            }
+            for (const TurnedLight::Landing& landing : pilot.landings) {
+                const auto there = places.find(landing.at.cell);
+                const Real flux = largest(landing.flux), passes = largest(landing.at.weight);
+                if (there == places.end() || !(there->second.pixels > 0) || !(flux > 0)) {
+                    continue;
+                }
+                const auto sheet = static_cast<std::size_t>(landing.sheet);
+                Pair& pair = pairs[pair_of[sheet]];
+                const LitCell& at = there->second;
+                const Real one = (pair.bare ? landing.seen : radiance[sheet]) * passes;
+                if (PI * one > counts.speck * event_lines * at.irradiance) {
+                    pair.found += event_lines * at.pixels * flux / (PI * at.area * one);
+                }
+            }
+            return tiles;
+        };
+        // A pair whose light turns at a thin leg is missed by few lines. It has another round while it is not found
+        // worth it and may still be: a line stands for no more than its bound over the lines sent.
+        std::vector<std::size_t> open(pairs.size());
+        std::iota(open.begin(), open.end(), std::size_t{0});
+        for (int side = PILOT; side <= LAST_PILOT && !open.empty(); side *= 2) {
+            const std::vector<Real> tiles = pilot_round(open, side);
+            std::vector<std::size_t> next;
+            for (std::size_t k = 0; k < open.size(); ++k) {
+                const Pair& pair = pairs[open[k]];
+                if (!(pair.found > wanted_lines) && pair.bound > tiles[k] * wanted_lines) {
+                    next.push_back(open[k]);
+                }
+            }
+            open = std::move(next);
+        }
         // What the pilots found: a lamp that is hidden from a cell takes no share of its lines from those that are not,
         // and what comes by sharp turns of what reaches the cell, on all the demand, is what a pair is worth.
         std::map<std::pair<int, front::Way>, Real> reached;
-        for (Pair& pair : pairs) {
-            for (Piece& piece : pair.pieces) {
-                for (std::size_t k = piece.first; k < piece.last; ++k) {
-                    piece.landed += largest(pilot.landed[k]);
-                    reached[{pair.turning, pair.way}] += pilot.reached[k];
-                }
-                pair.landed += piece.landed;
+        for (const Pair& pair : pairs) {
+            for (const Piece& piece : pair.pieces) {
+                reached[{pair.turning, pair.way}] += piece.reached;
             }
         }
         for (Pair& pair : pairs) {
@@ -308,37 +375,10 @@ namespace bolt::fused {
                 piece.lines = lines_of_light * piece.landed;
             }
         }
-        // And as how many specks the light of a pair would come to the picture by the lines of its events. One of them
-        // that finds the lamp brings the lamp's radiance, less what the turns take, over all the lines of the pixel:
-        // beside the light of the place a speck, or grain. And by the light that lands so many of them find it.
-        std::vector<int> pair_of(pilots.size());
-        std::vector<Real> radiance(pilots.size());
-        for (std::size_t p = 0; p < pairs.size(); ++p) {
-            for (const Piece& piece : pairs[p].pieces) {
-                const Real of = piece.bare ? Real(0) : radiance_of(carrier, pairs[p].lamp, piece.number);
-                for (std::size_t k = piece.first; k < piece.last; ++k) {
-                    pair_of[k] = static_cast<int>(p);
-                    radiance[k] = of;
-                }
-            }
-        }
-        for (const TurnedLight::Landing& landing : pilot.landings) {
-            const auto there = places.find(landing.at.cell);
-            const Real flux = largest(landing.flux), passes = largest(landing.at.weight);
-            if (there == places.end() || !(there->second.pixels > 0) || !(flux > 0)) {
-                continue;
-            }
-            const auto sheet = static_cast<std::size_t>(landing.sheet);
-            Pair& pair = pairs[static_cast<std::size_t>(pair_of[sheet])];
-            const LitCell& at = there->second;
-            const Real one = (pair.bare ? landing.seen : radiance[sheet]) * passes;
-            if (PI * one > counts.speck * event_lines * at.irradiance) {
-                pair.found += event_lines * at.pixels * flux / (PI * at.area * one);
-            }
-        }
         const std::size_t tried = pairs.size();
         std::erase_if(pairs, [&](const Pair& pair) { return !(pair.found > wanted_lines) || !(pair.lines > 0); });
         TurnedLamps out;
+        std::vector<UnfoundSheet> sheets;
         std::map<std::pair<int, int>, int> chosen;
         std::size_t by_lobes = 0;
         std::vector<int> lamp_of;  // by sheet; -1: a source without extent, whose own lines bring it to the solve
@@ -354,18 +394,15 @@ namespace bolt::fused {
             const Real finest =
                 std::sqrt(std::max({Real(1), pair.found / SPECKS, pair.lines / carries / counts.smallest}));
             for (const Piece& piece : pair.pieces) {
-                Real most = 0;
-                for (std::size_t k = piece.first; k < piece.last; ++k) {
-                    most = std::max(most, pilot.moved[k]);
-                }
                 // A lamp of many pieces has as many points by them. (A pair worth little has no fewer: its light may
                 // lie on a small place, and each point has an outline of its own there.)
                 const Real least = static_cast<Real>(counts.least) * std::sqrt(2 * piece.lines / pair.lines);
                 // (Nothing but the lobe's lines makes the light of a source without extent even: it has the most.)
                 const int points =
-                    piece.bare ? counts.most
-                               : static_cast<int>(std::clamp<Real>(std::ceil(std::max(most / counts.moves, least)), 1,
-                                                                   static_cast<Real>(counts.most)));
+                    piece.bare
+                        ? counts.most
+                        : static_cast<int>(std::clamp<Real>(std::ceil(std::max(piece.moved / counts.moves, least)), 1,
+                                                            static_cast<Real>(counts.most)));
                 const Real a_sheet = piece.lines / carries / static_cast<Real>(points * points) /
                                      static_cast<Real>(piece.last - piece.first);
                 const int side = std::max(1, static_cast<int>(std::ceil(std::sqrt(a_sheet))));

@@ -24,6 +24,9 @@ namespace bolt {
         Vec2 fall{};
         // No four lines say how the surface between the corners bends.
         bool alone = false;
+        // Only what is wide at the event answers to it: what a narrow lobe sends on of it is a beam of its own where it
+        // lands.
+        bool goes_on = false;
     };
 
     // The beams by where they lie. Neighbours that share two corners share the wall between them, so a sheet of beams
@@ -34,6 +37,8 @@ namespace bolt {
             // Toward the light, and the irradiance across the beam.
             Vec3 toward;
             Colour irradiance;
+            // TurnedBeam::goes_on.
+            bool goes_on = false;
         };
 
         TurnedBeams() = default;

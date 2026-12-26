@@ -5,6 +5,7 @@
 #include <array>
 #include <atomic>
 #include <cmath>
+#include <cstdio>
 #include <deque>
 #include <iterator>
 #include <limits>
@@ -160,6 +161,8 @@ namespace bolt::gaze {
             // Of a closed node with lamps: what closing it costs those who see it in part. It is compared with the
             // price beside the demand.
             Real in_part = 0;
+            // Whether it saves the reads too little for that: it opens at once.
+            bool too_dear = false;
             bool priced = false;
             int came_first = -1;
             std::vector<char> asked, named;  // by face
@@ -287,6 +290,7 @@ namespace bolt::gaze {
                     }
                     bool changed = join_cells();
                     apply_blocks();
+                    changed = lower_before_looks() || changed;
                     changed = open_nodes() || changed;
                     changed = divide_cells() || changed;
                     changed = ask_faces() || changed;
@@ -612,7 +616,17 @@ namespace bolt::gaze {
                     add_to(&sum, r);
                 }
                 region_.reads = largest(sum);
-                lit_ = transport_.lamp_nodes ? priced(transport_.lamp_nodes()) : Cells{};
+                // (What is too dear opens in the first wave, before anyone looks out.)
+                if (transport_.lamp_nodes) {
+                    from_start_ = transport_.saving_nothing();
+                    for (Cell* c : priced(transport_.lamp_nodes())) {
+                        if (c->too_dear) {
+                            open_later(c);
+                        } else {
+                            lit_.push_back(c);
+                        }
+                    }
+                }
             }
 
             void join(Cell* c) {
@@ -675,8 +689,9 @@ namespace bolt::gaze {
                 }
             }
 
-            // Closed nodes with lamps take their place among the cells, each with its cost; those that cost something
-            // are returned.
+            // Closed nodes with lamps take their place among the cells, each with its cost; those that cost something,
+            // or save nothing, are returned. All closed ones share what may be held, and one may take of that the share
+            // of the reads' work that it saves.
             Cells priced(const std::vector<int>& nodes) {
                 Cells fresh;
                 for (const int n : nodes) {
@@ -686,11 +701,13 @@ namespace bolt::gaze {
                     }
                 }
                 in_parallel(fresh.size(), [&](std::size_t k) {
-                    fresh[k]->in_part = transport_.seen_in_part(fresh[k]->number);
+                    const LampNodes::Closed closed = transport_.closed(fresh[k]->number);
+                    fresh[k]->in_part = closed.seen_in_part;
+                    fresh[k]->too_dear = !(closed.saves > 0) || closed.seen_in_part > closed.saves * most_held();
                     fresh[k]->priced = true;
                     fresh[k]->parts = {{fresh[k]->in_part, fresh[k]->in_part}};
                 });
-                std::erase_if(fresh, [](const Cell* c) { return !(c->in_part > 0); });
+                std::erase_if(fresh, [](const Cell* c) { return !(c->in_part > 0) && !c->too_dear; });
                 return fresh;
             }
 
@@ -704,7 +721,7 @@ namespace bolt::gaze {
                         inside.insert(inside.end(), of.begin(), of.end());
                     }
                     for (Cell* c : priced(inside)) {
-                        if (c->in_part > price_) {
+                        if (c->too_dear || c->in_part > price_) {
                             open_later(c);
                         } else {
                             lit_.push_back(c);
@@ -721,11 +738,12 @@ namespace bolt::gaze {
 
             // The nodes over the price: the rows that saw one go, and their looks go on from it.
             bool open_nodes() {
-                if (opening_.empty()) {
+                if (opening_.empty() && from_start_.empty()) {
                     return false;
                 }
                 open_lamps_inside();
-                std::vector<int> nodes;
+                std::vector<int> nodes = std::move(from_start_);
+                from_start_.clear();
                 std::set<Cell*> senders;
                 for (Cell* c : opening_) {
                     nodes.push_back(c->number);
@@ -835,12 +853,48 @@ namespace bolt::gaze {
                             drop_fine(&c);
                             return;
                         }
+                        divide_by_outside(&c, &cut);
                         begin(&c, std::move(cut));
                         ++again_;
                         any = true;
                     }
                 });
                 return any;
+            }
+            // What came to the cell from outside is known by unknown, and its own rounds only add to it: the parts that
+            // are over the price by that alone are divided at the same time, however many levels down, and the cell
+            // does not begin again for each.
+            void divide_by_outside(Cell* c, CellCut* cut) const {
+                gather_fine(c);
+                const Real price = price_in(*c);
+                const auto divide = [&](const PlaceTree& tree, std::vector<int>* standing, const auto& brought) {
+                    std::vector<Colour> sum(static_cast<std::size_t>(tree.count()));
+                    for (std::size_t i = 0; i < tree.place_of.size(); ++i) {
+                        const Colour one = brought(i);
+                        if (changes(one)) {
+                            for (int n = tree.place_of[i]; n >= 0; n = tree.nodes[static_cast<std::size_t>(n)].parent) {
+                                const int at = tree.nodes[static_cast<std::size_t>(n)].first + tree.square_of[i];
+                                add_to(&sum[static_cast<std::size_t>(at)], one);
+                            }
+                        }
+                    }
+                    divide_where(tree, standing, [&](int n) {
+                        const PlaceTree::Node& node = tree.nodes[static_cast<std::size_t>(n)];
+                        const auto first = sum.begin() + node.first;
+                        return std::any_of(first, first + node.squares,
+                                           [&](const Colour& d) { return largest(d) > price; });
+                    });
+                };
+                const Asset& a = *c->asset;
+                divide(c->levels->out, &cut->out, [&](std::size_t j) {
+                    return a.entries.out_measure[j] *
+                           (a.reflected_share[j] * c->fine.out[j] + a.through_share[j] * c->fine.through[j]);
+                });
+                for (std::size_t s = 0; s < cut->sets.size(); ++s) {
+                    divide(c->levels->sets[s], &cut->sets[s], [&](std::size_t k) {
+                        return a.private_measure[s][k] * (c->fine.sets[s][k] + Real(-1) * c->fine_own.sets[s][k]);
+                    });
+                }
             }
             bool asks(const Cell& c, int face) const { return largest(c.demand_on(face, c.demand)) > price_in(c); }
             // One division of the blocks with, in one direction square, more than the price.
@@ -973,10 +1027,7 @@ namespace bolt::gaze {
                 in_parallel(touched.size(), [&](std::size_t k) { touch(touched[k]); });
                 in_parallel(moved_.size(), [&](std::size_t k) {
                     Cell& c = *moved_[k];
-                    const Real all = largest(c.whole) + c.in_part;
-                    c.parts = c.joined  ? c.parts_with(c.demand)
-                              : c.opens ? std::vector<Cell::Held>{}
-                                        : std::vector<Cell::Held>{{all, all}};
+                    compare(&c);
                     // What every row passes on in this wave: what came in it (a difference of two sums would be rounded
                     // to their last digit and not shrink with the waves); where the row is new or its cell began again,
                     // what it holds and has not passed on; all of it back where it goes.
@@ -1173,6 +1224,29 @@ namespace bolt::gaze {
                 return price_fell_;
             }
 
+            // The price only falls, and what is held is known before anyone looks out. So it falls first: what is over
+            // it then would be over it in the next wave, and is opened, joined or asked in this one, before a look has
+            // come to it as it was. Whether a cell joined.
+            bool lower_before_looks() {
+                bool joined = false;
+                for (;;) {
+                    in_parallel(moved_.size(), [&](std::size_t k) { compare(moved_[k]); });
+                    if (!lower_price()) {
+                        return joined;
+                    }
+                    price_fell_ = false;
+                    moved_ = all();
+                    joined = join_cells() || joined;
+                }
+            }
+            // What the price is compared with.
+            static void compare(Cell* c) {
+                const Real all = largest(c->whole) + c->in_part;
+                c->parts = c->joined  ? c->parts_with(c->demand)
+                           : c->opens ? std::vector<Cell::Held>{}
+                                      : std::vector<Cell::Held>{{all, all}};
+            }
+
             void pass_on() {
                 const Cells cells = all();
                 const int next = wave_ + 1;
@@ -1277,7 +1351,52 @@ namespace bolt::gaze {
                     last += " " + std::to_string(region_.ratios[k]);
                 }
                 throw std::runtime_error("gaze: the waves of demand did not end within " +
-                                         std::to_string(counts_.max_waves) + "; the last ratios:" + last);
+                                         std::to_string(counts_.max_waves) + "; the last ratios:" + last + "; " +
+                                         held_open_by());
+            }
+
+            // Which of the conditions of the end does not hold, and the first cell it names.
+            std::string held_open_by() const {
+                const auto number = [](Real x) {
+                    std::array<char, 32> text{};
+                    std::snprintf(text.data(), text.size(), "%.9g", static_cast<double>(x));
+                    return std::string(text.data());
+                };
+                const auto named = [&](const Cell& c) {
+                    return " cell " + std::to_string(c.number) + " (joined " + std::to_string(int(c.joined)) +
+                           ", waits " + std::to_string(int(c.waits)) + ", by unknown " +
+                           std::to_string(int(c.at.by_unknown)) + ", brings " + number(c.brings) + ", moved " +
+                           std::to_string(int(std::find(moved_.begin(), moved_.end(), &c) != moved_.end())) + ")";
+                };
+                std::string said = "the price " + number(price_);
+                if (price_fell_) {
+                    said += "; the price fell in the last wave";
+                }
+                if (!lit_.empty()) {
+                    said += "; " + std::to_string(lit_.size()) + " nodes with lamps are to be compared, first" +
+                            named(*lit_.front());
+                }
+                const auto waits = std::find_if(moved_.begin(), moved_.end(), [](const Cell* c) { return c->waits; });
+                if (waits != moved_.end()) {
+                    said += "; blocks over the price wait in" + named(**waits);
+                }
+                Real sum = 0;
+                bool found = false;
+                for (const auto& [n, c] : cells_) {
+                    for (std::size_t k = 0, part = 0; !c.opens && part < c.parts.size(); ++k) {
+                        if (c.joined && c.asked[k] != 0) {
+                            continue;
+                        }
+                        const Cell::Held& p = c.parts[part++];
+                        sum += p.held;
+                        if (!found && !(p.compared <= price_)) {
+                            found = true;
+                            said += "; over the price is face " + std::to_string(c.joined ? static_cast<int>(k) : -1) +
+                                    " with " + number(p.compared) + " of" + named(c);
+                        }
+                    }
+                }
+                return said + "; held " + number(sum) + " of at most " + number(most_held());
             }
 
             Region finish() {
@@ -1421,6 +1540,7 @@ namespace bolt::gaze {
             bool price_fell_ = false;
             std::map<int, Cell> cells_;
             Cells moved_, opening_, lit_;
+            std::vector<int> from_start_;  // nodes that the first wave opens
             std::map<Port, Relation> before_;
             Region region_;
             int wave_ = 0, fixed_since_ = 0, proven_ = 0, still_ = 0;

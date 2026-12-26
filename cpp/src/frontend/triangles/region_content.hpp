@@ -63,6 +63,7 @@ namespace bolt {
             // The pieces in the cell's frame, in the ownership's order.
             const std::vector<Piece>& pieces() const { return pieces_; }
             Vec3 origin() const { return origin_; }
+            Real plane_tolerance() const { return tolerance_; }
             // The coverage of a piece at a point of the cell's frame (1 for an opaque one).
             Real cover(int piece, Vec3 point) const {
                 return partial_.empty() || !partial_[static_cast<std::size_t>(piece)]

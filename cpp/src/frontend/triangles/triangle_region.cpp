@@ -294,6 +294,16 @@ namespace bolt {
                 case Meeting::Kind::SURFACE:
                     break;
             }
+            surface_event(line, m,
+                          line.start == Line::Start::LEAVE && !is_scatter(line.handle) ? chain_of(line.handle) : 0, &a);
+            return a;
+        }
+
+        // What the cell answers to a line that has met an owned surface, into `a`. `before`: the events of the chain
+        // the line has had.
+        void surface_event(const Line& line, const Meeting& m, int before, Answer* answer) const {
+            Answer& a = *answer;
+            a.distance = m.distance;
             const Piece& pc = content.pieces()[static_cast<std::size_t>(m.piece)];
             const Material& mat = scene->materials[static_cast<std::size_t>(pc.material)];
             // The chain of a line inside a transmitting body: the consecutive events of such
@@ -304,13 +314,10 @@ namespace bolt {
             const bool in_body = transmits(surface_kind(mat));
             int chain = 0;
             if (in_body) {
-                const int before =
-                    line.start == Line::Start::LEAVE && !is_scatter(line.handle) ? chain_of(line.handle) : 0;
                 if (before >= static_cast<int>(numerics().glass_chain_budget)) {
                     a.kind = Answer::Kind::ENDED;
-                    a.distance = m.distance;
                     a.unresolved = line.weight;
-                    return a;
+                    return;
                 }
                 chain = before + 1;
             }
@@ -329,7 +336,6 @@ namespace bolt {
             a.visibility = {m.point, side.m, side.m, m.back ? -1 : 1, static_cast<std::uint64_t>(m.piece)};
             // A transmitting surface alone answers toward its other side (surface_kernel, surface_line_kernel).
             a.front_side_only = !(mat.transmission > 0.0);
-            return a;
         }
     };
 
@@ -445,6 +451,33 @@ namespace bolt {
         return [p](int piece) {
             const Piece& pc = p->content.pieces()[static_cast<std::size_t>(piece)];
             return pack_surface(pc, piece, false, pc.p[0], pc.frame.m, false, 0.0, 0, false);
+        };
+    }
+
+    EventAtFn TriangleRegion::event_at() const {
+        const std::shared_ptr<const Parts> p = parts_;
+        return [p](int piece, Vec3 point, Vec3 along, int start, Real path, Answer* out) {
+            const Piece& pc = p->content.pieces()[static_cast<std::size_t>(piece)];
+            const Real across = dot(along, pc.frame.m);
+            const bool back = across > 0.0;
+            if ((back && !pc.two_sided) || (start >= 0 && path * std::abs(across) <= p->content.plane_tolerance()) ||
+                !(p->content.cover(piece, point) > 0.0)) {
+                return false;
+            }
+            Line line;
+            line.origin = point - path * along;
+            line.direction = along;
+            line.carries = Line::Carries::LIGHT;
+            line.weight = {1.0, 1.0, 1.0};
+            Meeting met;
+            met.kind = Meeting::Kind::SURFACE;
+            met.piece = piece;
+            met.back = back;
+            met.point = point;
+            met.distance = path;
+            *out = Answer{};
+            p->surface_event(line, met, 0, out);
+            return true;
         };
     }
 

@@ -116,6 +116,7 @@ check_legal_round = 0.000345266977
 svd_orthogonal = 5.36870903e-06
 field_key_same = 0.000345266977
 moved_length = 4.76837158e-07
+balance_factor_range = 4.2949673e+09
 carry_pass_straight = 0.000345266977
 channel_pad = 9.99999972e-10
 check_carry_ledger = 0.000345266977

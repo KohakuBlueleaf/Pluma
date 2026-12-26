@@ -31,4 +31,12 @@ namespace bolt {
     // body of the piece (its attenuation counts the path from the start). Empty where the cell cannot say.
     using EventStartFn = std::function<Handle(int piece)>;
 
+    // The event of a line that is known to meet piece `piece` of the cell at `point`: what the cell's answer to the
+    // line says of it (the handle, the point, the event's lines), with no search for the piece. The line travels along
+    // the unit direction `along`, carries light, and has come `path` since it left the surface of piece `start` (-1: it
+    // left none). False where it brings nothing there: a partly covered piece has a hole at the point, the piece is met
+    // from the back it does not have, or the two pieces touch and the path between them has no length. Empty where the
+    // cell cannot say.
+    using EventAtFn = std::function<bool(int piece, Vec3 point, Vec3 along, int start, Real path, Answer*)>;
+
 }  // namespace bolt

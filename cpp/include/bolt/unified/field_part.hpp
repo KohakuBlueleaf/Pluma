@@ -7,6 +7,7 @@
 // one piece a row group. unified/storage.hpp converts between them.
 #pragma once
 
+#include <array>
 #include <functional>
 #include <optional>
 #include <string>
@@ -48,6 +49,8 @@ namespace bolt {
         // The places joined to it by open surface, by their number in PrivateSet::places: never across what covers the
         // surface, nor across the border of a contact.
         std::vector<int> neighbours{};
+        // Its shape in the cell's frame, or empty: the cell does not say.
+        std::vector<std::array<Vec3, 3>> triangles{};
     };
 
     // A private set of unknowns, with an order.

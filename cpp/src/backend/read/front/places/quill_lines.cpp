@@ -122,7 +122,7 @@ namespace bolt::front {
             const Event e{p.cell, a, cell(p.cell).placement.to_world(a.point), stream_, sample_, p.key};
             own_light(p, a, Part::NONE);
             const std::size_t written = out_.weights.size() - row_first;
-            light(p.weight * w_.lamps_.through_slots(e, st_, brought_by_lobe(p)));
+            light(p.weight * through_slots(p, e));
             branch(p, line, a, e);
             if (!keeps_) {
                 return false;
@@ -152,36 +152,38 @@ namespace bolt::front {
     // The lines of a place: to the first broad event, whose row is read. Light they meet before it is not theirs.
     class World::PlaceLook : public World::Service {
     public:
-        PlaceLook(const World& world, const Landing& nothing, Record& record, std::vector<LookEnd>* found,
-                  ReadStats& stats)
-            : Service(world, nothing, record, stats, nullptr), found_(found), turned_(world.options_.turned_by_places) {
+        PlaceLook(const World& world, const Landing& nothing, Record& record, ReadStats& stats)
+            : Service(world, nothing, record, stats, nullptr), turned_(world.options_.turned_by_places) {
             one_goes_on_ = true;
             // (What the lamps send through a slot is light before the end.)
             asks_lamps_ = turned_;
         }
 
+        // A line that leaves an event. (Its key is by its number and not by the place: what is drawn on the way is the
+        // same for all.)
+        static Packet packet_of(const OpenPlaces::At& from, Vec3 point, Vec3 direction, int number) {
+            Packet p;
+            p.at = Packet::At::LEAVE;
+            p.cell = p.last_event = from.cell;
+            p.point = point;
+            p.direction = direction;
+            p.handle = from.answer.handle;
+            p.key = mix64(KEY_LATTICE * (static_cast<std::uint64_t>(number) + 1));
+            p.lattice_spent = true;
+            return p;
+        }
         static LookLines lines_of(const World& world, const OpenPlaces::At& from, const std::vector<Vec3>& directions,
                                   const std::vector<int>& numbers);
 
-        void look(const LookLines& of, std::size_t begin, std::size_t end, std::vector<Real>* near,
+        void look(const LookLines& of, std::size_t begin, std::size_t end, std::vector<LookEnd>* ends,
                   std::vector<LookTurn>* turned);
 
     private:
         void follow_whole(const Packet& p, int from) {
             const auto first = static_cast<std::int32_t>(out_.runs.size());
-            const std::size_t found = found_->size();
             sky_steps_.clear();
             stack_.push_back(p);
             run();
-            // (The runs that branched from one stand right behind it.)
-            for (std::size_t k = found; k < found_->size(); ++k) {
-                LookEnd& end = (*found_)[k];
-                std::size_t r = end.last;
-                while (r + 1 < out_.runs.size() && out_.runs[r + 1].from >= static_cast<std::int32_t>(end.last)) {
-                    ++r;
-                }
-                end.last = out_.steps_end(r);
-            }
             // Light before the first broad event is not the place's, or it is the turned light: what the event the
             // place was made of has asked for itself is no line's.
             for (std::size_t r = static_cast<std::size_t>(first); !turned_ && r < out_.runs.size(); ++r) {
@@ -194,20 +196,6 @@ namespace bolt::front {
             }
             out_.lines.push_back({first, from, 0, false, false});
         }
-        void ends(const Packet& p) {
-            if ((p.marks & Run::BEYOND) == 0) {
-                near_ += p.share * largest(p.weight) / p.travelled;
-            }
-        }
-        void wrote(const Packet& p, const Answer& a, std::uint32_t) override {
-            if (a.kind == Answer::Kind::EMIT) {
-                ends(p);
-            }
-        }
-        void end_on_face(const Packet& p, const Line& line) override {
-            ends(p);
-            Service::end_on_face(p, line);
-        }
         bool event(Packet& p, const Line& line, const Answer& a, std::uint32_t row_first) override {
             if ((p.marks & Run::BEYOND) != 0) {
                 return Service::event(p, line, a, row_first);
@@ -216,13 +204,13 @@ namespace bolt::front {
             ++st_.reader_events;
             const Event e{p.cell, a, cell(p.cell).placement.to_world(a.point), stream_, sample_, p.key};
             const std::size_t written = out_.weights.size() - row_first;
-            // (An event that only turns the line is the piece's as well where turned light is brought.)
-            if (written > 0 || turned_) {
-                came_by(p, line);
+            if (written > 0 && p.events == 1 && p.connected) {
+                end_ = {p.cell, a.place, e.point,
+                        cell(p.cell).placement.to_world_direction(a.visibility.geometric_normal)};
             }
             if (turned_) {
                 own_light(p, a, Part::NONE);
-                light(p.weight * w_.lamps_.through_slots(e, st_, brought_by_lobe(p)));
+                light(p.weight * through_slots(p, e));
             }
             const std::size_t stacked = stack_.size();
             branch(p, line, a, e);
@@ -233,7 +221,6 @@ namespace bolt::front {
                 }
             }
             if (written > 0) {
-                ends(p);
                 row(p.cell, row_first, written, Row::Kind::EVENT, a.point);
                 return false;
             }
@@ -245,7 +232,6 @@ namespace bolt::front {
             if (!broad) {
                 return false;
             }
-            ends(p);
             p.marks |= Run::BEYOND;
             const int from = run_;
             run_ = static_cast<int>(out_.runs.size());
@@ -272,30 +258,68 @@ namespace bolt::front {
             }
         }
 
-        // Notes the piece that a line nothing has turned entered the cell by, from here on.
-        void came_by(const Packet& p, const Line& line) {
-            if (p.at != Packet::At::ENTER || !p.connected || !w_.locators_[static_cast<std::size_t>(p.cell)]) {
-                return;
-            }
-            const int out = w_.locators_[static_cast<std::size_t>(p.cell)]->find(p.face, p.st, -1.0 * line.direction);
-            const auto& refs = w_.in_.scene->cell_entries[static_cast<std::size_t>(p.cell)].out_ref;
-            if (out >= 0 && static_cast<std::size_t>(out) < refs.size()) {
-                found_->push_back({static_cast<std::uint32_t>(out_.lines.size()),
-                                   static_cast<std::uint32_t>(out_.steps.size()),
-                                   static_cast<std::uint32_t>(run_) /* its run, until the line is whole */, p.cell,
-                                   refs[static_cast<std::size_t>(out)].piece});
-            }
-        }
-
-        std::vector<LookEnd>* const found_;
         // The steps of the line in hand that bring the sky.
         std::vector<std::uint32_t> sky_steps_;
         Colour sky_there_{};
         const bool turned_;
-        Real near_ = 0;
+        LookEnd end_;
         // The way to the line's first event, and the share of its weight that goes on from there.
         Real turned_at_ = 0, goes_on_ = 0;
     };
+
+    // A line for its way alone: it writes no row and asks no light. What goes straight on at an event (clear glass)
+    // is followed; the rest ends there, for the edge of a mirror hides and shows as any other does.
+    class World::WayLook : public World::Walk {
+    public:
+        WayLook(const World& world, Record& record, ReadStats& stats) : Walk(world, record, stats) {
+            one_goes_on_ = true;
+            asks_lamps_ = asks_rows_ = false;
+        }
+        Real look(const Packet& p) {
+            stream_ = w_.options_.stream;
+            near_ = 0;
+            stack_.push_back(p);
+            run();
+            return near_;
+        }
+
+    private:
+        void ends(const Packet& p) { near_ += p.share * largest(p.weight) / p.travelled; }
+        void wrote(const Packet& p, const Answer& a, std::uint32_t) override {
+            if (a.kind == Answer::Kind::EMIT) {
+                ends(p);
+            }
+        }
+        void end_on_face(const Packet& p, const Line&) override { ends(p); }
+        void open_slot(const Packet&, const Event&, const GoesOn&, std::uint64_t, Real) override {}
+        bool event(Packet& p, const Line& line, const Answer& a, std::uint32_t) override {
+            ++p.events;
+            const std::size_t stacked = stack_.size();
+            branch(p, line, a, {p.cell, a, cell(p.cell).placement.to_world(a.point), stream_, sample_, p.key});
+            Real straight = 0;
+            std::size_t kept = stacked;
+            for (std::size_t n = stacked; n < stack_.size(); ++n) {
+                const Vec3 turn = stack_[n].direction - p.direction;
+                if (dot(turn, turn) == 0) {
+                    straight += largest(stack_[n].weight) * p.divisor / (stack_[n].divisor * largest(p.weight));
+                    stack_[kept++] = stack_[n];
+                }
+            }
+            stack_.resize(kept);
+            near_ += p.share * largest(p.weight) * std::max(Real(0), 1 - straight) / p.travelled;
+            return false;
+        }
+        Real near_ = 0;
+    };
+
+    Real World::nearness(const OpenPlaces::At& from, Vec3 direction, int number, ReadStats& stats) const {
+        thread_local Record record;
+        record.clear();
+        const UnifiedCell& c = in_.cells ? in_.cells(from.cell) : carrier_.cell(from.cell);
+        const Vec3 point =
+            c.placement.to_world(c.rays.line(from.answer.handle, from.answer.lines, {Real(0.5), Real(0.5)}).origin);
+        return WayLook(*this, record, stats).look(PlaceLook::packet_of(from, point, direction, number));
+    }
 
     void World::serve_quill(const Landing& landing, std::size_t line, Record& record, ReadStats& stats, OpenSky* later,
                             OpenPlaces* places) const {
@@ -318,20 +342,12 @@ namespace bolt::front {
         out.lines.resize(directions.size());
         for (std::size_t j = 0; j < directions.size(); ++j) {
             Packet& p = out.lines[j];
-            p.at = Packet::At::LEAVE;
-            p.cell = from.cell;
-            p.point = c.placement.to_world(law.origin);
-            p.direction = directions[j];
-            p.handle = from.answer.handle;
-            // (By the direction and not by the place: what is drawn on the way is the same for all.)
-            p.key = mix64(KEY_LATTICE *
-                          (static_cast<std::uint64_t>(numbers.empty() ? j : static_cast<std::size_t>(numbers[j])) + 1));
-            p.lattice_spent = true;
+            p = packet_of(from, c.placement.to_world(law.origin), directions[j],
+                          numbers.empty() ? static_cast<int>(j) : numbers[j]);
             p.connected = static_cast<bool>(c.rays.kernel);
             p.mapped_taken = world.lamps_.by_maps();
             // (What an event's own line for the turned light is told: who brings which lamp.)
             p.given = true;
-            p.last_event = from.cell;
             p.images = from.images;
         }
         if (world.carrier_.compact_view()) {
@@ -341,17 +357,17 @@ namespace bolt::front {
         return out;
     }
 
-    void World::PlaceLook::look(const LookLines& of, std::size_t begin, std::size_t end, std::vector<Real>* near,
+    void World::PlaceLook::look(const LookLines& of, std::size_t begin, std::size_t end, std::vector<LookEnd>* ends,
                                 std::vector<LookTurn>* turned) {
         stream_ = w_.options_.stream;
         view_ = of.view;
         for (std::size_t j = begin; j < end; ++j) {
-            near_ = 0;
+            end_ = {};
             turned_at_ = std::numeric_limits<Real>::infinity();
             goes_on_ = 0;
             sky_there_ = {};
             follow_whole(of.lines[j], of.cell);
-            near->push_back(near_);
+            ends->push_back(end_);
             if (turned != nullptr) {
                 turned->push_back({turned_at_, goes_on_, sky_there_});
             }
@@ -365,10 +381,9 @@ namespace bolt::front {
     }
 
     void World::look_out(const LookLines& lines, std::size_t begin, std::size_t end, Record& record,
-                         std::vector<LookEnd>* ends, std::vector<Real>* near, std::vector<LookTurn>* turned,
-                         ReadStats& stats) const {
+                         std::vector<LookEnd>* ends, std::vector<LookTurn>* turned, ReadStats& stats) const {
         static const Landing nothing;
-        PlaceLook(*this, nothing, record, ends, stats).look(lines, begin, end, near, turned);
+        PlaceLook(*this, nothing, record, stats).look(lines, begin, end, ends, turned);
     }
 
 }  // namespace bolt::front

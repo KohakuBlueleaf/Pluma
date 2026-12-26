@@ -22,12 +22,13 @@ namespace bolt {
         // The part of the elements' measure that the balance refused.
         Real balance_loss(const Tau& tau);
 
-        // compute_tau; while elements lose more than `counts.loss_share` of their measure these get more lines, the
-        // lines of the others stand, and all is weighed and balanced again: at most `counts.loss_rounds` times, by
-        // turns twice the places and twice the directions a side.
-        ClosedTau closed_tau(const UnifiedCell& lines, const Scene& scene, Vec3 world_origin, const PatchSet& patches,
+        // compute_tau; while the cell loses more than `counts.loss_share` of its measure the elements that lose the
+        // most (formula_constants::LOSS_HELD) get more lines, the lines of the others stand, and all is weighed and
+        // balanced again: at most `counts.loss_rounds` times, by turns twice the places and twice the directions a
+        // side.
+        ClosedTau closed_tau(const UnifiedCell& lines, const Scene& scene, const PatchSet& patches,
                              const std::vector<Piece>& pieces, const CellEntries& entries, const FormulaCounts& counts,
-                             const LobeBudgetFn* lobe, const EventStartFn* start);
+                             const LobeBudgetFn* lobe = nullptr, const EventAtFn* at = nullptr);
 
     }  // namespace detail
 

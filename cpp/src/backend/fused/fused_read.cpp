@@ -276,7 +276,7 @@ namespace bolt::fused {
             // Quill's scattered light, once the light is driven: the places look out, and the records get it.
             front::PlaceReport take_places(const Carrier& carrier, const LightMaps& maps, const gaze::Handed& handed,
                                            const front::LampIndex& lamps, const front::PlaceCounts& counts,
-                                           const front::NamedPieces& bright, const TurnedLamps& turned,
+                                           const front::LitPatches& patches, const TurnedLamps& turned,
                                            std::vector<Real>* made) {
                 front::WorldInputs in;
                 in.lamps_turn = lamps_turn_;
@@ -291,7 +291,7 @@ namespace bolt::fused {
                 const front::Scattered scattered(carrier, handed.complement);
                 ReadStats apart;  // (The read's own counts are those of its lines.)
                 const front::PlaceReport report = front::light_by_places(
-                    front, light, carrier, lines_.fine, counts, bright, scattered, places_, &records_, &apart, made);
+                    front, light, carrier, lines_.fine, counts, patches, scattered, places_, &records_, &apart, made);
                 places_.clear();
                 return report;
             }
@@ -531,27 +531,15 @@ namespace bolt::fused {
             std::unique_ptr<const front::KnownLamps> known_;
         };
 
-        // The lamps that the camera's events take each for itself, by how many see it in part.
+        // The lamps that the camera's events take each for itself and from a map: those of the events in no group, for
+        // the others know a lamp or ask it by connections.
         std::vector<gaze::OwnLamp> lamps_with_maps(const gaze::World& world, const std::set<int>& taken,
                                                    const front::KnownLamps* known, const std::vector<Vec3>& places,
                                                    const ReadOptions& options) {
             std::vector<gaze::OwnLamp> out = gaze::lamps_for_themselves(
                 world, taken, known == nullptr ? places : known->alone(), options.lamp_draws, options.lamp_near);
-            if (known == nullptr) {
-                return out;
-            }
-            const bool all =
-                options.lamp_draws <= 0 || known->index().lamps() <= static_cast<std::size_t>(options.lamp_draws);
-            std::map<int, long> events = known->in_part(all, options.lamp_near);
-            for (const gaze::OwnLamp& lamp : out) {
-                events[lamp.cell] += lamp.events;
-            }
-            out.clear();
-            for (const auto& [cell, count] : events) {
-                if (count > 0 && taken.count(cell) > 0) {
-                    out.push_back({cell, count});
-                }
-            }
+            out.erase(std::remove_if(out.begin(), out.end(), [](const gaze::OwnLamp& l) { return l.events == 0; }),
+                      out.end());
             return out;
         }
 
@@ -785,8 +773,7 @@ namespace bolt::fused {
             if (quill) {
                 out.places = beams
                                  .take_places(carrier, maps, handed, lamps, read.places,
-                                              gaze::bright_pieces(world, frame, options.turned_by_places), light_turned,
-                                              &out.place_list)
+                                              gaze::lit_patches(world, frame), light_turned, &out.place_list)
                                  .text();
             }
             out.seconds.places = lap(&out.processors.places);

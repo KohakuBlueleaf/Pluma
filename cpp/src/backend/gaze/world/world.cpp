@@ -94,9 +94,11 @@ namespace bolt::gaze {
         Common* all_open = nullptr;
         const ScaleTree* tree = nullptr;
 
-        Common(const Carrier& c, const FieldBuildCounts& b, AssetStore& s)
-            : carrier(c), builder(b), store(s.state()), space(c), sources(c), sky(c), first_face(faces_before(c)),
-              contacts(first_face.back()), placed(c.count()), cuts(c.count()), of_cell(c.count()) {}
+        Common(const Carrier& c, const FieldBuildCounts& b, AssetStore& s) : Common(c, SourceIndex(c), b, s) {}
+        Common(const Carrier& c, SourceIndex lamps, const FieldBuildCounts& b, AssetStore& s)
+            : carrier(c), builder(b), store(s.state()), space(c), sources(std::move(lamps)), sky(c),
+              first_face(faces_before(c)), contacts(first_face.back()), placed(c.count()), cuts(c.count()),
+              of_cell(c.count()) {}
 
         static std::vector<int> faces_before(const Carrier& c) {
             std::vector<int> out{0};
@@ -222,7 +224,8 @@ namespace bolt::gaze {
             if (!all_open) {
                 all_open = std::make_unique<Common>(of(std::vector<char>(cells.size(), 1)), counts, store);
             }
-            auto common = std::make_shared<Common>(of(open), counts, store);
+            const Carrier& stand = of(open);
+            auto common = std::make_shared<Common>(stand, SourceIndex(stand, cells, tree), counts, store);
             common->all_open = all_open.get();
             common->tree = &tree;
             return common;
@@ -283,6 +286,7 @@ namespace bolt::gaze {
         s.made += state_->common->made.load();
         s.before.push_back(std::move(state_));
         state_ = std::make_unique<State>(s.standing(), std::numeric_limits<long>::max(), nullptr);
+        state_->assets_made = std::move(s.before.back()->assets_made);
     }
     World::~World() = default;
 

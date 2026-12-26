@@ -33,16 +33,18 @@ namespace bolt::gaze {
         // By unknown: its place and its square; by node with a square: the measure of its unknowns together.
         std::vector<int> place_of, square_of;
         std::vector<Colour> unknown_measure, measure;
-        // By node with a square, so that the share of an unknown is its measure times the one plus the other: in a
-        // channel in which none has any, the same for all.
-        std::vector<Colour> per, same;
+        // By node with a square the share of an unknown in a channel in which none has any measure: the same for all.
+        std::vector<Colour> same;
 
         int count() const { return static_cast<int>(measure.size()); }
         // What an unknown has of a node with a square that holds it: the share by which light is dealt to it, by
-        // measure.
+        // measure. (A ratio of the two, never by the reciprocal of the node's, which a number may be too small to
+        // have.)
         Colour share(int unknown, int at) const {
-            const auto n = static_cast<std::size_t>(at);
-            return unknown_measure[static_cast<std::size_t>(unknown)] * per[n] + same[n];
+            const Colour one = unknown_measure[static_cast<std::size_t>(unknown)];
+            const Colour all = measure[static_cast<std::size_t>(at)], even = same[static_cast<std::size_t>(at)];
+            return {all.x > 0 ? one.x / all.x : even.x, all.y > 0 ? one.y / all.y : even.y,
+                    all.z > 0 ? one.z / all.z : even.z};
         }
     };
 

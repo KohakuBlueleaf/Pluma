@@ -162,6 +162,10 @@ namespace bolt::front {
         return std::binary_search(surfaces_.begin(), surfaces_.end(), cell);
     }
 
+    bool Lamps::by_map(const Event& e, int cell) const {
+        return by_maps_ && maps_.mapped(cell) && (e.group == nullptr || !e.group->of->governs(cell));
+    }
+
     bool Lamps::at_edge(const Event& e, int cell) {
         if (e.group == nullptr) {
             return false;
@@ -182,9 +186,9 @@ namespace bolt::front {
         const Real ou = e.uniform(purpose_points(k)), ov = e.uniform(purpose_points(k) + 1);
         // A sun is known to the event's group by itself.
         const bool sun = e.group != nullptr && e.group->of->sky() != nullptr && e.group->of->sky()->sun() == cell;
-        // On the edge of a shadow, as wide as the source seems, one draw is all or nothing, and a map's bins are cut.
+        // On the edge of a shadow, as wide as the source seems, one draw is all or nothing.
         const bool edge = at_edge(e, cell);
-        const bool skip = by_maps_ && maps_.mapped(cell) && !edge;
+        const bool skip = by_map(e, cell);
         // A broad part that no pencil represents has its own draws, whether a map or a connection takes the rest.
         const Connector::Parts parts = connector_.parts(k, skip);
         Colour broad{};
@@ -233,15 +237,17 @@ namespace bolt::front {
             return all + fixed->light;
         }
         if (by_maps_) {
-            // Of those that the group sees in part the ones without an edge; one_source took the others.
+            // Those that the group's lists do not speak of; one_source took the others.
             thread_local std::vector<int> open;
             if (e.group != nullptr) {
                 open.clear();
                 std::copy_if(mapped_.begin(), mapped_.end(), std::back_inserter(open),
-                             [&](int cell) { return !settled(e, cell) && !at_edge(e, cell); });
+                             [&](int cell) { return by_map(e, cell); });
             }
-            const Colour mapped = maps_.direct(e.cell, e.answer, e.point, Colour{1.0, 1.0, 1.0}, e.key, &stats, sky,
-                                               e.group != nullptr ? &open : nullptr);
+            const Colour mapped = e.group != nullptr && open.empty()
+                                      ? Colour{}
+                                      : maps_.direct(e.cell, e.answer, e.point, Colour{1.0, 1.0, 1.0}, e.key, &stats,
+                                                     sky, e.group != nullptr ? &open : nullptr);
             if (fixed != nullptr && maps_.fixed_direct()) {
                 *fixed = {mapped, true};
             }
@@ -268,9 +274,9 @@ namespace bolt::front {
         all = all + seen_whole(e, stats, random, &whole);
         std::vector<int> mapped;
         std::copy_if(other_maps_.begin(), other_maps_.end(), std::back_inserter(mapped),
-                     [&](int cell) { return !at_edge(e, cell); });
+                     [&](int cell) { return by_map(e, cell); });
         const ToDraw left = take_near(e, normal, &whole, stats, [&](int cell) {
-            if (by_maps_ && maps_.mapped(cell)) {
+            if (by_map(e, cell)) {
                 mapped.push_back(cell);
                 return 1;
             }
@@ -1189,7 +1195,7 @@ namespace bolt::front {
         return sum;
     }
 
-    Colour Lamps::response(const Event& e, const ArrivalPlace& place) const {
+    Colour Lamps::response(const Event& e, const ArrivalPlace& place, bool lobes) const {
         const UnifiedCell& c = carrier_.cell(e.cell);
         const Real spread = place.spread(e.point);
         if (!(spread > 0.0)) {
@@ -1203,7 +1209,7 @@ namespace bolt::front {
         const Handle& at = e.answer.handle;
         const int lattice = std::clamp(at.lattice, 0, e.answer.lines), first = e.answer.lines - lattice,
                   shares = std::max(1, lattice / std::max(1, std::popcount(at.narrow)));
-        for (int i = 0; c.rays.line_kernel && i < e.answer.lines; i += i < first ? 1 : shares) {
+        for (int i = 0; lobes && c.rays.line_kernel && i < e.answer.lines; i += i < first ? 1 : shares) {
             if (const auto slot = c.rays.line_kernel(at, i, to)) {
                 sum = sum + (i < first ? Real(1) : static_cast<Real>(shares)) * slot->value;
             }

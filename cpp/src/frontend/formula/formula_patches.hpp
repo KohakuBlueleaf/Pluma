@@ -61,8 +61,8 @@ namespace bolt {
             bool diffuse_average = false;
             // The material of the patch has a branch (PatchSet::has_branch).
             bool branch = false;
-            // The albedo (the area mean of the base colour at the fragments' centroids) and the
-            // emitted radiance toward the side.
+            // The albedo of a uniform side (the mean of the base colour over the patch's open surface, at points of its
+            // own; a side with a law has only its material's factor here) and the emitted radiance toward the side.
             Colour rho{}, emitted{};
             // The MEASURE of the patch's unknown: its AREA (the tables' basis: the patch's indicator
             // function; a line's light goes to the patch it hits or is split among the patches by

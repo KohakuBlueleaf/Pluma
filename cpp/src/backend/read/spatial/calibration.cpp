@@ -60,49 +60,52 @@ namespace bolt {
         }
     }
 
-    // Estimate the low-frequency defect on connected receiver charts. For each
-    // nodal test function, replace only the broad integral, distributing the
-    // correction in proportion to the existing nonnegative angular response.
-    void calibrate(const BroadLayout& layout, std::span<BroadReceiver> receivers, ReadStats& stats) {
-        using Key = std::array<int, 5>;
-        std::map<Key, BroadNode> nodes;
-        const auto& pitch = layout.pitch;
-        const auto& barriers = layout.barriers;
-        const auto visit = [&](const BroadReceiver& s, auto f) {
-            const auto& maps = barriers[s.cell];
-            const auto found = maps.find(s.chart);
-            const Vec3 x = found == maps.end() ? (Real(1) / pitch[s.cell]) * s.local
-                                               : found->second.lattice(s.local, pitch[s.cell]);
-            int j[3];
-            Real fraction[3];
+    bool BroadNodes::takes(const BroadReceiver& at) const {
+        return at.cell >= 0 && at.mass > 0 && std::isfinite(at.mass) && layout_.pitch[at.cell] > 0 &&
+               nonnegative(at.continuation);
+    }
+
+    template <class F> void BroadNodes::about(const BroadReceiver& at, F&& f) const {
+        const auto& maps = layout_.barriers[at.cell];
+        const Real pitch = layout_.pitch[at.cell];
+        const auto found = maps.find(at.chart);
+        const Vec3 x = found == maps.end() ? (Real(1) / pitch) * at.local : found->second.lattice(at.local, pitch);
+        int j[3];
+        Real fraction[3];
+        for (int d = 0; d < 3; ++d) {
+            if (!(std::abs(x[d]) < std::numeric_limits<int>::max() / 2)) {
+                return;
+            }
+            j[d] = int(std::floor(x[d]));
+            fraction[d] = x[d] - j[d];
+        }
+        for (int k = 0; k < 8; ++k) {
+            Key key{at.cell, at.chart, j[0], j[1], j[2]};
+            Real w = 1;
             for (int d = 0; d < 3; ++d) {
-                if (!(std::abs(x[d]) < std::numeric_limits<int>::max() / 2))
-                    return;
-                j[d] = int(std::floor(x[d]));
-                fraction[d] = x[d] - j[d];
-            }
-            for (int k = 0; k < 8; ++k) {
-                Key key{s.cell, s.chart, j[0], j[1], j[2]};
-                Real w = 1;
-                for (int d = 0; d < 3; ++d) {
-                    if (k & (1 << d)) {
-                        ++key[2 + d];
-                        w *= fraction[d];
-                    } else
-                        w *= 1 - fraction[d];
+                if (k & (1 << d)) {
+                    ++key[2 + d];
+                    w *= fraction[d];
+                } else {
+                    w *= 1 - fraction[d];
                 }
-                if (w > 0)
-                    f(nodes[key], w);
             }
-        };
-        for (auto& s : receivers) {
-            if (s.cell < 0)
-                continue;
-            if (!(s.mass > 0 && std::isfinite(s.mass) && pitch[s.cell] > 0) || !nonnegative(s.continuation)) {
-                s.cell = -1;
+            if (w > 0) {
+                f(key, w);
+            }
+        }
+    }
+
+    // Estimate the low-frequency defect on connected receiver charts: for each nodal test function the sums of the two
+    // estimates.
+    void BroadNodes::fill(std::span<const BroadReceiver> receivers, ReadStats& stats) {
+        const std::size_t before = nodes_.size();
+        for (const BroadReceiver& s : receivers) {
+            if (!takes(s)) {
                 continue;
             }
-            visit(s, [&](BroadNode& n, Real w) {
+            about(s, [&](const Key& key, Real w) {
+                BroadNode& n = nodes_[key];
                 if (s.open) {
                     n.leave_open();
                 }
@@ -111,20 +114,33 @@ namespace bolt {
                 stats.spatial_operations += 28;
             });
         }
-        stats.spatial_nodes += nodes.size();
-        for (auto& s : receivers)
-            if (s.cell >= 0) {
-                Real correction[3]{};
-                visit(s, [&](const BroadNode& n, Real w) {
-                    for (int i = 0; i < 3; ++i)
-                        correction[i] += w * n.response(i);
-                    stats.spatial_operations += 9;
-                });
-                const Colour delta{correction[0] * s.field.x, correction[1] * s.field.y, correction[2] * s.field.z};
-                const Colour result = s.light + delta;
-                if (nonnegative(result))
-                    s.light = result;
+        stats.spatial_nodes += nodes_.size() - before;
+    }
+
+    // Replace only the broad integral, distributing the correction in proportion to the existing nonnegative angular
+    // response.
+    void BroadNodes::apply(std::span<BroadReceiver> receivers, ReadStats& stats) const {
+        for (BroadReceiver& s : receivers) {
+            if (!takes(s)) {
+                continue;
             }
+            Real correction[3]{};
+            about(s, [&](const Key& key, Real w) {
+                const auto n = nodes_.find(key);
+                if (n == nodes_.end()) {
+                    return;
+                }
+                for (int i = 0; i < 3; ++i) {
+                    correction[i] += w * n->second.response(i);
+                }
+                stats.spatial_operations += 9;
+            });
+            const Colour delta{correction[0] * s.field.x, correction[1] * s.field.y, correction[2] * s.field.z};
+            const Colour result = s.light + delta;
+            if (nonnegative(result)) {
+                s.light = result;
+            }
+        }
     }
 
 }  // namespace bolt

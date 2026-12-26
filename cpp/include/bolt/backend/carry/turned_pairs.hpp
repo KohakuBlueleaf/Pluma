@@ -16,7 +16,8 @@ namespace bolt {
         void add(int lamp, int first, front::Way way) { pairs_.insert(key(lamp, first, way)); }
         bool has(int lamp, int first, front::Way way) const { return pairs_.count(key(lamp, first, way)) != 0; }
         std::size_t count() const { return pairs_.size(); }
-        // The same of what a cell has of sources without extent (a point, a spot, a sun), by one lobe. No line can meet
+        // The same of what a cell has of sources without extent (a point, a spot, a sun), by lobes alone, however many
+        // one after another, of which `first` has the first. No line can meet
         // them: it is asked where an event would connect its lobe to them, and says nothing of the cell's lamps with an
         // extent, as `has` says nothing of these.
         void add_bare(int source, int first) { bare_.insert(key(source, first, front::Way::ONE_LOBE)); }

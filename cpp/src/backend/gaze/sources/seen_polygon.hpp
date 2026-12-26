@@ -31,9 +31,4 @@ namespace bolt::gaze {
         std::vector<Real> volume_, up_to_;
     };
 
-    // The directions from the world point x to the first n points of a pattern on a piece of the cell's face, even by
-    // solid angle and turned by `turn` (three numbers of [0, 1)); returns the piece's solid angle (0: none are added).
-    Real directions_to(const UnifiedCell& cell, const EntryPiece& piece, Vec3 x, int n, Vec3 turn,
-                       std::vector<Vec3>* directions);
-
 }  // namespace bolt::gaze

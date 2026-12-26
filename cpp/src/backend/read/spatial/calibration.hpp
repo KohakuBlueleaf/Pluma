@@ -2,6 +2,7 @@
 // over the receivers of one repetition, each with C at its place and a second estimate of it by one line.
 #pragma once
 
+#include <array>
 #include <map>
 #include <span>
 #include <vector>
@@ -51,7 +52,27 @@ namespace bolt {
         std::vector<Real> pitch;
         std::vector<std::map<int, SurfaceMetric>> barriers;
     };
-    // Adds to the light of every receiver what its nodes say that C lacks there.
-    void calibrate(const BroadLayout& layout, std::span<BroadReceiver> receivers, ReadStats& stats);
+    // The nodes of one calibration, in two steps: they are filled, and what they say is applied to the receivers. What
+    // fills them need not be what they are applied to.
+    class BroadNodes {
+    public:
+        // The layout must outlive it.
+        explicit BroadNodes(const BroadLayout& layout) : layout_(layout) {}
+        // Adds to the nodes about each receiver its two estimates of C, by its mass and the nodes' weights there.
+        void fill(std::span<const BroadReceiver> receivers, ReadStats& stats);
+        // Adds to the light of every receiver what the nodes about it say that C lacks there.
+        void apply(std::span<BroadReceiver> receivers, ReadStats& stats) const;
+
+    private:
+        // The cell, the chart and the place in its lattice.
+        using Key = std::array<int, 5>;
+        // Whether a receiver is one at all.
+        bool takes(const BroadReceiver& at) const;
+        // Calls `f` with the key of each node about the receiver and its weight there.
+        template <class F> void about(const BroadReceiver& at, F&& f) const;
+
+        const BroadLayout& layout_;
+        std::map<Key, BroadNode> nodes_;
+    };
 
 }  // namespace bolt

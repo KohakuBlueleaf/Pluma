@@ -175,12 +175,12 @@ namespace bolt::gaze {
             for (std::size_t l = 0; l < levels.size(); ++l) {
                 const Level& of = levels[l];
                 if (of.nodes > 0) {
-                    line(
-                        &text,
-                        "told apart, level %zu: %ld nodes open, %ld by the camera, %ld by demand, %ld by lamps; of %ld "
-                        "children %ld open, %ld in the solve, %ld looked at, %ld not",
-                        l, of.nodes, of.nodes - of.demand - of.lamps, of.demand, of.lamps, of.children, of.open,
-                        of.solved, of.reached, of.children - of.open - of.solved - of.reached);
+                    line(&text,
+                         "told apart, level %zu: %ld nodes open, %ld by the camera or without lamps, %ld by demand, "
+                         "%ld by lamps; of %ld "
+                         "children %ld open, %ld in the solve, %ld looked at, %ld not",
+                         l, of.nodes, of.nodes - of.demand - of.lamps, of.demand, of.lamps, of.children, of.open,
+                         of.solved, of.reached, of.children - of.open - of.solved - of.reached);
                 }
             }
             return text;

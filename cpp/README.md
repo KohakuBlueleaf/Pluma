@@ -453,7 +453,7 @@ key with no effect in the chosen read (`read=lines` or `read=lookup`) are refuse
 | `ep` | `4` | the kind's emitters are P x P cone pencils a piece (0: lines) |
 | `breport` | `0` | 1: each formula cell prints the measurement of its tables (row sums, furnace, pair gap, refused part) |
 | `bsweeps` | `1024` | the most sweeps of the formula kind's balance of its tables |
-| `bloss` | `0.001` | an element of a formula cell of which the balance refuses more than this share gets more lines |
+| `bloss` | `0.001` | a formula cell of which the balance refuses more than this share gives its worst elements more lines |
 | `bmore` | `1` | so often at the most: twice the places a side, then twice the directions, and so on (0: never) |
 | `certify` | `1` | 1: a formula cell certifies its plain diffuse surface points (Ability::DIFFUSE_SURFACE_POINT); 0: no certificate, the cell as it was |
 | `bfine` | `0` | with breport: the points along the polar angle of the fine quadrature of the law's integral printed beside each lobe's budget (0: none; 512: about a second an arrival) |

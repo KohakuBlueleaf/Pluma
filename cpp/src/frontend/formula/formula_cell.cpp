@@ -112,9 +112,11 @@ namespace bolt {
             LobeBudgetFn lobe;
             // Where an event of the content is, by its handle (empty: the cell cannot say, and gives no certificate).
             EventPlaceFn place;
-            // The handle of a line that starts on a piece's surface (empty: the tables' lines ask the law from the
-            // middle of a gap).
+            // The handle of a line that starts on a piece's surface, for the certificate's lines (empty: the cell
+            // cannot say).
             EventStartFn start;
+            // The event of a line that is known to meet a piece at a point (empty: the line is sent).
+            EventAtFn at;
             std::vector<Piece> pieces;
             Vec3 world_origin{};
             UnifiedCell lines;
@@ -409,9 +411,8 @@ namespace bolt {
                 auto set =
                     std::make_shared<detail::PatchSet>(*scene, pieces, world_origin, lines.geometry, *entries, medium,
                                                        counts.deposit == FormulaCounts::Deposit::WEIGHTS);
-                const detail::ClosedTau closed =
-                    detail::closed_tau(lines, *scene, world_origin, *set, pieces, *entries, counts,
-                                       lobe ? &lobe : nullptr, start ? &start : nullptr);
+                const detail::ClosedTau closed = detail::closed_tau(lines, *scene, *set, pieces, *entries, counts,
+                                                                    lobe ? &lobe : nullptr, at ? &at : nullptr);
                 const detail::Tau& tau = closed.tau;
                 made = std::make_shared<detail::Operator>(detail::form_operator(tau, *set, *entries));
                 {
@@ -435,8 +436,9 @@ namespace bolt {
                                  double(detail::balance_loss(tau)));
                     std::fprintf(
                         stderr,
-                        "formula tables of cell '%s' (%d in-entries, %d states): sweeps %d, stop %d, residual %.3e -> "
-                        "%.3e; "
+                        "formula tables of cell '%s' (%d in-entries, %d states): sweeps %d, stop %d, by the logarithms "
+                        "%d, "
+                        "residual %.3e -> %.3e; "
                         "support components %ld (%ld kept the raw table, %ld proven unequal%s%s); quadrature loss / "
                         "sum e "
                         "%.3e (worst element %.3e); material per unit of arrival weight: excess %.3e, shortfall %.3e, "
@@ -457,8 +459,8 @@ namespace bolt {
                         "patch %.3e, in no square %.3e (arrival weight); meetings of a state's line with its own plane "
                         "(a rounding artefact, excluded): %ld\n%s",
                         name.c_str(), entries->in_count(), set->leaving_count(), tau.balance_sweeps, tau.balance_stop,
-                        double(tau.balance_residual_before), double(tau.balance_residual), tau.balance_components,
-                        tau.balance_components_raw, tau.balance_components_unequal,
+                        tau.balance_by_logarithms, double(tau.balance_residual_before), double(tau.balance_residual),
+                        tau.balance_components, tau.balance_components_raw, tau.balance_components_unequal,
                         tau.balance_note.empty() ? "" : ": ", tau.balance_note.c_str(),
                         double(tau.quad_measure > 0 ? tau.quad_loss / tau.quad_measure : Real(0)),
                         double(tau.quad_loss_worst),
@@ -749,8 +751,8 @@ namespace bolt {
 
     UnifiedCell formula_cell(UnifiedCell lines, std::shared_ptr<const Scene> scene, const std::vector<Piece>& pieces,
                              const FormulaCounts& counts, const Medium* medium, const std::string& name,
-                             LobeBudgetFn lobe, EventPlaceFn place, EventStartFn start, LobeKernelFn lobe_kernel,
-                             LobeKernelsFn lobe_kernels) {
+                             LobeBudgetFn lobe, EventPlaceFn place, EventStartFn start, EventAtFn at,
+                             LobeKernelFn lobe_kernel, LobeKernelsFn lobe_kernels) {
         if (counts.l_p < 1 || counts.l_d < 1 || counts.l_u < 1) {
             throw std::invalid_argument("formula cell: l_p, l_d and l_u are counts of 1 or more");
         }
@@ -767,6 +769,7 @@ namespace bolt {
         state->lobe = lobe;
         state->place = std::move(place);
         state->start = std::move(start);
+        state->at = std::move(at);
         state->world_origin = lines.placement.origin;
         state->counts = counts;
         state->medium = medium;
@@ -1227,6 +1230,7 @@ namespace bolt {
             }
             const int side = a.visibility.side;
             const int p = patches.find(piece, side, a.point, entry_piece);
+            a.place = p;
             a.patch_area = p >= 0 ? patches.patch(p).area : Real(0.0);
             const int n = a.lines;
             if (st.counts.report) {
@@ -1322,7 +1326,7 @@ namespace bolt {
                         // across a change of colour, the sample is the colour of the hit side only, so it
                         // is NOT used for the part on another patch). A
                         // patch the footprint reaches but the line did not hit takes its OWN MEAN albedo
-                        // (Patch::rho, the area mean of the base colour), the albedo B of its own column
+                        // (Patch::rho, the mean over its open surface), the albedo B of its own column
                         // holds, so no light is laid on r with the colour of another patch; the cost is that
                         // on r the texture is the patch's mean, not the part's.
                         const Colour albedo_on = r == p ? rho : patches.patch(r).rho;

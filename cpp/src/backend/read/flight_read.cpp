@@ -126,7 +126,9 @@ namespace bolt {
         if (!layout_) {
             throw std::logic_error("flight: the calibration has no nodes (take_nodes)");
         }
-        calibrate(*layout_, receivers_, stats);
+        BroadNodes nodes(*layout_);
+        nodes.fill(receivers_, stats);
+        nodes.apply(receivers_, stats);
         struct OfLine {
             const Colour& value;
             const LookupTally& tally;

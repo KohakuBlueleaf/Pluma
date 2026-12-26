@@ -237,7 +237,7 @@ namespace bolt::setup {
             {"bsweeps", 'i', text_of(kind.lattice.balance_sweeps),
              "the most sweeps of the formula kind's balance of its tables"},
             {"bloss", 'r', text_of_real(kind.lattice.loss_share),
-             "an element of a formula cell of which the balance refuses more than this share gets more lines"},
+             "a formula cell of which the balance refuses more than this share gives its worst elements more lines"},
             {"bmore", 'i', text_of(kind.lattice.loss_rounds),
              "so often at the most: twice the places a side, then twice the directions, and so on (0: never)"},
             {"certify", 'i', "1",

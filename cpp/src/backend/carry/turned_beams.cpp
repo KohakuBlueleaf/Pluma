@@ -62,7 +62,7 @@ namespace bolt {
         out.origin = Real(0.25) * (b.at[0] + b.at[1] + b.at[2] + b.at[3]);
         const Vec3 along = normalize(b.along[0] + b.along[1] + b.along[2] + b.along[3]);
         const Real across = std::abs(dot(out.area, along));
-        out.middle = {Real(-1) * along, across > 0 ? (1 / across) * b.flux : Colour{}};
+        out.middle = {Real(-1) * along, across > 0 ? (1 / across) * b.flux : Colour{}, b.goes_on};
         out.fall = b.fall;
         // The way round the corners says which side of a wall is within.
         const Real in = dot(out.area, along) > 0 ? Real(-1) : Real(1);
@@ -296,7 +296,7 @@ namespace bolt {
                 const Real light = falling(within[3] / (within[3] + within[1]), shape.fall.x) *
                                    falling(within[0] / (within[0] + within[2]), shape.fall.y);
                 if (light > 0) {
-                    out->push_back({shape.middle.toward, light * shape.middle.irradiance});
+                    out->push_back({shape.middle.toward, light * shape.middle.irradiance, shape.middle.goes_on});
                 }
                 continue;
             }
@@ -307,7 +307,7 @@ namespace bolt {
             const Vec3 along = along_at(beams_[beam], x, shape.normal);
             const Real across = std::abs(dot(shape.area, along));
             if (across > 0) {
-                out->push_back({Real(-1) * along, (1 / across) * beams_[beam].flux});
+                out->push_back({Real(-1) * along, (1 / across) * beams_[beam].flux, beams_[beam].goes_on});
             }
         }
     }

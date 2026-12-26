@@ -17,13 +17,17 @@
 #include <mutex>
 #include <numeric>
 #include <optional>
+#include <span>
 #include <tuple>
 #include <unordered_map>
 #include <utility>
 
 #include "../../line_keys.hpp"
 #include "bolt/backend/read/front/ask.hpp"
+#include "event_ways.hpp"
+#include "one_surface.hpp"
 #include "place_index.hpp"
+#include "place_lattice.hpp"
 #include "place_sums.hpp"
 #include "bolt/core/numerics.hpp"
 #include "bolt/core/keyed.hpp"
@@ -33,35 +37,22 @@ namespace bolt::front {
 
     namespace {
 
-        // The direction of a sum of directions that light weighs. The light may be as weak as a number can be, whose
-        // square is 0: only the ratios of the sum's parts are taken. None where nothing is left of it.
-        std::optional<Vec3> direction_of(Vec3 sum) {
-            const Real most = std::max({std::abs(sum.x), std::abs(sum.y), std::abs(sum.z)});
-            if (!(most > 0)) {
-                return std::nullopt;
-            }
-            return normalize({sum.x / most, sum.y / most, sum.z / most});
-        }
-
         // The pixels of the coarsest level, a row and a column.
         constexpr int COARSEST = 32;
-        // The finest level whose places look along all directions; those of finer ones take a part of them. And the
-        // directions a candidate looks along before it is chosen.
-        constexpr int COARSE = 4, FIRST_LOOK = 32;
-        // The directions that a thread takes at once, of the first look and of the rest.
-        constexpr std::size_t FIRST_PIECE = 8, PIECE = 32;
+        // The finest level whose places look along all directions; those of finer ones take a part of them.
+        constexpr int COARSE = 4;
+        // The lines of a place that a thread takes at once.
+        constexpr std::size_t PIECE = 32;
         // A place stands for an event with a weight of at least this within half of its radius, which is this many
         // pixels at the least.
         constexpr Real COVERED = 0.5;
-        // A place that sees at least this share of the weight of its first lines go on from an event within this many
-        // times its mean distance (a glass or a mirror stands close by) looks along all directions, on a fine level
+        // A fine place that sees at least this share of the weight of its lines go on from an event within this many
+        // times its mean distance (a glass or a mirror stands close by) looks along all directions
         // too: what comes by such a thing differs much from one part of the lattice to the next.
         constexpr Real TURNED_SHARE = 0.25;
         constexpr Real TURNED_WITHIN = 2;
-        // A piece that places are to meet this often in the mean is missed by all of them once in twenty.
-        constexpr Real CERTAIN = 3;
         // A place brings the light of the sky where the others near it met it by this share of their directions or
-        // more, 16 of 256: where fewer see it, each place has another share of it and the floor under a slot is
+        // more, one in 16: where fewer see it, each place has another share of it and the floor under a slot is
         // clouded.
         constexpr Real SKY_SHARE = Real(1) / 16;
 
@@ -98,43 +89,39 @@ namespace bolt::front {
 
         struct Place {
             Vec3 point{}, normal{};
-            // The mean distance to what it sees, by its own lines and bounded by what the others see; how far it is
-            // read at the least; and how far it is read.
-            Real own = 0, distance = std::numeric_limits<Real>::infinity(), least = 0, radius = 0;
-            Real near = 0;  // the sum over its directions of 1 over the way
-            // The first turns of its first lines.
+            // The mean distance to what it sees, over the hemisphere by the cosine (`mean_ways`), bounded by that of
+            // others; how far it is read at the least; and how far it is read.
+            Real distance = 0, least = 0, radius = 0;
+            // The first turns of its lines, their weight by the same.
             std::vector<LookTurn> turned;
             Colour mean{}, unknown{};
             // The directions of the lattice it looks along: `first` and every `stride`-th after it.
             int first = 0, stride = 1;
-            // Of a fine place that takes all of them after its first look: those of that look, ascending.
+            // Of a fine place that takes all of them after all: those it had looked along, ascending.
             std::vector<int> looked;
-            // By those: the light it brings, but for what comes by a named piece.
+            // By those: the light it brings, times how often a line comes that way by the lattice over how often by all
+            // lines of the place; and where they came to, until that is known.
             std::vector<Colour> light;
-            // The directions that came by a piece bright enough to be named: the piece, by its number among the bright,
-            // the largest channel of what it brought, and what else the direction brings.
-            struct Met {
-                std::uint32_t direction = 0, piece = 0;
-                Real light = 0;
-                Colour brought{}, rest{};
-            };
+            std::vector<LookEnd> ends;
             std::size_t slot(std::size_t direction) const {
                 return (direction - static_cast<std::size_t>(first)) / static_cast<std::size_t>(stride);
             }
             bool fine() const { return stride > 1; }
-            std::vector<Met> met;
-            // By named piece: the direction, and its light summed over the solid angle, no cosine in it.
-            std::vector<std::pair<Vec3, Colour>> named;
-            int too_many = 0, joined = 0, joined_lines = 0;
+            // Of its lines to patches those that came to their point: the direction, and its light summed over the
+            // solid angle, no cosine in it. And the part of `mean` that they bring.
+            std::vector<std::pair<Vec3, Colour>> aimed;
+            Colour aimed_mean{};
+            int sent = 0;
             // Of `light` the sky's part; empty where the places do not bring it. And whether this one does.
             std::vector<Colour> sky;
             bool brings_sky = false;
             // The same light on arrays, in the order of the directions of `way`, which is the number of its normal.
             LightArrays arrays, sky_arrays;
             int way = -1;
-            // Its light over the functions of the cosine that events ask for: sum_j pi L_j f(cos_j) / (M cos_j).
+            // Its light over the functions of the cosine that events ask for: sum_j L_j f(cos_j) / (M q_j), q the
+            // density.
             std::vector<Colour> by_cosine;
-            // And how these change as the normal turns, by channel: sum_j pi L_j f'(cos_j) w_j / (M cos_j).
+            // And how these change as the normal turns, by channel: sum_j L_j f'(cos_j) w_j / (M q_j).
             std::vector<std::array<Vec3, 3>> by_turn;
         };
 
@@ -154,179 +141,134 @@ namespace bolt::front {
         class Looking {
         public:
             Looking(const World& world, const Light& light, const Carrier& cells, const CarryCamera& camera,
-                    const PlaceCounts& counts, const NamedPieces& bright,
-                    const std::vector<const OpenPlaces::At*>& events, std::vector<signed char> kind)
-                : world_(world), light_(light), cells_(cells), counts_(counts), bright_(bright), events_(events),
+                    const PlaceCounts& counts, const LitPatches& patches,
+                    const std::vector<const OpenPlaces::At*>& events, std::vector<signed char> kind,
+                    std::vector<int> line_of, std::vector<char> coarse)
+                : world_(world), light_(light), cells_(cells), counts_(counts), patches_(patches), events_(events),
                   kind_(std::move(kind)),
                   pixel_(2 * std::tan(camera.fov_x_degrees * PI / 360) / static_cast<Real>(camera.width)),
-                  low_(low_of(events)), size_(size_of(events)), index_(low_, size_), waiting_index_(low_, size_),
-                  stats_(static_cast<std::size_t>(omp_get_max_threads())) {
+                  low_(low_of(events)), size_(size_of(events)), index_(low_, size_), line_of_(std::move(line_of)),
+                  coarse_(std::move(coarse)), stats_(static_cast<std::size_t>(omp_get_max_threads())) {
                 const Vec2 shift = line_keys::lattice_point(counts.shift, SHIFT);
-                // (Whole steps of the golden ratio for the third number: the first shift has the middle of each
-                // stratum.)
-                const Vec2 first = line_keys::lattice_point(counts.shift, {Real(0.5), Real(0.5)});
-                const Real third = Real(0.5) + static_cast<Real>(counts.shift) * Real(0.6180339887498949);
-                turn_ = {third - std::floor(third), first.x, first.y};
-                const int m = counts.side * counts.side, stride = line_keys::rank_stride(counts.side);
-                for (int j = 0; j < m; ++j) {
-                    const int k =
-                        static_cast<int>((static_cast<std::uint64_t>(j) * static_cast<std::uint64_t>(stride)) %
-                                         static_cast<std::uint64_t>(m));
-                    lattice_.push_back({line_keys::shifted(j, m, shift.x), line_keys::shifted(k, m, shift.y)});
+                lattice_ = even_lattice(counts.side * counts.side / 2, counts.cosets, shift);
+                for (const Vec2 s : lattice_) {
+                    shares_.push_back(cosine_share(place_direction(UPRIGHT, s).z));
                 }
-                for (std::size_t k = 0; k < bright.pieces.size(); ++k) {
-                    piece_[{bright.pieces[k].cell, bright.pieces[k].piece}] = k;
-                }
+                // (Drawn apart from the lattice's shift, by the number of it.)
+                const auto drawn = [&](std::uint64_t what) {
+                    return keyed_uniform(static_cast<std::uint64_t>(counts.shift), 0, what, line_keys::PURPOSE_AIM);
+                };
+                aim_ = {drawn(1),
+                        drawn(2),
+                        {drawn(3), drawn(4)},
+                        static_cast<int>(drawn(5) * static_cast<Real>(counts.cosets)) % counts.cosets};
+                report.patches = static_cast<long>(patches.size());
                 report.events = static_cast<long>(events.size());
             }
 
-            // The parts of the events, one after another. What a place of one covers is no place of the next, so each
-            // waits for the one before; but parts none of whose events a candidate of the others can reach go together.
-            void take(const std::vector<int>& part) {
-                for (bool again = true; again;) {
-                    Laps laps;
-                    std::vector<Real> stands;
-                    const std::vector<int> found = open(part, &stands);
-                    std::vector<Real> furthest(found.size());
-                    std::vector<char> reached(found.size());
-                    in_parallel(found.size(), [&](std::size_t k) {
-                        const OpenPlaces::At& e = at(found[k]);
-                        // No place that stands here can see its surroundings nearer than those that stand allow it.
-                        const Real distance =
-                            bounds_.bound(e.point, e.normal, counts_.facing, std::numeric_limits<Real>::infinity());
-                        furthest[k] = std::max(counts_.reach * distance, counts_.least_pixels * pixel_ * e.travelled);
-                        waiting_index_.about(e.point, [&](int n) {
-                            const OpenPlaces::At& other = at(waiting_[static_cast<std::size_t>(n)]);
-                            if (dot(other.normal, e.normal) > counts_.facing &&
-                                length(other.point - e.point) < waiting_reach_[static_cast<std::size_t>(n)]) {
-                                reached[k] = 1;
-                            }
-                        });
-                    });
-                    laps.to(&report.seconds.open);
-                    // (Then they are asked again, for some are covered when those stand.)
-                    again = std::find(reached.begin(), reached.end(), char(1)) != reached.end();
-                    if (again) {
-                        flush();
-                        continue;
-                    }
-                    for (std::size_t k = 0; k < found.size(); ++k) {
-                        waiting_index_.add(at(found[k]).point, furthest[k], static_cast<int>(waiting_.size()));
-                        waiting_.push_back(found[k]);
-                        waiting_reach_.push_back(furthest[k]);
-                        waiting_stands_.push_back(stands[k]);
-                    }
-                }
-            }
-            void flush() {
-                choose(waiting_, waiting_stands_);
-                waiting_.clear();
-                waiting_stands_.clear();
-                waiting_reach_.clear();
-                waiting_index_.clear();
-            }
-            // The places of the open events given, in their order; `stands`: how far the places that stand cover each.
-            void choose(const std::vector<int>& looking, const std::vector<Real>& stands) {
-                if (looking.empty()) {
-                    return;
-                }
+            // Every event looks along one line for its mean distance.
+            void look_near() {
                 Laps laps;
-                ++report.turns;
-                std::vector<Place> made = probe(looking);
-                laps.to(&report.seconds.first);
-                // The choice, by what the first directions say.
-                std::vector<std::size_t> chosen;
-                Index here(low_, size_);
-                for (std::size_t k = 0; k < looking.size(); ++k) {
-                    const OpenPlaces::At& e = at(looking[k]);
-                    Real sum = 0;
-                    here.about(e.point, [&](int n) { sum += weight(made[static_cast<std::size_t>(n)], e); });
-                    if (sum + stands[k] >= COVERED) {
-                        ++report.lost;
-                        report.lines += static_cast<long>(numbers_of(made[k], true).size());
+                std::vector<EventWay> ways(events_.size());
+                in_parallel(
+                    events_.size(),
+                    [&](std::size_t k) {
+                        const OpenPlaces::At& e = *events_[k];
+                        const int n = line_of_[k];
+                        const Vec3 d = place_direction(frame_of(e.normal), line_keys::lattice_point(n, SHIFT));
+                        ReadStats& stats = stats_[static_cast<std::size_t>(omp_get_thread_num())];
+                        ways[k] = {e.point, e.normal, cosine_share(dot(d, e.normal)) * world_.nearness(e, d, n, stats),
+                                   pixel_ * e.travelled};
+                    },
+                    64);
+                laps.to(&report.seconds.ways);
+                distance_ = mean_ways(ways, WAYS, counts_.facing);
+                // (By the events of the coarse levels: the least of many uncertain numbers lies too low.)
+                std::vector<BoundTree::Item> items;
+                for (std::size_t k = 0; k < events_.size(); ++k) {
+                    if (coarse_[k] != 0) {
+                        items.push_back({events_[k]->point, events_[k]->normal, distance_[k]});
+                    }
+                }
+                bounds_ = std::make_unique<BoundTree>(std::move(items));
+                laps.to(&report.seconds.mean);
+            }
+            // The places of a part of the events, in their order: of each that those before leave open.
+            void take(const std::vector<int>& part) {
+                Laps laps;
+                const std::vector<int> found = open(part);
+                laps.to(&report.seconds.open);
+                for (const int event : found) {
+                    if (covered(event)) {
                         continue;
                     }
-                    here.add(made[k].point, made[k].radius, static_cast<int>(k));
-                    chosen.push_back(k);
+                    Place p = started(event);
+                    p.radius = std::max(counts_.reach * p.distance, p.least);
+                    index_.add(p.point, p.radius, static_cast<int>(places_.size()));
+                    places_.push_back(std::move(p));
+                    of_event_.push_back(event);
                 }
                 laps.to(&report.seconds.choose);
-                std::vector<int> of_events;
-                std::vector<Place*> places;
-                for (const std::size_t k : chosen) {
-                    of_events.push_back(looking[k]);
-                    places.push_back(&made[k]);
-                }
-                for (Place* p : places) {
-                    if (p->fine() && turned_close(*p)) {
-                        all_round(p);
-                    }
-                }
-                finish(of_events, places);
-                laps.to(&report.seconds.rest);
-                // What the new ones see bounds them and the others, and some are read less far from now on. (The index
-                // holds a place as far as it was read once, which is no less.)
-                std::vector<BoundTree::Item> items;
-                for (const std::size_t k : chosen) {
-                    items.push_back({made[k].point, made[k].normal, made[k].own});
-                    report.lines += static_cast<long>(made[k].light.size());
-                }
-                const BoundTree fresh(items);
-                in_parallel(places_.size(), [&](std::size_t k) { bound(&places_[k], fresh); });
-                in_parallel(chosen.size(), [&](std::size_t n) {
-                    Place& p = made[chosen[n]];
-                    p.distance = p.own;
-                    bound(&p, bounds_);
-                    bound(&p, fresh);
-                });
-                for (const std::size_t k : chosen) {
-                    // Else the events that are left open would never come to an end.
-                    if (!(weight(made[k], at(looking[k])) >= COVERED)) {
-                        throw std::logic_error("places: a place does not cover the event it was made of");
-                    }
-                }
-                bounds_.add(std::move(items));
-                laps.to(&report.seconds.bound);
-                for (const std::size_t k : chosen) {
-                    index_.add(made[k].point, made[k].radius, static_cast<int>(places_.size()));
-                    places_.push_back(std::move(made[k]));
-                    of_event_.push_back(looking[k]);
-                }
-                laps.to(&report.seconds.index);
             }
-
-            // The index as far as each place is read in the end.
-            void settle() {
-                index_.clear();
+            // They look out, all together.
+            void look_round() {
+                Laps laps;
+                std::vector<Place*> places(places_.size()), close;
+                std::vector<int> of_close;
+                std::vector<std::vector<int>> numbers(places_.size());
+                in_parallel(places_.size(), [&](std::size_t k) {
+                    places[k] = &places_[k];
+                    numbers[k].resize(places_[k].light.size());
+                    for (std::size_t slot = 0; slot < numbers[k].size(); ++slot) {
+                        numbers[k][slot] = static_cast<int>(direction_of(places_[k], slot));
+                    }
+                });
+                look_along(of_event_, numbers, PIECE, places);
+                std::vector<std::vector<int>> rest;
                 for (std::size_t k = 0; k < places_.size(); ++k) {
-                    index_.add(places_[k].point, places_[k].radius, static_cast<int>(k));
+                    if (places_[k].fine() && turned_close(places_[k])) {
+                        rest.push_back(all_round(&places_[k], numbers[k]));
+                        close.push_back(&places_[k]);
+                        of_close.push_back(of_event_[k]);
+                    }
+                }
+                look_along(of_close, rest, PIECE, close);
+                laps.to(&report.seconds.look);
+                std::vector<Aims> aims(places_.size());
+                in_parallel(places_.size(), [&](std::size_t k) { aims[k] = aim(at(of_event_[k]), &places_[k]); }, 1);
+                laps.to(&report.seconds.weigh);
+                look_at_patches(of_event_, aims, places);
+                laps.to(&report.seconds.sent);
+                for (const Place& p : places_) {
+                    report.lines += static_cast<long>(p.light.size()) + p.sent;
+                    report.sent += p.sent;
+                    report.reached += static_cast<long>(p.aimed.size());
                 }
             }
 
             // Of the events given those that no place covers.
-            // `stands`: how far they cover each of these.
-            std::vector<int> open(const std::vector<int>& events, std::vector<Real>* stands) const {
-                std::vector<Real> sum(events.size());
-                in_parallel(events.size(), [&](std::size_t k) { sum[k] = covering(at(events[k])); });
+            std::vector<int> open(const std::vector<int>& events) const {
+                std::vector<char> is(events.size());
+                in_parallel(events.size(), [&](std::size_t k) { is[k] = covered(events[k]) ? 0 : 1; });
                 std::vector<int> out;
                 for (std::size_t k = 0; k < events.size(); ++k) {
-                    if (!(sum[k] >= COVERED)) {
+                    if (is[k] != 0) {
                         out.push_back(events[k]);
-                        stands->push_back(sum[k]);
                     }
                 }
                 return out;
             }
 
-            // Every place names its pieces, once all places stand: by what it and those near it met.
             // Which places bring the light of the sky: by what the others near met of it, never by what a place met
             // itself, or the lucky ones would be kept and light be gained. From the rest the sky is taken out.
             void choose_sky(const std::vector<std::vector<int>>& near) {
                 std::vector<Real> met(places_.size());
                 in_parallel(places_.size(), [&](std::size_t k) {
-                    const std::vector<Colour>& sky = places_[k].sky;
-                    met[k] = static_cast<Real>(std::count_if(sky.begin(), sky.end(),
-                                                             [](Colour c) { return line_keys::largest(c) > 0; })) /
-                             static_cast<Real>(sky.size());
+                    const Place& p = places_[k];
+                    for (std::size_t slot = 0; slot < p.sky.size(); ++slot) {
+                        met[k] += line_keys::largest(p.sky[slot]) > 0 ? share(p, slot) : Real(0);
+                    }
+                    met[k] /= static_cast<Real>(p.sky.size());
                 });
                 in_parallel(places_.size(), [&](std::size_t k) {
                     Place& p = places_[k];
@@ -338,19 +280,18 @@ namespace bolt::front {
                     if (p.brings_sky) {
                         return;
                     }
-                    const Real part = Real(1) / static_cast<Real>(p.light.size());
-                    p.mean = {};
                     for (std::size_t slot = 0; slot < p.light.size(); ++slot) {
                         p.light[slot] =
                             line_keys::largest(p.sky[slot]) > 0 ? p.light[slot] - p.sky[slot] : p.light[slot];
                         p.sky[slot] = {};
-                        p.mean = p.mean + part * p.light[slot];
                     }
+                    p.mean = mean_of(p);
                 });
                 report.under_sky =
                     std::count_if(places_.begin(), places_.end(), [](const Place& p) { return p.brings_sky; });
             }
-            void name_all() {
+            // For the places that see the sky, once all stand.
+            void settle_sky() {
                 std::vector<std::vector<int>> near(places_.size());
                 in_parallel(places_.size(), [&](std::size_t k) {
                     index_.about(places_[k].point, [&](int n) {
@@ -375,7 +316,7 @@ namespace bolt::front {
                     std::sort(near[k].begin(), near[k].end());
                     near[k].erase(std::unique(near[k].begin(), near[k].end()), near[k].end());
                 });
-                // And those near them, that look the same way: more to judge by, and to spread a small piece over.
+                // And those near them, that look the same way: more to judge by.
                 std::vector<std::vector<int>> wide(places_.size());
                 in_parallel(near.size(), [&](std::size_t k) {
                     std::vector<int>& to = wide[k];
@@ -390,20 +331,8 @@ namespace bolt::front {
                     std::sort(to.begin(), to.end());
                     to.erase(std::unique(to.begin(), to.end()), to.end());
                 });
-                near.swap(wide);
-                if (world_.sky_by_places()) {
-                    choose_sky(near);
-                }
-                // (Each changes its own light alone, and reads of the others what they met.)
-                in_parallel(places_.size(), [&](std::size_t k) { name(k, near[k], &places_[k]); }, 1);
-                for (const Place& p : places_) {
-                    report.named += p.joined;
-                    report.unnamed += p.too_many;
-                    report.naming += p.joined > 0 ? 1 : 0;
-                    report.named_lines += p.joined_lines;
-                }
+                choose_sky(wide);
             }
-
             // What the places are read by, once they have their light: the directions of every normal there is, and the
             // light of each place on arrays in the order of these.
             void set_out() {
@@ -428,9 +357,9 @@ namespace bolt::front {
                 in_parallel(normals.size(), [&](std::size_t n) {
                     const Frame frame = frame_of(normals[n]);
                     for (std::size_t k = 0; k < count; ++k) {
-                        const Vec3 d = square_direction(frame, lattice_[k / each + k % each * parts]);
+                        const Vec3 d = place_direction(frame, lattice_[k / each + k % each * parts]);
                         ways_[n].directions.push_back(d);
-                        ways_[n].part.push_back(PI / (static_cast<Real>(count) * dot(d, normals[n])));
+                        ways_[n].part.push_back(1 / (static_cast<Real>(count) * place_density(dot(d, normals[n]))));
                     }
                 });
                 in_parallel(places_.size(), [&](std::size_t n) {
@@ -490,19 +419,18 @@ namespace bolt::front {
                     }
                 }
                 report.functions = static_cast<long>(functions_.size());
-                // f(cos_j) / cos_j by direction: the lattice lies alike about every normal.
-                const Frame upright{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
+                // f(cos_j) / q_j by direction: the lattice lies alike about every normal.
                 std::vector<std::vector<Real>> over(functions_.size(), std::vector<Real>(lattice_.size()));
                 std::vector<std::vector<Real>> turning = over;
                 for (std::size_t f = 0; f < functions_.size(); ++f) {
                     Real sum = 0;
                     Vec3 turn{};
                     for (std::size_t j = 0; j < lattice_.size(); ++j) {
-                        const Vec3 w = square_direction(upright, lattice_[j]);
-                        const Real cosine = w.z;
-                        over[f][j] = PI * functions_[f].at(cosine, functions_[f].n) / cosine;
+                        const Vec3 w = place_direction(UPRIGHT, lattice_[j]);
+                        const Real cosine = w.z, density = place_density(cosine);
+                        over[f][j] = functions_[f].at(cosine, functions_[f].n) / density;
                         sum += over[f][j] / static_cast<Real>(lattice_.size());
-                        turning[f][j] = PI * functions_[f].slope(cosine, functions_[f].n) / cosine;
+                        turning[f][j] = functions_[f].slope(cosine, functions_[f].n) / density;
                         turn = turn + (turning[f][j] / static_cast<Real>(lattice_.size())) * w;
                     }
                     even_.push_back(sum);
@@ -528,7 +456,7 @@ namespace bolt::front {
                         }
                         index_.about(e.point, [&](int n) {
                             const auto at = static_cast<std::size_t>(n);
-                            if (turned_little(places_[at].normal, normal) && weight(places_[at], e) > 0) {
+                            if (turned_little(places_[at].normal, normal) && weight(places_[at], e, distance_[k]) > 0) {
                                 // (No more is counted than can matter, and nothing written twice: many events read a
                                 // place, and the threads would wait for one another.)
                                 if (readers[at].load(std::memory_order_relaxed) < static_cast<int>(count)) {
@@ -560,7 +488,7 @@ namespace bolt::front {
                     const Frame frame = frame_of(p.normal);
                     std::vector<Vec3> directions;
                     for (std::size_t slot = 0; slot < p.light.size(); ++slot) {
-                        directions.push_back(square_direction(
+                        directions.push_back(place_direction(
                             frame,
                             lattice_[static_cast<std::size_t>(p.first) + slot * static_cast<std::size_t>(p.stride)]));
                     }
@@ -581,7 +509,7 @@ namespace bolt::front {
                             sum = sum + (part * over[f][j]) * p.light[slot];
                             turns((part * turning[f][j]) * p.light[slot], directions[slot]);
                         }
-                        for (const auto& [d, light] : p.named) {
+                        for (const auto& [d, light] : p.aimed) {
                             const Real cosine = dot(d, p.normal);
                             sum = sum + functions_[f].at(cosine, functions_[f].n) * light;
                             turns(functions_[f].slope(cosine, functions_[f].n) * light, d);
@@ -593,18 +521,19 @@ namespace bolt::front {
 
             // The scattered light of an event, and what of it is not known, for its line's weight.
             // Whether the response, `whole` in all, has no lobe too narrow for the directions of a place: one of them
-            // would stand for more of it than one that is named. (By the response with its cosine and not by its share
+            // would stand for more of it than one may. (By the response with its cosine and not by its share
             // of the sum: a normal that is turned from the place's is no lobe.)
-            bool no_lobe(const std::vector<Colour>& values, Colour whole) const {
+            bool no_lobe(std::span<const Colour> values, std::span<const Real> part, Colour whole) const {
                 Real most = 0;
-                for (const Colour& value : values) {
-                    most = std::max(most, line_keys::largest(value));
+                for (std::size_t j = 0; j < values.size(); ++j) {
+                    most = std::max(most, part[j] * line_keys::largest(values[j]));
                 }
-                return PI * most <= counts_.named / 100 * static_cast<Real>(values.size()) * line_keys::largest(whole);
+                return most <= counts_.direction_share / 100 * line_keys::largest(whole);
             }
 
-            std::pair<Colour, Colour> read(const OpenPlaces::At& e, long* links, long* responses,
-                                           long* by_cosine) const {
+            std::pair<Colour, Colour> read(int event, long* links, long* responses, long* by_cosine) const {
+                const OpenPlaces::At& e = at(event);
+                const Real distance = distance_[static_cast<std::size_t>(event)];
                 const UnifiedCell& cell = cells_.cell(e.cell);
                 const RayPart& rays = cell.rays;
                 CosineResponse of;
@@ -621,7 +550,7 @@ namespace bolt::front {
                 std::vector<std::pair<int, Real>> near;
                 Real whole = 0;
                 index_.about(e.point, [&](int n) {
-                    const Real w = weight(places_[static_cast<std::size_t>(n)], e);
+                    const Real w = weight(places_[static_cast<std::size_t>(n)], e, distance);
                     if (w > 0) {
                         near.push_back({n, w});
                         whole += w;
@@ -725,21 +654,26 @@ namespace bolt::front {
                     light = light + sum.light;
                     if (sky) {
                         of_sky = of_sky + response_sums(along.part, desk.values, desk.sky).light;
-                        smooth = smooth && no_lobe(desk.values, sum.response);
+                        smooth = smooth && no_lobe(desk.values, along.part, sum.response);
                     }
                     unknown = unknown + sum.response * lacks;
                     *responses += static_cast<long>(along.part.size());
                 }
+                // The places' lines to patches, each a direction of its own.
+                desk.toward.clear();
+                desk.brought.clear();
                 for (const auto& [n, w] : near) {
-                    const Place& p = places_[static_cast<std::size_t>(n)];
-                    for (const auto& [d, part] : p.named) {
-                        const Colour response =
-                            (w / whole) *
-                            rays.kernel(e.answer.handle, Toward{false, cell.placement.to_local_direction(d)}).value;
-                        light = light + response * part;
+                    for (const auto& [d, part] : places_[static_cast<std::size_t>(n)].aimed) {
+                        desk.toward.push_back(cell.placement.to_local_direction(d));
+                        desk.brought.push_back((w / whole) * part);
                     }
-                    *responses += static_cast<long>(p.named.size());
                 }
+                desk.answers.resize(desk.toward.size());
+                kernel_values(rays, e.answer.handle, desk.toward, desk.answers);
+                for (std::size_t k = 0; k < desk.toward.size(); ++k) {
+                    light = light + desk.answers[k] * desk.brought[k];
+                }
+                *responses += static_cast<long>(desk.toward.size());
                 if (sky && !smooth) {
                     light = light - of_sky;
                     if (OpenSky::At* const asks = e.sky(); asks != nullptr) {
@@ -750,7 +684,13 @@ namespace bolt::front {
             }
 
             const std::vector<Place>& places() const { return places_; }
-            bool covered(const OpenPlaces::At& e) const { return covering(e) >= COVERED; }
+            bool covered(int event) const {
+                const OpenPlaces::At& e = at(event);
+                const Real distance = distance_[static_cast<std::size_t>(event)];
+                Real sum = 0;
+                index_.about(e.point, [&](int n) { sum += weight(places_[static_cast<std::size_t>(n)], e, distance); });
+                return sum >= COVERED;
+            }
             int event_of(std::size_t place) const { return of_event_[place]; }
             ReadStats stats() const {
                 ReadStats all;
@@ -765,6 +705,9 @@ namespace bolt::front {
         private:
             // The first shift of the lattice; the others are steps from it.
             static constexpr Vec2 SHIFT{0.25, 0.125};
+            // The events whose lines tell one of them how near things are.
+            static constexpr int WAYS = 16;
+            static constexpr Frame UPRIGHT{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
 
             const OpenPlaces::At& at(int event) const { return *events_[static_cast<std::size_t>(event)]; }
 
@@ -786,469 +729,261 @@ namespace bolt::front {
                 return size;
             }
 
-            // How far x is from a place, in what it is read far. The least radius holds along the surface alone: a step
-            // along the normal counts by what the place sees near it, for behind a board with holes stands a wall that
-            // looks the same way.
-            Real apart(const Place& p, Vec3 x) const {
-                const Vec3 way = x - p.point;
-                const Real own = counts_.reach * p.distance;
-                if (!(own < p.radius)) {
-                    return length(way) / p.radius;
-                }
-                const Real up = dot(way, p.normal);
-                const Vec3 along = way - up * p.normal;
-                // (On a line where two surfaces touch the place sees one at no distance: it is read on its surface
-                // alone.)
-                const Real off = up == 0 ? Real(0) : up / own;
-                return std::sqrt(dot(along, along) / (p.radius * p.radius) + off * off);
+            // How far an event is from a place, in what the place is read far there: by the lesser of the two mean
+            // distances, for what is near one of them may hide from it what the other sees. And how far it is off the
+            // place's surface.
+            Real apart(const Place& p, const OpenPlaces::At& e, Real distance) const {
+                const Vec3 way = e.point - p.point;
+                const Real radius = std::max(counts_.reach * std::min(p.distance, distance), p.least);
+                const Real off = off_surface(way, p.normal, e.normal, counts_.facing);
+                return std::sqrt(dot(way, way) / (radius * radius) + off * off);
             }
-            Real weight(const Place& p, const OpenPlaces::At& e) const {
+            // `distance`: the event's own.
+            Real weight(const Place& p, const OpenPlaces::At& e, Real distance) const {
                 const Real turn = (dot(e.normal, p.normal) - counts_.facing) / (1 - counts_.facing);
                 if (!(turn > 0)) {
                     return 0;
                 }
-                return std::max(Real(0), 1 - apart(p, e.point)) * std::min(Real(1), turn);
-            }
-            // Nothing that is near a place is farther from another than by the way between the two: the distance of `p`
-            // is at most that of any other that looks the same way, and the way to it. (By their own distances, for a
-            // bound of a bound is one by the shorter way.)
-            template <class Others> void bound(Place* p, const Others& others) const {
-                p->distance = others.bound(p->point, p->normal, counts_.facing, std::min(p->own, p->distance));
-                p->radius = std::max(counts_.reach * p->distance, p->least);
-            }
-            Real covering(const OpenPlaces::At& e) const {
-                Real sum = 0;
-                index_.about(e.point, [&](int n) { sum += weight(places_[static_cast<std::size_t>(n)], e); });
-                return sum;
+                return std::max(Real(0), 1 - apart(p, e, distance)) * std::min(Real(1), turn);
             }
 
-            bool comes_by(const LookEnd& end, std::size_t k) const {
-                return end.cell == bright_.pieces[k].cell && end.piece == bright_.pieces[k].piece;
-            }
-            // The step adds nothing any more.
-            static void silence(std::uint32_t step, Record* record) {
-                record->steps[step] = {Step::Kind::LIGHT, Part::NONE, static_cast<std::uint32_t>(record->light.size())};
-                record->light.push_back({});
-            }
-
-            // The pattern of points of a piece: its own, the same from every place.
-            Vec3 turn_of(std::size_t k) const {
-                const std::uint64_t key = mix64((static_cast<std::uint64_t>(bright_.pieces[k].cell) << 32) ^
-                                                static_cast<std::uint64_t>(bright_.pieces[k].piece));
-                const auto turned = [key](Real by, std::uint64_t what) {
-                    const Real x = by + keyed_uniform(key, 0, 0, what);
-                    return x - std::floor(x);
-                };
-                return {turned(turn_.x, 1), turned(turn_.y, 2), turned(turn_.z, 3)};
-            }
-
-            // What a piece must shine with to be named by the place. (By the whole lattice: a fine place looks along a
-            // part of it, and an event reads several, that look along the others.)
-            Real least_of(const Place& p) const {
-                return counts_.named / 100 * static_cast<Real>(lattice_.size()) * line_keys::largest(p.mean);
-            }
-
-            // The directions of the place and of those near it together.
-            std::size_t looks_of(const Place& p, const std::vector<int>& near) const {
-                std::size_t sum = p.light.size();
-                for (const int n : near) {
-                    sum += places_[static_cast<std::size_t>(n)].light.size();
-                }
-                return sum;
-            }
-            // The lines a place has for its named pieces: a fine one as many fewer as it has directions.
-            int budget_of(const Place& p) const {
-                return p.fine() ? (counts_.named_lines + p.stride - 1) / p.stride : counts_.named_lines;
-            }
-
-            // A piece the place may join: what it would bring if nothing hid it, over the place's mean, and its lines.
-            struct Candidate {
-                std::size_t piece = 0;
-                Real share = 0;
-                // The part of a place's directions that would meet it.
-                Real part = 0;
-                int lines = 0;
+            // What some lines of a place find, by line.
+            struct Found {
+                std::vector<LineAnswer> answers;
+                std::vector<LookEnd> ends;
+                std::vector<LookTurn> turned;
             };
-            // The part of a place's directions that would meet a piece with nothing in the way.
-            Real part_of(const Place& p, std::size_t k) const {
-                constexpr int PROBES = 4;
-                thread_local std::vector<Vec3> probes;
-                probes.clear();
-                const Real solid_angle = bright_.join(k, p.point, PROBES, turn_of(k), &probes);
-                Real cosine = 0;
-                for (const Vec3 d : probes) {
-                    cosine += std::max(Real(0), dot(d, p.normal)) / PROBES;
-                }
-                return solid_angle * cosine / PI;
-            }
-            // Nothing (0 lines) where the piece is behind its own face or under the place's.
-            Candidate weigh(const Place& p, std::size_t k, Real radiance) const {
-                const int most_lines = budget_of(p);
-                Candidate c;
-                c.piece = k;
-                c.part = part_of(p, k);
-                c.share = radiance * c.part / line_keys::largest(p.mean);
-                // As many lines that one of them is a step of no more than `named` percent.
-                const Real wanted = std::ceil(100 * c.share / counts_.named);
-                c.lines = !(c.share > 0)                           ? 0
-                          : wanted < static_cast<Real>(most_lines) ? static_cast<int>(wanted)
-                                                                   : most_lines;
-                return c;
-            }
-
-            // The pieces that a line of the place or of one near it met: those joined, with their lines; and in
-            // `shared` (ascending) all others, for what is bright is never one place's alone.
-            std::vector<Candidate> names_of(const Place& p, const std::vector<int>& near,
-                                            std::vector<std::size_t>* shared, int* too_many) const {
-                const Real least = least_of(p);
-                const int most_lines = budget_of(p);
-                if (!(least > 0) || most_lines < 1) {
-                    return {};
-                }
-                struct Seen {
-                    Real light = 0;  // the most that another met
-                    bool by_others = false;
-                };
-                std::map<std::size_t, Seen> seen;
-                const auto take = [&](const Place& of, bool other) {
-                    for (const Place::Met& m : of.met) {
-                        if (bright_.pieces[m.piece].brightest > least || m.light > least) {
-                            Seen& piece = seen[m.piece];
-                            if (other) {
-                                piece.light = std::max(piece.light, m.light);
-                                piece.by_others = true;
-                            }
-                        }
-                    }
-                };
-                take(p, false);
-                for (const int n : near) {
-                    take(places_[static_cast<std::size_t>(n)], true);
-                }
-                std::vector<Candidate> out;
-                int lines = 0;
-                for (const auto& [k, met] : seen) {
-                    const Candidate c = weigh(p, k, std::max(met.light, bright_.toward(k, p.point)));
-                    // (A place in the plane of a face, on the floor where a cell's box stands: the piece has no size
-                    // from it, and what its lines bring through it stays theirs.)
-                    if (!(c.part > 0)) {
-                        continue;
-                    }
-                    // (Never by what the place itself met: else what it meets would count in full and what it misses
-                    // for nothing, and light would be lost. Nor where the piece is bright by the light that a line
-                    // chanced to bring alone: whether the others met that is chance as well.)
-                    const bool chance = world_.turned_by_places() && !(bright_.pieces[k].brightest > least);
-                    if (chance || static_cast<Real>(looks_of(p, near)) * c.part < CERTAIN || c.lines < 1 ||
-                        !met.by_others) {
-                        shared->push_back(k);
-                    } else {
-                        out.push_back(c);
-                        lines += c.lines;
-                    }
-                }
-                if (lines <= most_lines) {
-                    return out;
-                }
-                // Too few for all: by what they bring, one at the least.
-                std::sort(out.begin(), out.end(), [](const Candidate& a, const Candidate& b) {
-                    return a.share != b.share ? a.share > b.share : a.piece < b.piece;
-                });
-                const auto most = static_cast<std::size_t>(most_lines);
-                *too_many = static_cast<int>(out.size() - std::min(out.size(), most));
-                for (std::size_t n = most; n < out.size(); ++n) {
-                    shared->push_back(out[n].piece);
-                }
-                std::sort(shared->begin(), shared->end());
-                out.resize(std::min(out.size(), most));
-                Real shares = 0;
-                for (const Candidate& c : out) {
-                    shares += c.share;
-                }
-                int left = most_lines;
-                for (std::size_t n = 0; n < out.size(); ++n) {
-                    const int others = static_cast<int>(out.size() - n) - 1;
-                    const int lot = static_cast<int>(std::lround(out[n].share / shares * static_cast<Real>(left)));
-                    shares -= out[n].share;
-                    out[n].lines = std::clamp(lot, 1, std::min(out[n].lines, left - others));
-                    left -= out[n].lines;
-                }
-                return out;
-            }
-
-            // The place names its pieces: they are left out of its directions and joined by lines.
-            void name(std::size_t place, const std::vector<int>& near, Place* p) const {
-                const OpenPlaces::At& e = at(of_event_[place]);
-                std::vector<std::size_t> shared;  // ascending
-                const std::vector<Candidate> named = names_of(*p, near, &shared, &p->too_many);
-                if (named.empty() && shared.empty()) {
-                    return;
-                }
-                const auto is_shared = [&](std::size_t k) {
-                    return std::binary_search(shared.begin(), shared.end(), k);
-                };
-                for (const Place::Met& m : p->met) {
-                    if (is_shared(m.piece) || std::any_of(named.begin(), named.end(),
-                                                          [&](const Candidate& c) { return c.piece == m.piece; })) {
-                        p->light[p->slot(m.direction)] = m.rest;
-                    }
-                }
-                // Of a shared piece what all of them met over what they would have met with nothing in the way, times
-                // its size from here.
-                struct Shared {
-                    Real expected = 0;
-                    Vec3 toward{};
-                    Colour brought{}, whole{};
-                };
-                std::map<std::size_t, Shared> met;
-                const auto gather = [&](const Place& of) {
-                    const Frame frame = frame_of(of.normal);
-                    for (const Place::Met& m : of.met) {
-                        if (is_shared(m.piece) && part_of(of, m.piece) > 0) {
-                            const Vec3 d = square_direction(frame, lattice_[m.direction]);
-                            Shared& to = met[m.piece];
-                            to.toward = to.toward + line_keys::largest(m.brought) * d;
-                            to.brought = to.brought + m.brought;
-                            to.whole = to.whole + (PI / dot(d, of.normal)) * m.brought;
-                        }
-                    }
-                };
-                gather(*p);
-                for (const int n : near) {
-                    gather(places_[static_cast<std::size_t>(n)]);
-                }
-                Colour of_shared{};
-                for (auto& [k, piece] : met) {
-                    const auto expects = [&, k = k](const Place& of) {
-                        return static_cast<Real>(of.light.size()) * part_of(of, k);
-                    };
-                    piece.expected = expects(*p);
-                    for (const int n : near) {
-                        piece.expected += expects(places_[static_cast<std::size_t>(n)]);
-                    }
-                    const Real each = piece.expected > 0 ? part_of(*p, k) / piece.expected : Real(0);
-                    piece.whole = each * piece.whole;
-                    of_shared = of_shared + each * piece.brought;
-                }
-                p->mean = {};
-                const Real part = Real(1) / static_cast<Real>(p->light.size());
-                for (const Colour& c : p->light) {
-                    p->mean = p->mean + part * c;
-                }
-                p->mean = p->mean + of_shared;
-                for (const auto& [k, piece] : met) {
-                    const std::optional<Vec3> toward = direction_of(piece.toward);
-                    if (toward && line_keys::largest(piece.whole) > 0) {
-                        p->named.push_back({*toward, piece.whole});
-                    }
-                }
-                ReadStats& stats = stats_[static_cast<std::size_t>(omp_get_thread_num())];
-                for (const Candidate& c : named) {
-                    join(e, c.piece, c.lines, p, stats);
-                }
-            }
-
-            // Adds the light of a named piece to the place, by `count` lines.
-            void join(const OpenPlaces::At& e, std::size_t k, int count, Place* p, ReadStats& stats) const {
-                thread_local std::vector<Vec3> directions, above;
-                directions.clear();
-                above.clear();
-                const Real solid_angle = bright_.join(k, e.point, count, turn_of(k), &directions);
-                std::copy_if(directions.begin(), directions.end(), std::back_inserter(above),
-                             [&](Vec3 d) { return dot(d, e.normal) > 0; });
-                if (!(solid_angle > 0) || above.empty()) {
-                    return;
-                }
-                thread_local Record record;
-                thread_local std::vector<LookEnd> ends;
-                record.clear();
-                ends.clear();
-                thread_local std::vector<Real> near;
-                near.clear();
-                world_.look_out(*world_.look_lines(e, above, {}), 0, above.size(), record, &ends, &near, nullptr,
-                                stats);
-                // Of the lines only what they bring from where they come by the piece.
-                std::vector<char> kept(record.steps.size(), 0);
-                for (const LookEnd& end : ends) {
-                    if (comes_by(end, k)) {
-                        std::fill(kept.begin() + end.first, kept.begin() + end.last, char(1));
-                    }
-                }
-                for (std::uint32_t s = 0; s < kept.size(); ++s) {
-                    if (kept[s] == 0) {
-                        silence(s, &record);
-                    }
-                }
-                Colour sum{}, whole{};
-                Vec3 toward{};
-                for (std::size_t j = 0; j < above.size(); ++j) {
-                    const Colour value = light_.read(record, j, nullptr, stats).value;
-                    const Colour part = (solid_angle / static_cast<Real>(count)) * value;
-                    const Real cosine = dot(above[j], e.normal);
-                    whole = whole + part;
-                    sum = sum + (cosine / PI) * part;
-                    toward = toward + (cosine * line_keys::largest(part)) * above[j];
-                }
-                const std::optional<Vec3> middle = direction_of(toward);
-                if (middle && line_keys::largest(sum) > 0) {
-                    p->mean = p->mean + sum;
-                    p->named.push_back({*middle, whole});
-                }
-                p->joined_lines += static_cast<int>(above.size());
-                ++p->joined;
-            }
-
-            // What some directions of a place find.
             struct Piece {
                 std::size_t place = 0, begin = 0, end = 0;
-                std::vector<LineAnswer> answers;
-                std::vector<Real> near;
-                std::vector<LookTurn> turned;
-                std::vector<Place::Met> met;
+                Found found;
             };
-            // The places look along directions of the lattice, given by their numbers, each in pieces of `size`: a
-            // thread takes a piece and not a place, for one place can cost as much as thirty others. What a place's
-            // lines have in common is made by the first that comes, and its pieces are joined in the order of the
-            // directions.
-            void look(const std::vector<int>& of_events, const std::vector<std::vector<int>>& numbers, std::size_t size,
-                      const std::vector<Place*>& places) const {
+            // The places look along the directions given, in pieces of `size`: a thread takes a piece and not a place,
+            // for one place can cost as much as thirty others. `numbers`: what is drawn on a line's way is keyed by.
+            // What a place's lines have in common is made by the first that comes; `take` gets the pieces of a place in
+            // the order of its lines.
+            void look(const std::vector<int>& of_events, const std::vector<std::vector<Vec3>>& directions,
+                      const std::vector<std::vector<int>>& numbers, std::size_t size,
+                      const std::function<void(std::size_t place, std::size_t begin, const Found&)>& take) const {
                 std::vector<Piece> pieces;
                 std::size_t most = 0;
-                for (const std::vector<int>& some : numbers) {
+                for (const std::vector<Vec3>& some : directions) {
                     most = std::max(most, some.size());
                 }
                 // (The first pieces of all come first: so few wait for what a place's lines have in common.)
                 for (std::size_t begin = 0; begin < most; begin += size) {
-                    for (std::size_t k = 0; k < places.size(); ++k) {
-                        if (begin < numbers[k].size()) {
-                            pieces.push_back({k, begin, std::min(begin + size, numbers[k].size()), {}, {}, {}, {}});
+                    for (std::size_t k = 0; k < directions.size(); ++k) {
+                        if (begin < directions[k].size()) {
+                            pieces.push_back({k, begin, std::min(begin + size, directions[k].size()), {}});
                         }
                     }
                 }
-                std::vector<std::shared_ptr<const World::LookLines>> lines(places.size());
-                const std::unique_ptr<std::once_flag[]> made(new std::once_flag[places.size()]);
+                std::vector<std::shared_ptr<const World::LookLines>> lines(directions.size());
+                const std::unique_ptr<std::once_flag[]> made(new std::once_flag[directions.size()]);
                 in_parallel(
                     pieces.size(),
                     [&](std::size_t n) {
                         Piece& piece = pieces[n];
                         const std::size_t k = piece.place;
-                        const OpenPlaces::At& e = at(of_events[k]);
                         std::call_once(made[k], [&] {
-                            const Frame frame = frame_of(e.normal);
-                            std::vector<Vec3> directions;
-                            for (const int j : numbers[k]) {
-                                directions.push_back(square_direction(frame, lattice_[static_cast<std::size_t>(j)]));
-                            }
-                            lines[k] = world_.look_lines(e, directions, numbers[k]);
+                            lines[k] = world_.look_lines(at(of_events[k]), directions[k], numbers[k]);
                         });
-                        look(*lines[k], numbers[k], &piece);
+                        ReadStats& stats = stats_[static_cast<std::size_t>(omp_get_thread_num())];
+                        thread_local Record record;
+                        record.clear();
+                        Found& found = piece.found;
+                        world_.look_out(*lines[k], piece.begin, piece.end, record, &found.ends, &found.turned, stats);
+                        for (std::size_t j = 0; j < piece.end - piece.begin; ++j) {
+                            found.answers.push_back(light_.read(record, j, nullptr, stats));
+                        }
                     },
                     1);
-                std::vector<std::vector<const Piece*>> of_place(places.size());
+                std::vector<std::vector<const Piece*>> of_place(directions.size());
                 for (const Piece& piece : pieces) {
                     of_place[piece.place].push_back(&piece);
                 }
-                in_parallel(places.size(), [&](std::size_t k) {
+                in_parallel(directions.size(), [&](std::size_t k) {
                     for (const Piece* piece : of_place[k]) {
-                        join_piece(*piece, numbers[k], places[k]);
+                        take(k, piece->begin, piece->found);
                     }
                 });
             }
-            void look(const World::LookLines& lines, const std::vector<int>& numbers, Piece* piece) const {
-                ReadStats& stats = stats_[static_cast<std::size_t>(omp_get_thread_num())];
-                thread_local Record record;
-                record.clear();
-                thread_local std::vector<LookEnd> ends;
-                ends.clear();
-                world_.look_out(lines, piece->begin, piece->end, record, &ends, &piece->near, &piece->turned, stats);
-                for (std::size_t n = 0; n < piece->end - piece->begin; ++n) {
-                    piece->answers.push_back(light_.read(record, n, nullptr, stats));
-                }
-                // Those that came by a bright piece, with what else they bring.
-                for (const LookEnd& end : ends) {
-                    const auto found = piece_.find({end.cell, end.piece});
-                    const auto j = static_cast<std::uint32_t>(numbers[piece->begin + end.line]);
-                    const Colour whole = piece->answers[end.line].value;
-                    if (found == piece_.end() || !(line_keys::largest(whole) > 0)) {
-                        continue;
-                    }
-                    for (std::uint32_t s = end.first; s < end.last; ++s) {
-                        silence(s, &record);
-                    }
-                    const Colour rest = light_.read(record, end.line, nullptr, stats).value;
-                    piece->met.push_back(
-                        {j, static_cast<std::uint32_t>(found->second), line_keys::largest(whole), whole - rest, rest});
-                }
+            // The direction of the lattice that a place's slot holds, and what it stands for in a mean by the cosine.
+            static std::size_t direction_of(const Place& p, std::size_t slot) {
+                return static_cast<std::size_t>(p.first) + slot * static_cast<std::size_t>(p.stride);
             }
-            static void join_piece(const Piece& piece, const std::vector<int>& numbers, Place* p) {
-                const Real part = Real(1) / static_cast<Real>(p->light.size());
-                for (std::size_t n = 0; n < piece.answers.size(); ++n) {
-                    p->near += piece.near[n];
-                    p->turned.push_back(piece.turned[n]);
-                    if (!p->sky.empty()) {
-                        p->sky[p->slot(static_cast<std::size_t>(numbers[piece.begin + n]))] = piece.turned[n].sky;
-                    }
-                    p->light[p->slot(static_cast<std::size_t>(numbers[piece.begin + n]))] = piece.answers[n].value;
-                    p->unknown = p->unknown + part * piece.answers[n].tally.unknown;
+            Real share(const Place& p, std::size_t slot) const { return shares_[direction_of(p, slot)]; }
+            // Its light over the hemisphere by the cosine, by all its lines.
+            Colour mean_of(const Place& p) const {
+                const Real part = Real(1) / static_cast<Real>(p.light.size());
+                Colour mean = p.aimed_mean;
+                for (std::size_t slot = 0; slot < p.light.size(); ++slot) {
+                    mean = mean + (part * share(p, slot)) * p.light[slot];
                 }
-                p->met.insert(p->met.end(), piece.met.begin(), piece.met.end());
+                return mean;
+            }
+            // Along directions of the lattice, given by their numbers.
+            void look_along(const std::vector<int>& of_events, const std::vector<std::vector<int>>& numbers,
+                            std::size_t size, const std::vector<Place*>& places) const {
+                std::vector<std::vector<Vec3>> directions(places.size());
+                in_parallel(places.size(), [&](std::size_t k) {
+                    const Frame frame = frame_of(at(of_events[k]).normal);
+                    for (const int j : numbers[k]) {
+                        directions[k].push_back(place_direction(frame, lattice_[static_cast<std::size_t>(j)]));
+                    }
+                });
+                look(of_events, directions, numbers, size, [&](std::size_t k, std::size_t begin, const Found& found) {
+                    Place& p = *places[k];
+                    const Real part = Real(1) / static_cast<Real>(p.light.size());
+                    for (std::size_t n = 0; n < found.answers.size(); ++n) {
+                        const std::size_t slot = p.slot(static_cast<std::size_t>(numbers[k][begin + n]));
+                        const Real of_all = share(p, slot);
+                        p.turned.push_back(found.turned[n]);
+                        p.turned.back().goes_on *= of_all;
+                        if (!p.sky.empty()) {
+                            p.sky[slot] = found.turned[n].sky;
+                        }
+                        p.light[slot] = found.answers[n].value;
+                        p.ends[slot] = found.ends[n];
+                        p.unknown = p.unknown + (part * of_all) * found.answers[n].tally.unknown;
+                    }
+                });
             }
 
-            // The numbers of a place's directions: those a candidate looks along before it is chosen, evenly taken, or
-            // the rest.
-            static std::vector<int> numbers_of(const Place& p, bool before) {
-                const int every = std::max(1, static_cast<int>(p.light.size()) / FIRST_LOOK);
-                std::vector<int> out;
-                for (int n = 0; n < static_cast<int>(p.light.size()); ++n) {
-                    if ((n % every == 0) == before) {
-                        out.push_back(p.first + n * p.stride);
+            // The lines of a place to patches: the point and its patch, the direction, what is drawn on the way is
+            // keyed by, and how many such lines go to the patch in the mean.
+            struct Aims {
+                std::vector<Vec3> points, directions;
+                std::vector<int> patches, numbers;
+                std::vector<Real> expected;
+            };
+            // Of a line that came to a point of patch k: 1 over the lines of a place that go that way in the mean, to a
+            // steradian. Of its `even` directions they are place_density; of those to patches `expected` go to this
+            // one, whose even points lie r^2 / (A cos') to a steradian.
+            Real one_over(const OpenPlaces::At& e, const LookEnd& end, std::size_t k, Real even, Real expected,
+                          Vec3 direction) const {
+                const Vec3 way = end.point - e.point;
+                const Real lit = patches_.area[k] * std::abs(dot(direction, end.normal));
+                return lit / (even * place_density(dot(direction, e.normal)) * lit + expected * dot(way, way));
+            }
+            // The place weighs all patches, draws those that its other lines go to, as many as it has directions, and
+            // takes the light of its directions for what it is beside these lines. The k-th draw has the same numbers
+            // at every place, and a fine one takes every fourth: so places near each other ask the same points.
+            Aims aim(const OpenPlaces::At& e, Place* p) const {
+                thread_local PatchWeights weights;
+                weights.weigh(patches_, e.point, e.normal);
+                const std::vector<LookEnd> ends = std::move(p->ends);
+                p->ends = {};
+                Aims out;
+                if (weights.none()) {
+                    return out;
+                }
+                const Real count = static_cast<Real>(p->light.size());
+                const Frame frame = frame_of(p->normal);
+                for (std::size_t slot = 0; slot < ends.size(); ++slot) {
+                    const int k = patches_.find(ends[slot].cell, ends[slot].place);
+                    if (k < 0) {
+                        continue;
                     }
+                    const Real expected = count * weights.chance(static_cast<std::size_t>(k));
+                    if (expected > 0) {
+                        const Vec3 d = place_direction(frame, lattice_[direction_of(*p, slot)]);
+                        p->light[slot] = (count * place_density(dot(d, e.normal)) *
+                                          one_over(e, ends[slot], static_cast<std::size_t>(k), count, expected, d)) *
+                                         p->light[slot];
+                    }
+                }
+                const int all = static_cast<int>(lattice_.size());
+                for (int j = p->fine() ? aim_.first : 0; j < all; j += p->stride) {
+                    ++p->sent;
+                    const std::size_t k = weights.draw((static_cast<Real>(j) + aim_.patch) / static_cast<Real>(all));
+                    const Real which = aim_.triangle + static_cast<Real>(j) * Real(0.6180339887498949);
+                    const Vec3 point =
+                        patches_.point(k, which - std::floor(which), line_keys::lattice_point(j, aim_.point));
+                    const Vec3 way = point - e.point;
+                    if (!(dot(way, e.normal) > 0)) {
+                        continue;
+                    }
+                    out.points.push_back(point);
+                    out.directions.push_back(normalize(way));
+                    out.patches.push_back(static_cast<int>(k));
+                    out.numbers.push_back(static_cast<int>(lattice_.size()) + j);
+                    out.expected.push_back(count * weights.chance(k));
                 }
                 return out;
             }
+            // The lines to the patches. One that does not come to its very point brings nothing.
+            void look_at_patches(const std::vector<int>& of_events, const std::vector<Aims>& aims,
+                                 const std::vector<Place*>& places) const {
+                std::vector<std::vector<Vec3>> directions;
+                std::vector<std::vector<int>> numbers;
+                for (const Aims& a : aims) {
+                    directions.push_back(a.directions);
+                    numbers.push_back(a.numbers);
+                }
+                look(of_events, directions, numbers, PIECE, [&](std::size_t k, std::size_t begin, const Found& found) {
+                    const OpenPlaces::At& e = at(of_events[k]);
+                    const Aims& a = aims[k];
+                    Place& p = *places[k];
+                    const Real count = static_cast<Real>(p.light.size());
+                    for (std::size_t n = 0; n < found.answers.size(); ++n) {
+                        const std::size_t line = begin + n;
+                        const LookEnd& end = found.ends[n];
+                        const Vec3 off = end.point - a.points[line], way = a.points[line] - e.point;
+                        if (patches_.find(end.cell, end.place) != a.patches[line] ||
+                            !(length(off) <= numerics().place_reached * length(way))) {
+                            continue;
+                        }
+                        const Vec3 d = a.directions[line];
+                        const Colour whole =
+                            one_over(e, end, static_cast<std::size_t>(a.patches[line]), count, a.expected[line], d) *
+                            found.answers[n].value;
+                        p.aimed.push_back({d, whole});
+                        p.aimed_mean = p.aimed_mean + (dot(d, e.normal) / PI) * whole;
+                    }
+                });
+                in_parallel(places.size(), [&](std::size_t k) {
+                    Place& p = *places[k];
+                    p.mean = mean_of(p);
+                });
+            }
 
-            // Whether many of its first lines are turned close by.
+            // Whether many of its lines are turned close by.
             static bool turned_close(const Place& p) {
                 Real close = 0;
                 for (const LookTurn& turn : p.turned) {
-                    close += turn.way <= TURNED_WITHIN * p.own ? turn.goes_on : Real(0);
+                    close += turn.way <= TURNED_WITHIN * p.distance ? turn.goes_on : Real(0);
                 }
                 return close >= TURNED_SHARE * static_cast<Real>(p.turned.size());
             }
-            // A fine place takes all directions; those it has looked along are among them.
-            void all_round(Place* p) const {
-                const std::vector<int> before = numbers_of(*p, true);
+            // A fine place takes all directions; those it has looked along, `before`, are among them. The others.
+            std::vector<int> all_round(Place* p, const std::vector<int>& before) const {
                 Place whole = *p;
                 whole.first = 0;
                 whole.stride = 1;
                 whole.light.assign(lattice_.size(), {});
-                for (const int j : before) {
-                    whole.light[static_cast<std::size_t>(j)] = p->light[p->slot(static_cast<std::size_t>(j))];
-                }
-                if (!p->sky.empty()) {
-                    whole.sky.assign(lattice_.size(), {});
-                    for (const int j : before) {
-                        whole.sky[static_cast<std::size_t>(j)] = p->sky[p->slot(static_cast<std::size_t>(j))];
+                whole.ends.assign(lattice_.size(), {});
+                whole.sky.assign(p->sky.empty() ? 0 : lattice_.size(), {});
+                for (std::size_t slot = 0; slot < before.size(); ++slot) {
+                    const auto j = static_cast<std::size_t>(before[slot]);
+                    whole.light[j] = p->light[slot];
+                    whole.ends[j] = p->ends[slot];
+                    if (!p->sky.empty()) {
+                        whole.sky[j] = p->sky[slot];
                     }
                 }
                 whole.unknown = (Real(1) / static_cast<Real>(p->stride)) * p->unknown;
                 whole.looked = before;
                 *p = std::move(whole);
-            }
-            // The directions that it has not looked along yet.
-            static std::vector<int> rest_of(const Place& p) {
-                if (p.looked.empty()) {
-                    return numbers_of(p, false);
-                }
                 std::vector<int> out;
-                for (int j = 0; j < static_cast<int>(p.light.size()); ++j) {
-                    if (!std::binary_search(p.looked.begin(), p.looked.end(), j)) {
+                for (int j = 0; j < static_cast<int>(lattice_.size()); ++j) {
+                    if (!std::binary_search(before.begin(), before.end(), j)) {
                         out.push_back(j);
                     }
                 }
                 return out;
             }
 
-            // A candidate, by its first directions.
+            // The place of an event, before it has looked.
             Place started(int event) const {
                 const OpenPlaces::At& e = at(event);
                 Place p;
@@ -1260,47 +995,15 @@ namespace bolt::front {
                     p.stride = counts_.cosets;
                 }
                 p.light.resize(lattice_.size() / static_cast<std::size_t>(p.stride));
+                p.ends.resize(p.light.size());
                 if (world_.sky_by_places()) {
                     p.sky.resize(p.light.size());
                 }
                 p.least = counts_.least_pixels * pixel_ * e.travelled;
+                p.distance = distance_[static_cast<std::size_t>(event)];
+                p.distance = bounds_->bound(p.point, p.normal, counts_.facing, p.distance);
                 return p;
             }
-            // The places that may be made of some events, by the first of their directions.
-            std::vector<Place> probe(const std::vector<int>& of_events) const {
-                std::vector<Place> made(of_events.size());
-                std::vector<std::vector<int>> numbers(made.size());
-                std::vector<Place*> places(made.size());
-                in_parallel(made.size(), [&](std::size_t k) {
-                    made[k] = started(of_events[k]);
-                    numbers[k] = numbers_of(made[k], true);
-                    places[k] = &made[k];
-                });
-                look(of_events, numbers, FIRST_PIECE, places);
-                in_parallel(made.size(), [&](std::size_t k) {
-                    made[k].own = static_cast<Real>(numbers[k].size()) / made[k].near;
-                    bound(&made[k], bounds_);
-                });
-                return made;
-            }
-
-            // Of the places that are chosen the rest.
-            void finish(const std::vector<int>& of_events, const std::vector<Place*>& places) const {
-                std::vector<std::vector<int>> numbers(places.size());
-                in_parallel(places.size(), [&](std::size_t k) { numbers[k] = rest_of(*places[k]); });
-                look(of_events, numbers, PIECE, places);
-                in_parallel(places.size(), [&](std::size_t k) {
-                    Place& p = *places[k];
-                    const Real part = Real(1) / static_cast<Real>(p.light.size());
-                    for (const Colour& c : p.light) {
-                        p.mean = p.mean + part * c;
-                    }
-                    // (All that it met stays on its list, also what is not bright for it: a darker place near it shares
-                    // such a piece, and counts on the directions of this one.)
-                    p.own = static_cast<Real>(p.light.size()) / p.near;
-                });
-            }
-
             // The directions of a normal, and the share of the hemisphere each stands for over its cosine, times pi.
             struct Way {
                 std::vector<Vec3> directions;
@@ -1313,6 +1016,9 @@ namespace bolt::front {
                 LightArrays joined, sky;
                 std::vector<Colour> values;
                 std::vector<Vec3> local;
+                // The same of the places' lines to patches.
+                std::vector<Vec3> toward;
+                std::vector<Colour> brought, answers;
                 int cell = -1, way = -1;
             };
 
@@ -1325,28 +1031,35 @@ namespace bolt::front {
             std::vector<CosineFunction> functions_;
             std::vector<Real> even_;
             std::vector<Vec3> even_turn_;
-            const NamedPieces& bright_;
+            const LitPatches& patches_;
             const std::vector<const OpenPlaces::At*>& events_;
             // By event: the coset of the directions its place would look along; -1: all of them.
             const std::vector<signed char> kind_;
             const Real pixel_;
             std::vector<Vec2> lattice_;
-            Vec3 turn_{};  // of the points on a named piece
+            std::vector<Real> shares_;  // by point of it (cosine_share)
+            // The first of the numbers that draw a patch, a triangle of it and the point there, and the first of the
+            // draws that a fine place takes.
+            struct {
+                Real patch = 0, triangle = 0;
+                Vec2 point{};
+                int first = 0;
+            } aim_;
             std::vector<Place> places_;
             std::vector<int> of_event_;
             const Vec3 low_;
             const Real size_;
             Index index_;
-            Bounds bounds_;
-            // The candidates of the parts that go together, how far a place of each could be read at the most, and an
-            // index of these.
-            std::vector<int> waiting_;
-            std::vector<Real> waiting_reach_, waiting_stands_;
-            Index waiting_index_;
+            // By event the number that draws its line, and its mean distance.
+            const std::vector<int> line_of_;
+            const std::vector<char> coarse_;  // whether it is of a coarse level
+            std::vector<Real> distance_;
+            // Nothing that is near a place is farther from another than by the way between the two: a place's distance
+            // is at most that of any event of the coarse levels that looks the same way, and the way to it.
+            std::unique_ptr<const BoundTree> bounds_;
             std::vector<Way> ways_;
             mutable std::vector<Desk> desks_;
             mutable std::vector<ReadStats> stats_;
-            std::map<std::pair<int, int>, std::size_t> piece_;  // the bright pieces, by cell and piece
         };
 
     }  // namespace
@@ -1373,15 +1086,14 @@ namespace bolt::front {
     }  // namespace
 
     PlaceReport light_by_places(const World& world, const Light& light, const Carrier& cells, const CarryCamera& camera,
-                                const PlaceCounts& counts, const NamedPieces& bright, const Scattered& scattered,
+                                const PlaceCounts& counts, const LitPatches& patches, const Scattered& scattered,
                                 const std::vector<OpenPlaces>& open, std::vector<Record>* records, ReadStats* stats,
                                 std::vector<Real>* made) {
         if (counts.side < 1 || (counts.cosets != 1 && counts.cosets != 2 && counts.cosets != 4) ||
-            counts.side * counts.side % counts.cosets != 0 || !(counts.reach > 0) || !(counts.least_pixels > 0) ||
-            !(counts.facing < 1) || !(counts.named >= 0) || counts.named_lines < 0) {
-            throw std::invalid_argument("quill: a place needs directions that fall into 1, 2 or 4 "
-                                        "equal parts, a reach above 0, a cosine below 1 "
-                                        "and a line to a named piece");
+            counts.side * counts.side % (2 * counts.cosets) != 0 || !(counts.reach > 0) || !(counts.least_pixels > 0) ||
+            !(counts.facing < 1) || !(counts.direction_share > 0)) {
+            throw std::invalid_argument("quill: a place needs lines whose half falls into 1, 2 or 4 equal parts, a "
+                                        "reach above 0, a cosine below 1 and a share above 0 for a direction");
         }
         std::vector<const OpenPlaces::At*> events;
         for (const OpenPlaces& of : open) {
@@ -1402,6 +1114,7 @@ namespace bolt::front {
         });
         std::map<std::pair<int, int>, std::vector<int>> parts;
         std::vector<signed char> kind(events.size(), -1);
+        std::vector<char> coarse(events.size(), 0);
         // (The events of later repetitions come after all levels.)
         constexpr int LEVELS = 6;
         std::vector<std::size_t> level_of(events.size());
@@ -1419,6 +1132,7 @@ namespace bolt::front {
             // Of a level, which of the two numbers is odd; and within that every other one along both, so that few
             // events of a part would cover each other.
             level_of[static_cast<std::size_t>(k)] = static_cast<std::size_t>(e.first ? level : LEVELS);
+            coarse[static_cast<std::size_t>(k)] = e.first && step >= COARSE ? 1 : 0;
             const int a = i / step, b = j / step;
             const int odd = level == 0 ? 0 : 2 - (a % 2 + 2 * (b % 2) - 1);
             const int within = a / 2 % 2 + 2 * (b / 2 % 2);
@@ -1429,32 +1143,34 @@ namespace bolt::front {
             parts[e.first ? std::pair(level, 4 * odd + within) : std::pair(std::numeric_limits<int>::max(), 0)]
                 .push_back(k);
         }
-        Looking looking(world, light, cells, camera, counts, bright, events, std::move(kind));
+        // (Pixels beside each other in the order of the quarters of quarters: the lines of near ones are spread
+        // evenly.)
+        std::vector<int> line_of(events.size());
+        for (std::size_t k = 0; k < events.size(); ++k) {
+            const auto i = static_cast<unsigned>(events[k]->pixel % camera.width),
+                       j = static_cast<unsigned>(events[k]->pixel / camera.width);
+            for (unsigned bit = 0; bit < 15; ++bit) {
+                line_of[k] |= static_cast<int>((i >> bit & 1U) << 2 * bit | (j >> bit & 1U) << (2 * bit + 1));
+            }
+        }
+        Looking looking(world, light, cells, camera, counts, patches, events, std::move(kind), std::move(line_of),
+                        std::move(coarse));
+        looking.look_near();
         for (const auto& [part, candidates] : parts) {
             looking.take(candidates);
         }
-        looking.flush();
         looking.report.by_level.resize(LEVELS + 1);
         for (std::size_t k = 0; k < looking.places().size(); ++k) {
             ++looking.report.by_level[level_of[static_cast<std::size_t>(looking.event_of(k))]];
         }
-        // A place that is read less far than it was may leave an event of an earlier part open: again, until none is.
-        for (std::size_t before = 0; before != looking.places().size();) {
-            before = looking.places().size();
-            for (const auto& [part, candidates] : parts) {
-                looking.take(candidates);
-            }
-            looking.flush();
-            looking.report.again += static_cast<long>(looking.places().size() - before);
-            ++looking.report.rounds;
-        }
+        looking.look_round();
         Laps laps;
-        looking.settle();
-        laps.to(&looking.report.seconds.index);
-        looking.name_all();
+        if (world.sky_by_places()) {
+            looking.settle_sky();
+        }
         looking.sum_by_cosine(events);
         looking.set_out();
-        laps.to(&looking.report.seconds.name);
+        laps.to(&looking.report.seconds.ready);
         long by_cosine = 0;
         long links = 0, responses = 0, by_lines = 0, by_patch = 0, unread = 0;
         // By block, for a record is its events' own.
@@ -1469,7 +1185,7 @@ namespace bolt::front {
             for (std::size_t k = first[b]; k < first[b + 1]; ++k) {
                 const OpenPlaces::At& e = *events[k];
                 if (e.turned) {
-                    if (!looking.covered(e)) {
+                    if (!looking.covered(static_cast<int>(k))) {
                         const ScatteredRead* const read =
                             e.scattered < 0 ? nullptr : &record.scattered[static_cast<std::size_t>(e.scattered)];
                         Colour value{};
@@ -1489,7 +1205,7 @@ namespace bolt::front {
                     }
                     leave_out_rows(e, world.turned_by_places(), &record);
                 }
-                const auto [value, unknown] = looking.read(e, &links, &responses, &by_cosine);
+                const auto [value, unknown] = looking.read(static_cast<int>(k), &links, &responses, &by_cosine);
                 record.light[e.light] = value;
                 record.unknown[e.unknown] = unknown;
             }
@@ -1498,7 +1214,6 @@ namespace bolt::front {
         PlaceReport out = std::move(looking.report);
         const ReadStats done = looking.stats();
         out.places = static_cast<long>(looking.places().size());
-        out.lines += out.named_lines;
         out.by_lines = by_lines;
         out.by_cosine = by_cosine;
         out.by_patch = by_patch;
@@ -1509,7 +1224,8 @@ namespace bolt::front {
             std::count_if(events.begin(), events.end(), [](const OpenPlaces::At* e) { return e->turned; });
         out.responses = responses;
         for (const Place& p : looking.places()) {
-            out.bytes += sizeof(Place) + p.light.size() * sizeof(Colour) + p.met.size() * sizeof(Place::Met);
+            out.bytes +=
+                sizeof(Place) + p.light.size() * sizeof(Colour) + p.aimed.size() * sizeof(std::pair<Vec3, Colour>);
             out.fine += p.fine() ? 1 : 0;
             out.whole += p.looked.empty() ? 0 : 1;
         }
@@ -1526,13 +1242,14 @@ namespace bolt::front {
     std::string PlaceReport::text() const {
         std::string levels, parts = "seconds of the places:";
         for (const auto& [name, part] :
-             std::initializer_list<std::pair<const char*, Real>>{{"asking what is open", seconds.open},
-                                                                 {"first looks", seconds.first},
+             std::initializer_list<std::pair<const char*, Real>>{{"the events' lines", seconds.ways},
+                                                                 {"their means", seconds.mean},
+                                                                 {"asking what is open", seconds.open},
                                                                  {"choosing", seconds.choose},
-                                                                 {"the rest of the looks", seconds.rest},
-                                                                 {"bounding", seconds.bound},
-                                                                 {"index", seconds.index},
-                                                                 {"naming", seconds.name},
+                                                                 {"the looks", seconds.look},
+                                                                 {"weighing patches", seconds.weigh},
+                                                                 {"the lines to them", seconds.sent},
+                                                                 {"making ready", seconds.ready},
                                                                  {"events reading", seconds.read}}) {
             parts += std::string(" ") + name + " " + std::to_string(part) + ",";
         }
@@ -1541,16 +1258,13 @@ namespace bolt::front {
             levels += (levels.empty() ? "" : ", ") + std::to_string(n);
         }
         return "places: " + std::to_string(places) + " for " + std::to_string(events) + " events (by level " + levels +
-               "), " + std::to_string(lost) + " more looked and were covered by then; " + std::to_string(again) +
-               " of the places in " + std::to_string(rounds) + " further rounds; they looked " + std::to_string(turns) +
-               " times together; " + std::to_string(fine) + " of them fine, " + std::to_string(under_sky) +
-               " under the sky, " + std::to_string(whole) +
-               " more that all look round for what is turned close by; of " + std::to_string(turned_events) +
-               " events behind a turn " + std::to_string(by_patch) + " by patch, " + std::to_string(by_lines) +
-               " by their own lines, " + std::to_string(unread) + " unknown; " + std::to_string(bytes / 1000000) +
-               " MB\nnamed pieces: " + std::to_string(named) + " joined by " + std::to_string(naming) + " looks with " +
-               std::to_string(named_lines) + " lines, " + std::to_string(unnamed) +
-               " too many\noperations: looks of the places: " + std::to_string(lines) + " lines, " +
+               "), " + std::to_string(fine) + " of them fine, " + std::to_string(under_sky) + " under the sky, " +
+               std::to_string(whole) + " more that all look round for what is turned close by; of " +
+               std::to_string(turned_events) + " events behind a turn " + std::to_string(by_patch) + " by patch, " +
+               std::to_string(by_lines) + " by their own lines, " + std::to_string(unread) + " unknown; " +
+               std::to_string(bytes / 1000000) + " MB\npatches with light: " + std::to_string(patches) + "; of " +
+               std::to_string(sent) + " lines to them " + std::to_string(reached) +
+               " came to their point\noperations: looks of the places: " + std::to_string(lines) + " lines, " +
                std::to_string(segments) + " segments; read by the events: " + std::to_string(links) + " places, " +
                std::to_string(responses) + " responses; " + std::to_string(by_cosine) + " events by " +
                std::to_string(functions) + " functions of the cosine\n" + parts;

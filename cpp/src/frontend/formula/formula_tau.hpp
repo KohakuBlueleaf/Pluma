@@ -21,8 +21,8 @@
 // crossings: each arrival (point, arriving square, the line's weight) asks the triangle kind's
 // own law at the point for its leaving lines on a regular lattice of the law's numbers; every
 // leaving line adds its weight to the leaving state of its side and square; divided by the
-// weight that arrived in that square. A uniform (Lambert) side's B is the albedo at the points
-// the lines met.
+// weight that arrived in that square. A uniform (Lambert) side's B is the patch's own
+// reflectance, the mean of its texture over its open surface (Patch::rho).
 #pragma once
 
 #include <array>
@@ -137,6 +137,8 @@ namespace bolt {
             // part); `balance_unmatched_mass` is the absolute sum of the active rows' distances from
             // their targets.
             int balance_sweeps = 0, balance_stop = 0;
+            // The sweeps that were to be made on the elements' factors and that a row needed the logarithms for.
+            int balance_by_logarithms = 0;
             // Why the cell has no solution (balance_stop 3), said once for the cell.
             std::string balance_note;
             // The measurement of the tables as they are handed out (FormulaCounts::report).
@@ -200,28 +202,27 @@ namespace bolt {
             struct Asked {
                 long elements = 0, of = 0;
             };
-            // The elements that lost more than this share of their measure in `tau` get twice the places a side, or
-            // twice the directions, when compute_tau is called with these lines again.
-            Asked ask(const Tau& tau, Real share, bool places);
+            // The elements that lost the most in `tau` and hold this part of the loss together get twice the places a
+            // side, or twice the directions, when compute_tau is called with these lines again.
+            Asked ask(const Tau& tau, Real part, bool places);
             // All lines stand at the next call.
             void stand();
 
             struct Lines;
 
         private:
-            friend Tau compute_tau(const UnifiedCell&, const Scene&, Vec3, const PatchSet&, const std::vector<Piece>&,
-                                   const CellEntries&, const FormulaCounts&, const LobeBudgetFn*, const EventStartFn*,
+            friend Tau compute_tau(const UnifiedCell&, const Scene&, const PatchSet&, const std::vector<Piece>&,
+                                   const CellEntries&, const FormulaCounts&, const LobeBudgetFn*, const EventAtFn*,
                                    KeptLines*);
             std::unique_ptr<Lines> lines_;
         };
 
-        // `lines` is the line-built cell (its ray part is the law), `scene` and `world_origin`
-        // the scene and the world point of the cell's frame (the albedo at a point). `kept`: the first call leaves its
+        // `lines` is the line-built cell (its ray part is the law), `scene` the scene the
+        // pieces belong to. `kept`: the first call leaves its
         // lines there, a later one makes only those anew that were asked for.
-        Tau compute_tau(const UnifiedCell& lines, const Scene& scene, Vec3 world_origin, const PatchSet& patches,
+        Tau compute_tau(const UnifiedCell& lines, const Scene& scene, const PatchSet& patches,
                         const std::vector<Piece>& pieces, const CellEntries& entries, const FormulaCounts& counts,
-                        const LobeBudgetFn* lobe = nullptr, const EventStartFn* start = nullptr,
-                        KeptLines* kept = nullptr);
+                        const LobeBudgetFn* lobe = nullptr, const EventAtFn* at = nullptr, KeptLines* kept = nullptr);
 
     }  // namespace detail
 

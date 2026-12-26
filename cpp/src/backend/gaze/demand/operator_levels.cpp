@@ -3,11 +3,13 @@
 #include <algorithm>
 #include <cmath>
 #include <map>
+#include <numeric>
 #include <set>
 #include <stdexcept>
 #include <utility>
 #include <variant>
 
+#include "bolt/core/for_all.hpp"
 #include "bolt/unified/storage.hpp"
 #include "entry_groups.hpp"
 
@@ -47,7 +49,6 @@ namespace bolt::gaze {
             for (std::size_t at = 0; at < held.size(); ++at) {
                 const Colour m = tree->measure[at];
                 const Real one = Real(1) / static_cast<Real>(std::max(held[at], 1));
-                tree->per.push_back({m.x > 0 ? 1 / m.x : 0, m.y > 0 ? 1 / m.y : 0, m.z > 0 ? 1 / m.z : 0});
                 tree->same.push_back({m.x > 0 ? 0 : one, m.y > 0 ? 0 : one, m.z > 0 ? 0 : one});
             }
             for (std::size_t n = 0; n < tree->nodes.size(); ++n) {
@@ -273,34 +274,59 @@ namespace bolt::gaze {
             return of;
         }
 
-        // Every value goes to the pair of nodes that holds its row and its column, by the share of the column.
-        OperatorLevels::Table table_of(const SparseBlock& t, const PlaceTree& rows, int to_level, const PlaceTree& cols,
-                                       int from_level) {
-            const std::vector<int> to = at_level(rows, to_level), from = at_level(cols, from_level);
-            // By node with a square its number in the level.
-            std::vector<int> column(static_cast<std::size_t>(cols.count()), -1);
-            for (const PlaceTree::Node& n : cols.nodes) {
-                for (int k = 0; n.level == from_level && k < n.squares; ++k) {
-                    column[static_cast<std::size_t>(n.first + k)] = n.in_level + k;
+        // The least number of values that is worth handing to another thread.
+        constexpr std::size_t SHARE = 1 << 14;
+
+        // Values by column, in their order: those of column c are order[begin[c]] to order[begin[c + 1] - 1]. Shares of
+        // about as many values each, of whole columns: share s has the columns first(s) to first(s + 1) - 1.
+        struct ByColumn {
+            std::vector<std::size_t> begin, order;
+
+            std::size_t shares() const { return order.size() / SHARE + 1; }
+            std::size_t first(std::size_t share) const {
+                return share == shares() ? begin.size() - 1
+                                         : static_cast<std::size_t>(std::lower_bound(begin.begin(), begin.end() - 1,
+                                                                                     order.size() / shares() * share) -
+                                                                    begin.begin());
+            }
+        };
+        // `column_of` a value: its column, or -1.
+        template <class Of> ByColumn by_column(std::size_t values, std::size_t columns, const Of& column_of) {
+            std::vector<int> column(values);
+            for_all(values, SHARE, [&](std::size_t k) { column[k] = column_of(k); });
+            ByColumn by;
+            by.begin.resize(columns + 1);
+            for (const int c : column) {
+                if (c >= 0) {
+                    ++by.begin[static_cast<std::size_t>(c) + 1];
                 }
             }
-            const auto count = static_cast<std::size_t>(cols.level_counts[static_cast<std::size_t>(from_level)]);
-            std::vector<std::vector<std::size_t>> of(count);
-            for (std::size_t k = 0; k < t.vals.size(); ++k) {
-                const int h = from[static_cast<std::size_t>(t.cols[k])];
-                if (h >= 0 && to[static_cast<std::size_t>(t.rows[k])] >= 0) {
-                    of[static_cast<std::size_t>(column[static_cast<std::size_t>(h)])].push_back(k);
+            std::partial_sum(by.begin.begin(), by.begin.end(), by.begin.begin());
+            by.order.resize(by.begin.back());
+            std::vector<std::size_t> next(by.begin.begin(), by.begin.end() - 1);
+            for (std::size_t k = 0; k < values; ++k) {
+                if (column[k] >= 0) {
+                    by.order[next[static_cast<std::size_t>(column[k])]++] = k;
                 }
             }
+            return by;
+        }
+
+        // The columns of a share of a table between two levels: every value goes to the node that holds its row (`to`),
+        // by the share of its column in the node that holds that (`from`).
+        OperatorLevels::Table columns_of(const SparseBlock& t, const std::vector<int>& to, const std::vector<int>& from,
+                                         const PlaceTree& cols, std::size_t rows, const ByColumn& by,
+                                         std::size_t share) {
             OperatorLevels::Table out;
             // A dense sum for one column, emptied by what was put there.
-            std::vector<Colour> sum(static_cast<std::size_t>(rows.count()));
-            std::vector<char> met(sum.size());
+            std::vector<Colour> sum(rows);
+            std::vector<char> met(rows);
             std::vector<int> put;
             out.start.push_back(0);
-            for (const std::vector<std::size_t>& values : of) {
+            for (std::size_t c = by.first(share); c < by.first(share + 1); ++c) {
                 put.clear();
-                for (const std::size_t k : values) {
+                for (std::size_t n = by.begin[c]; n < by.begin[c + 1]; ++n) {
+                    const std::size_t k = by.order[n];
                     const int g = to[static_cast<std::size_t>(t.rows[k])];
                     const auto at = static_cast<std::size_t>(g);
                     if (met[at] == 0) {
@@ -318,6 +344,46 @@ namespace bolt::gaze {
                     met[at] = 0;
                 }
                 out.start.push_back(out.rows.size());
+            }
+            out.rows.shrink_to_fit();
+            out.vals.shrink_to_fit();
+            return out;
+        }
+
+        // Every value goes to the pair of nodes that holds its row and its column, by the share of the column.
+        OperatorLevels::Table table_of(const SparseBlock& t, const PlaceTree& rows, int to_level, const PlaceTree& cols,
+                                       int from_level) {
+            const std::vector<int> to = at_level(rows, to_level), from = at_level(cols, from_level);
+            // By node with a square its number in the level.
+            std::vector<int> column(static_cast<std::size_t>(cols.count()), -1);
+            for (const PlaceTree::Node& n : cols.nodes) {
+                for (int k = 0; n.level == from_level && k < n.squares; ++k) {
+                    column[static_cast<std::size_t>(n.first + k)] = n.in_level + k;
+                }
+            }
+            const auto count = static_cast<std::size_t>(cols.level_counts[static_cast<std::size_t>(from_level)]);
+            const ByColumn by = by_column(t.vals.size(), count, [&](std::size_t k) {
+                const int h = from[static_cast<std::size_t>(t.cols[k])];
+                return h >= 0 && to[static_cast<std::size_t>(t.rows[k])] >= 0 ? column[static_cast<std::size_t>(h)]
+                                                                              : -1;
+            });
+            // Whole columns are shared among the threads that are free, each with the values in their order.
+            const std::size_t shares = by.shares();
+            std::vector<OperatorLevels::Table> made(shares);
+            for_all(shares, 1, [&](std::size_t share) {
+                made[share] = columns_of(t, to, from, cols, static_cast<std::size_t>(rows.count()), by, share);
+            });
+            if (shares == 1) {
+                return std::move(made.front());
+            }
+            OperatorLevels::Table out;
+            out.start.push_back(0);
+            for (const OperatorLevels::Table& part : made) {
+                for (std::size_t c = 1; c < part.start.size(); ++c) {
+                    out.start.push_back(out.rows.size() + part.start[c]);
+                }
+                out.rows.insert(out.rows.end(), part.rows.begin(), part.rows.end());
+                out.vals.insert(out.vals.end(), part.vals.begin(), part.vals.end());
             }
             out.rows.shrink_to_fit();
             out.vals.shrink_to_fit();
@@ -369,52 +435,48 @@ namespace bolt::gaze {
             *sum = *sum + c;
         }
 
-        // The multiply-adds of a cell's operator, and of them those between places that stand by themselves in the cut:
-        // these are left at least.
-        struct Work {
-            long all = 0, left = 0;
-        };
-        Work work_of(const Asset& asset, const OperatorLevels& levels, const CellCut& cut) {
-            const auto alone = [](const PlaceTree& tree, const std::vector<int>& standing) {
-                std::vector<char> at(tree.nodes.size());
-                for (const int n : standing) {
-                    at[static_cast<std::size_t>(n)] = 1;
-                }
-                std::vector<char> of(tree.place_of.size());
-                for (std::size_t i = 0; i < of.size(); ++i) {
-                    of[i] = at[static_cast<std::size_t>(tree.place_of[i])];
-                }
-                return of;
-            };
-            const std::vector<char> in = alone(levels.in, cut.in), out = alone(levels.out, cut.out);
-            std::vector<std::vector<char>> sets;
-            for (std::size_t s = 0; s < levels.sets.size(); ++s) {
-                sets.push_back(alone(levels.sets[s], cut.sets[s]));
-            }
-            const auto side = [&](const SetId& set) -> const std::vector<char>& {
-                return set.kind == SetKind::IN    ? in
-                       : set.kind == SetKind::OUT ? out
-                                                  : sets[static_cast<std::size_t>(set.index)];
-            };
-            Work work;
-            const auto count = [&](const SparseBlock& t, const std::vector<char>& rows, const std::vector<char>& cols) {
-                for (std::size_t k = 0; k < t.vals.size(); ++k) {
-                    work.left += rows[static_cast<std::size_t>(t.rows[k])] & cols[static_cast<std::size_t>(t.cols[k])];
-                }
-                work.all += static_cast<long>(t.vals.size());
-            };
+        // The multiply-adds of a cell's operator as it is.
+        long work_of(const Asset& asset) {
+            long all = static_cast<long>(asset.through.vals.size());
             for (const Block& b : asset.broad.blocks) {
-                if (b.from.kind == SetKind::PRODUCT || b.to.kind == SetKind::PRODUCT) {
-                    continue;
-                }
-                if (const auto* sparse = std::get_if<SparseBlock>(&b.payload)) {
-                    count(*sparse, side(b.to), side(b.from));
-                } else {
-                    work.all += cost_of(b).multiply_adds;
+                if (b.from.kind != SetKind::PRODUCT && b.to.kind != SetKind::PRODUCT) {
+                    const auto* const sparse = std::get_if<SparseBlock>(&b.payload);
+                    all += sparse != nullptr ? static_cast<long>(sparse->vals.size()) : cost_of(b).multiply_adds;
                 }
             }
-            count(asset.through, out, in);
-            return work;
+            return all;
+        }
+        // Calls each(values) with a block of the operator by its values.
+        template <class Each> auto with_values(const Asset& asset, const OperatorLevels::Between& b, const Each& each) {
+            if (b.block < 0) {
+                return each(asset.through);
+            }
+            const Block& own = asset.broad.blocks[static_cast<std::size_t>(b.block)];
+            const auto* const sparse = std::get_if<SparseBlock>(&own.payload);
+            return sparse != nullptr ? each(*sparse) : each(triplets_of(own));
+        }
+        // The pairs between blocks of a cut that values of the operator fall on, from the values alone.
+        std::size_t pairs_of(const SparseBlock& t, const PlaceTree& rows, const AtCut::Places& to, int row_count,
+                             const PlaceTree& cols, const AtCut::Places& from, int column_count) {
+            const auto slot = [](const PlaceTree& tree, const AtCut::Places& at, int unknown) {
+                const auto k = static_cast<std::size_t>(unknown);
+                return at.slot[static_cast<std::size_t>(tree.place_of[k])] + tree.square_of[k];
+            };
+            const ByColumn by = by_column(t.vals.size(), static_cast<std::size_t>(column_count),
+                                          [&](std::size_t k) { return slot(cols, from, t.cols[k]); });
+            std::vector<std::size_t> pairs(by.shares());
+            for_all(pairs.size(), 1, [&](std::size_t share) {
+                // By row the last column that met it.
+                std::vector<std::size_t> met(static_cast<std::size_t>(row_count), by.begin.size());
+                for (std::size_t c = by.first(share); c < by.first(share + 1); ++c) {
+                    for (std::size_t n = by.begin[c]; n < by.begin[c + 1]; ++n) {
+                        std::size_t& last = met[static_cast<std::size_t>(slot(rows, to, t.rows[by.order[n]]))];
+                        pairs[share] += last != c ? 1 : 0;
+                        last = c;
+                    }
+                }
+            });
+            return std::accumulate(pairs.begin(), pairs.end(), std::size_t(0));
         }
         // The pairs between blocks are worth their making where they are fewer than one of so many of the operator's
         // own.
@@ -459,11 +521,9 @@ namespace bolt::gaze {
         std::unique_ptr<const Table>& made = tables_[{block, to_level, from_level}];
         if (made == nullptr) {
             const Between& b = blocks[block];
-            const auto of = [&](const SparseBlock& t) {
+            made = with_values(asset, b, [&](const SparseBlock& t) {
                 return std::make_unique<const Table>(table_of(t, tree(b.to), to_level, tree(b.from), from_level));
-            };
-            made = b.block < 0 ? of(asset.through)
-                               : of(triplets_of(asset.broad.blocks[static_cast<std::size_t>(b.block)]));
+            });
         }
         return *made;
     }
@@ -525,10 +585,6 @@ namespace bolt::gaze {
     }
 
     AtCut at_cut(const Asset& asset, const OperatorLevels& levels, CellCut cut) {
-        const Work work = work_of(asset, levels, cut);
-        if (WORTH * work.left >= work.all) {
-            return by_unknown(levels, std::move(cut));
-        }
         AtCut out;
         Asset& small = out.small;
         // By node with a square: its unknown in `small`.
@@ -546,6 +602,67 @@ namespace bolt::gaze {
         out.out = places_of(levels.out, cut.out, &outs);
         const std::vector<int> in_slots = slots(levels.in, out.in.of_node),
                                out_slots = slots(levels.out, out.out.of_node);
+        std::vector<std::vector<int>> set_slots;
+        std::vector<int> set_counts;
+        for (std::size_t s = 0; s < levels.sets.size(); ++s) {
+            int count = 0;
+            out.sets.push_back(places_of(levels.sets[s], cut.sets[s], &count));
+            set_slots.push_back(slots(levels.sets[s], out.sets.back().of_node));
+            set_counts.push_back(count);
+        }
+        const auto slots_of = [&](const SetId& set) -> const std::vector<int>& {
+            return set.kind == SetKind::IN    ? in_slots
+                   : set.kind == SetKind::OUT ? out_slots
+                                              : set_slots[static_cast<std::size_t>(set.index)];
+        };
+        const auto cut_of = [&](const SetId& set) -> const std::vector<int>& {
+            return set.kind == SetKind::IN    ? cut.in
+                   : set.kind == SetKind::OUT ? cut.out
+                                              : cut.sets[static_cast<std::size_t>(set.index)];
+        };
+        // Calls each(node, square, tables) for the columns of a block that stand; the tables are those from the node's
+        // level to the levels that stand of the rows.
+        const auto over_columns = [&](std::size_t t, const auto& each) {
+            const OperatorLevels::Between& between = levels.blocks[t];
+            std::set<int> to_levels;
+            for (const int n : cut_of(between.to)) {
+                to_levels.insert(levels.tree(between.to).nodes[static_cast<std::size_t>(n)].level);
+            }
+            std::map<int, std::vector<const OperatorLevels::Table*>> tables;  // by the level of the column
+            for (const int n : cut_of(between.from)) {
+                const PlaceTree::Node& node = levels.tree(between.from).nodes[static_cast<std::size_t>(n)];
+                const auto [found, fresh] = tables.try_emplace(node.level);
+                for (const int level : to_levels) {
+                    if (fresh) {
+                        found->second.push_back(&levels.table(asset, t, level, node.level));
+                    }
+                }
+                for (int q = 0; q < node.squares; ++q) {
+                    each(node, q, found->second);
+                }
+            }
+        };
+        // The pairs are counted before any table is made, and no further than it takes to know that there are too many:
+        // most cells the picture shows from near go by unknown, and theirs are the largest operators.
+        const auto places = [&](const SetId& set) -> const AtCut::Places& {
+            return set.kind == SetKind::IN    ? out.in
+                   : set.kind == SetKind::OUT ? out.out
+                                              : out.sets[static_cast<std::size_t>(set.index)];
+        };
+        const long work = work_of(asset);
+        std::vector<std::size_t> pairs(levels.blocks.size());
+        long counted = 0;
+        for (std::size_t t = 0; t < levels.blocks.size(); ++t) {
+            const OperatorLevels::Between& b = levels.blocks[t];
+            pairs[t] = with_values(asset, b, [&](const SparseBlock& values) {
+                return pairs_of(values, levels.tree(b.to), places(b.to), size_of(levels.tree(b.to), cut_of(b.to)),
+                                levels.tree(b.from), places(b.from), size_of(levels.tree(b.from), cut_of(b.from)));
+            });
+            counted += static_cast<long>(pairs[t]);
+            if (WORTH * counted >= work) {
+                return by_unknown(levels, std::move(cut));
+            }
+        }
         small.entries.in_ref.resize(static_cast<std::size_t>(ins));
         for (int i = 0; i < ins; ++i) {
             small.entries.in_group.push_back({i, 1});
@@ -569,66 +686,39 @@ namespace bolt::gaze {
                 small.through_share[at] = levels.passes[g].x / nu;
             }
         }
-        std::vector<std::vector<int>> set_slots;
         for (std::size_t s = 0; s < levels.sets.size(); ++s) {
-            int count = 0;
-            out.sets.push_back(places_of(levels.sets[s], cut.sets[s], &count));
-            set_slots.push_back(slots(levels.sets[s], out.sets.back().of_node));
-            small.broad.sets.push_back({asset.broad.sets[s].name, count, 1, {}});
-            small.private_measure.emplace_back(static_cast<std::size_t>(count));
-            for (std::size_t g = 0; g < set_slots.back().size(); ++g) {
-                if (set_slots.back()[g] >= 0) {
-                    small.private_measure.back()[static_cast<std::size_t>(set_slots.back()[g])] =
-                        levels.sets[s].measure[g];
+            small.broad.sets.push_back({asset.broad.sets[s].name, set_counts[s], 1, {}});
+            small.private_measure.emplace_back(static_cast<std::size_t>(set_counts[s]));
+            for (std::size_t g = 0; g < set_slots[s].size(); ++g) {
+                if (set_slots[s][g] >= 0) {
+                    small.private_measure.back()[static_cast<std::size_t>(set_slots[s][g])] = levels.sets[s].measure[g];
                 }
             }
         }
-        const auto slots_of = [&](const SetId& set) -> const std::vector<int>& {
-            return set.kind == SetKind::IN    ? in_slots
-                   : set.kind == SetKind::OUT ? out_slots
-                                              : set_slots[static_cast<std::size_t>(set.index)];
-        };
-        const auto cut_of = [&](const SetId& set) -> const std::vector<int>& {
-            return set.kind == SetKind::IN    ? cut.in
-                   : set.kind == SetKind::OUT ? cut.out
-                                              : cut.sets[static_cast<std::size_t>(set.index)];
-        };
-        long pairs = 0;
         for (std::size_t t = 0; t < levels.blocks.size(); ++t) {
             const OperatorLevels::Between& between = levels.blocks[t];
             const std::vector<int>&rows = slots_of(between.to), &cols = slots_of(between.from);
-            std::set<int> to_levels;
-            for (const int n : cut_of(between.to)) {
-                to_levels.insert(levels.tree(between.to).nodes[static_cast<std::size_t>(n)].level);
-            }
-            std::map<int, std::vector<const OperatorLevels::Table*>> tables;  // by the level of the column
             // (The columns that stand come in the order of their unknowns: the block is kept by column.)
             SparseBlock block;
-            for (const int n : cut_of(between.from)) {
-                const PlaceTree::Node& node = levels.tree(between.from).nodes[static_cast<std::size_t>(n)];
-                const auto [found, fresh] = tables.try_emplace(node.level);
-                for (const int level : to_levels) {
-                    if (fresh) {
-                        found->second.push_back(&levels.table(asset, t, level, node.level));
-                    }
-                }
-                for (int q = 0; q < node.squares; ++q) {
-                    const auto h = static_cast<std::size_t>(node.in_level + q);
-                    block.group_begin.push_back(static_cast<int>(block.vals.size()));
-                    for (const OperatorLevels::Table* const table : found->second) {
-                        for (std::size_t k = table->start[h]; k < table->start[h + 1]; ++k) {
-                            const int row = rows[static_cast<std::size_t>(table->rows[k])];
-                            if (row >= 0) {
-                                block.rows.push_back(row);
-                                block.cols.push_back(cols[static_cast<std::size_t>(node.first + q)]);
-                                block.vals.push_back(table->vals[k]);
-                            }
-                        }
-                    }
-                }
-            }
+            block.rows.reserve(pairs[t]);
+            block.cols.reserve(pairs[t]);
+            block.vals.reserve(pairs[t]);
+            over_columns(t,
+                         [&](const PlaceTree::Node& node, int q, const std::vector<const OperatorLevels::Table*>& of) {
+                             const auto h = static_cast<std::size_t>(node.in_level + q);
+                             block.group_begin.push_back(static_cast<int>(block.vals.size()));
+                             for (const OperatorLevels::Table* const table : of) {
+                                 for (std::size_t k = table->start[h]; k < table->start[h + 1]; ++k) {
+                                     const int row = rows[static_cast<std::size_t>(table->rows[k])];
+                                     if (row >= 0) {
+                                         block.rows.push_back(row);
+                                         block.cols.push_back(cols[static_cast<std::size_t>(node.first + q)]);
+                                         block.vals.push_back(table->vals[k]);
+                                     }
+                                 }
+                             }
+                         });
             block.group_begin.push_back(static_cast<int>(block.vals.size()));
-            pairs += static_cast<long>(block.vals.size());
             if (between.block < 0) {
                 small.through = std::move(block);
                 continue;
@@ -638,9 +728,6 @@ namespace bolt::gaze {
             b.to = between.to;
             b.payload = std::move(block);
             small.broad.blocks.push_back(std::move(b));
-        }
-        if (WORTH * pairs >= work.all) {
-            return by_unknown(levels, std::move(cut));
         }
         out.cut = std::move(cut);
         return out;

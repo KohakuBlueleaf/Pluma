@@ -111,13 +111,15 @@ namespace {
              "the lines a side of a beam (by=fused: the beams of view ask, and beam is their unit)"},
             {"look", 'i', "4", "the directions a side of an entry's square in a look"},
             {"points", 'i', "2", "the points a side of a grid cell that look along a direction"},
-            {"quillside", 'i', "quality", "reader=quill: a place looks along quillside x quillside directions"},
+            {"quillside", 'i', "quality",
+             "reader=quill: a place has quillside x quillside lines: half look along even directions, half go to "
+             "patches with light"},
             {"quillparts", 'i', "quality",
              "reader=quill: 1, 2 or 4: a place of the fine levels takes one of so many parts of its directions"},
             {"reach", 'r', "0.4", "reader=quill: the share of its mean distance that a place is read within"},
-            {"named", 'r', "2",
-             "reader=quill: the step, in percent of its mean, that a direction of a place may print before the piece "
-             "is named"},
+            {"directionshare", 'r', "2",
+             "reader=quill: the most, in percent, that one of a place's even directions may stand for in what an event "
+             "takes; one with a narrower lobe asks for the sky itself"},
             {"quillshift", 'i', "1",
              "reader=quill: which shift the lattice of the directions has, for the whole picture"},
             {"lobeless", 'i', "1",
@@ -135,7 +137,6 @@ namespace {
             {"skyplaces", 'i', "1",
              "reader=quill: 1: the places bring the light of the sky, but for a sun, where those near them met enough "
              "of it; an event asks for what its places do not bring. 0: every event asks for the sky itself"},
-            {"namedlines", 'i', "64", "reader=quill: the lines of a place to all the pieces it names"},
             {"leastreach", 'r', "4",
              "reader=quill: the pixels that a place is read far at the least, however near its surroundings are"},
             {"facing", 'r', "0.9", "reader=quill: the least cosine between the normals of an event and of its place"},
@@ -167,7 +168,8 @@ namespace {
              "1: with turnedpoints, the lamps' light by one lobe with a width comes from their side too; 0: the lines "
              "of the events find it"},
             {"turnedbare", 'i', "1",
-             "1: with turnedlobes, that of points, spots and suns too, for the picture (the solve has it by their own "
+             "1: with turnedlobes, that of points, spots and suns too, by one lobe or several, for the picture (the "
+             "solve has it by their own "
              "lines); 0: the events connect their lobes to them"},
             {"turnedsolve", 'i', "1",
              "1: with turnedpoints, that light goes to the solve too, in the place of what the lines of the faces' "
@@ -396,9 +398,9 @@ namespace {
         read.turned = {g.whole("turnedpoints"), g.whole("turnedmost"),       g.real("turnedmoves"),
                        g.real("turnedspeck"),   g.real("turnedfound"),       g.real("turnedsmallest"),
                        g.whole("turnedlevels"), g.whole("turnedlobes") != 0, g.whole("turnedbare") != 0};
-        read.places = {g.whole("quillside"),  g.whole("quillparts"),     g.real("reach"),
-                       g.real("facing"),      g.real("leastreach"),      g.real("named"),
-                       g.whole("namedlines"), g.whole("quillshift") - 1, g.whole("lobeless") != 0};
+        read.places = {g.whole("quillside"),      g.whole("quillparts"),   g.real("reach"),
+                       g.real("facing"),          g.real("leastreach"),    g.real("directionshare"),
+                       g.whole("quillshift") - 1, g.whole("lobeless") != 0};
         gaze::GazeCounts counts = counts_of(g, rf.stream);
         counts.history = rk.word("reader") != "ray";
         counts.turned_later = read.turned.least > 0 && g.whole("turnedsolve") != 0;
