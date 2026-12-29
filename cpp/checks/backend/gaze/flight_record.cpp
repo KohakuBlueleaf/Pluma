@@ -76,7 +76,7 @@ int main() {
     }
     const Carrier carrier(cells);
     AssetStore store;
-    World world(carrier, {4, 4, 16, 1}, store);
+    World world(carrier, {4, 4, 16, 1}, 1, store);
     GazeCounts g;
     g.line_price = 0.1;
     g.source_price = 0.01;

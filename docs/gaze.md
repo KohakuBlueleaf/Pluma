@@ -52,7 +52,7 @@ a cell as large as the world, and a scene cuts it into regions.
 How a cell's faces are cut is kept as well: the key of an asset cannot be known without it, and for faces
 with many round contacts it costs more than all the rest of a frame. It is found again only where everything
 it was made from is the same to the bit: the cell, the cells that decide its cut, their places and their
-numbers.
+numbers, and the raster of the cuts (`cutside`).
 
 An object that moves leaves a cut behind in every frame, and with one that stands on others also their
 assets. So a program says how many frames an asset or a cut is kept that no frame asks for
@@ -690,10 +690,13 @@ phi` and the number above 1, the largest row; the measure lost in looks; the cel
 joined; the assets made (their cost is in the seconds of the step that met them first); the weight unknown.
 
 The solve takes counts and has no preset. `render_gaze` offers three, `quality=fast|normal|fine`; each sets `held_most`,
-`price`, `line_price`, `mapside`, the most maps a side of a lamp's piece (section 8), the lines of Quill's places, and
+`price`, `line_price`, `mapside`, the most maps a side of a lamp's piece (section 8), the lines of Quill's places,
+`cutside`, the squares a side of the raster by which open walls divide a face (`implementation/interface.md`, cuts), and
 `apart`: `rule` with `normal`, which is section 13, `all` with the two others. `by=gaze` and `by=full` always tell all
 apart. One of them given by hand is taken as given, and the run prints which came from where. `mapside` is 1, 2 and 4:
-more maps make a half shadow softer and cost their time once a frame. The price starts so high that `held_most` alone
+more maps make a half shadow softer and cost their time once a frame. `cutside` is 24, 24 and 96: in Sponza by lanterns
+24 makes the first frame 10 % dearer and a later one 5.5 % than faces left whole, and 96 makes them 33 % and 11 % dearer and the
+scattered light .7 to .9 points of 100 brighter than 24 (`limits.md`). The full solve takes the same count. The price starts so high that `held_most` alone
 decides how much is asked; with `apart=rule` it starts at .15625, so that the first waves do not lay out what the next
 ones divide. Second frame, 480 x 270, one stream; the light is the picture's mean over that of the same read with nearly
 everything asked (`price` and `line_price` 1e-3), then the root mean square of the differences of 8 x 8 blocks over the
@@ -713,7 +716,7 @@ Another stream moves the blocks by .03 to .07 and the mean by up to .7 %; `norma
 in their blocks and .3 % in the mean. A `line_price` of .1 loses no light against .01 in the arcade and the reading
 room, the two with the most lines from sources without extent: the means differ by at most .08 %, blocks of 30 x 30
 pixels by .1 % to .5 %, and what differs with one stream is not what differs with the next (correlation .2 and -.6).
-The table was made with `apart=all`. `normal` with `rule` beside it, the same measure with Flight, two streams, each against its own
+The table was made with `apart=all`, before the faces were divided at the cuts. `normal` with `rule` beside it, the same measure with Flight, two streams, each against its own
 reference:
 
 | | `apart=all` | `apart=rule` |

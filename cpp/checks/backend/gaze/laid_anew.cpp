@@ -74,7 +74,7 @@ namespace {
                 pointers.push_back(&c);
             }
             carrier = std::make_unique<Carrier>(pointers);
-            world = std::make_unique<World>(*carrier, counts.passage, store);
+            world = std::make_unique<World>(*carrier, counts.passage, 1, store);
         }
         const Asset& slab() { return world->asset(SLAB); }
 
@@ -188,7 +188,7 @@ namespace {
                 pointers.push_back(&c);
             }
             carrier = std::make_unique<Carrier>(pointers);
-            world = std::make_unique<World>(*carrier, passage, store);
+            world = std::make_unique<World>(*carrier, passage, 1, store);
         }
 
         // The floor asked in the field, with demand on the entries of the pieces that `has` names; the clear region in

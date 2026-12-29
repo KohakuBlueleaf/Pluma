@@ -73,7 +73,7 @@ namespace {
                 pointers.push_back(&c);
             }
             carrier = std::make_unique<Carrier>(pointers);
-            world = std::make_unique<World>(*carrier, passage, store);
+            world = std::make_unique<World>(*carrier, passage, 1, store);
             for (int c = 0; c < carrier->count(); ++c) {
                 if (!cells[static_cast<std::size_t>(c)].geometry.has_region()) {
                     continue;
@@ -478,7 +478,7 @@ namespace {
         }
         const Carrier carrier(cells);
         AssetStore store;
-        World world(carrier, {2, 2, 32, 1}, store);
+        World world(carrier, {2, 2, 32, 1}, 1, store);
         std::map<int, std::unique_ptr<EntryLocator>> locators;
         std::map<int, MetCell> met;
         for (int c = 0; c < static_cast<int>(scene->regions.size()); ++c) {
@@ -555,7 +555,7 @@ namespace {
             }
             const Carrier carrier(cells);
             AssetStore store;
-            World world(carrier, {4, 4, 16, 1}, store);
+            World world(carrier, {4, 4, 16, 1}, 1, store);
             const Asset& a = world.asset(0);
             Real gap = 0;
             for (std::size_t j = 0; j < a.emitted_out.size(); ++j) {

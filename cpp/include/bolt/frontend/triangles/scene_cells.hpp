@@ -1,5 +1,6 @@
 // The scene's regions as the cells the assembly takes (docs/implementation/unified_cell.md 5.1): each
-// region with its own counts, its blocked set and its in-plane footprint, placed in the world as the scene gives it.
+// region with its own counts, its blocked set, its in-plane footprint and its cuts, placed in the world as the scene
+// gives it.
 #pragma once
 
 #include <vector>
@@ -20,8 +21,9 @@ namespace bolt {
     std::vector<AssemblyCell> assembly_cells(const Scene& scene, int n, int K,
                                              const std::vector<CellCounts>& counts = {});
 
-    // The scene's interface: assembly_cells put together; the interface's defaults n and K are
-    // the run's.
-    Interface build_interface(const Scene& scene, int n, int K, const std::vector<CellCounts>& counts = {});
+    // The scene's interface: assembly_cells put together with the raster of the cuts; the interface's defaults n and K
+    // are the run's.
+    Interface build_interface(const Scene& scene, int n, int K, int cut_side,
+                              const std::vector<CellCounts>& counts = {});
 
 }  // namespace bolt

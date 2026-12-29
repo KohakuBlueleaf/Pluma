@@ -142,6 +142,7 @@ namespace bolt {
             c.face_polygons.push_back(f.polygon);
             c.blocked.push_back(f.blocked);
             c.footprint.push_back(f.footprint);
+            c.cuts.push_back(f.cuts);
             c.grid_counts.push_back({f.grid.nu, f.grid.nv});
         }
         c.K = g.K;
@@ -150,7 +151,8 @@ namespace bolt {
         return c;
     }
 
-    AssembledScene assemble(const std::vector<UnifiedCell>& cells, int handover_m, int table_s, Real table_c) {
+    AssembledScene assemble(const std::vector<UnifiedCell>& cells, int handover_m, int table_s, int cut_side,
+                            Real table_c) {
         std::vector<AssemblyCell> in;
         std::vector<int> face_cell_of(cells.size(), -1);
         for (std::size_t u = 0; u < cells.size(); ++u) {
@@ -159,15 +161,16 @@ namespace bolt {
                 in.push_back(assembly_cell(cells[u]));
             }
         }
-        return assembled(build_interface(in), face_cell_of, handover_m, table_s, table_c);
+        return assembled(build_interface(in, cut_side), face_cell_of, handover_m, table_s, table_c);
     }
 
-    AssembledScene assemble(const std::vector<AssemblyCell>& cells, int handover_m, int table_s, Real table_c) {
+    AssembledScene assemble(const std::vector<AssemblyCell>& cells, int handover_m, int table_s, int cut_side,
+                            Real table_c) {
         std::vector<int> face_cell_of(cells.size());
         for (std::size_t u = 0; u < cells.size(); ++u) {
             face_cell_of[u] = static_cast<int>(u);
         }
-        return assembled(build_interface(cells), face_cell_of, handover_m, table_s, table_c);
+        return assembled(build_interface(cells, cut_side), face_cell_of, handover_m, table_s, table_c);
     }
 
     void number_private_unknowns(AssembledScene& scene, const std::vector<UnifiedCell>& cells) {

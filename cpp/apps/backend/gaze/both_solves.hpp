@@ -37,7 +37,7 @@ namespace bolt::truth {
 
     struct SolveCounts {
         int events = 0, steps = 0, rounds = 0;
-        int handover_m = 0, table_s = 0;
+        int handover_m = 0, table_s = 0, cut_side = 0;
         long lamp_lines = 0;
         Real table_c = 0.0;
         FieldBuildCounts passage;
@@ -50,6 +50,7 @@ namespace bolt::truth {
             FrameCounts f;
             f.handover_m = k.handover_m;
             f.table_s = k.table_s;
+            f.cut_side = k.cut_side;
             f.table_c = k.table_c;
             f.builder = k.passage;
             f.builder.share = ShareSetting::ALL_FIELD;
@@ -131,14 +132,14 @@ namespace bolt::truth {
     public:
         // `store` keeps the assets from one world to the next, and outlives this.
         GazeSolved(std::vector<UnifiedCell> cells, const CarryCamera& camera, const FieldBuildCounts& passage,
-                   const gaze::GazeCounts& k, gaze::AssetStore& store)
+                   int cut_side, const gaze::GazeCounts& k, gaze::AssetStore& store)
             : cells_(std::move(cells)) {
             std::vector<const UnifiedCell*> pointers;
             for (const UnifiedCell& c : cells_) {
                 pointers.push_back(&c);
             }
             carrier_ = std::make_unique<Carrier>(pointers);
-            world_ = std::make_unique<gaze::World>(*carrier_, passage, store);
+            world_ = std::make_unique<gaze::World>(*carrier_, passage, cut_side, store);
             frame_ = gaze::solve_from(*world_, camera, k);
         }
         bool known(int c) const override { return frame_.light.cells.count(c) != 0; }

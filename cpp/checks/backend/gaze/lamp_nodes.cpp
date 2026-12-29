@@ -76,7 +76,7 @@ namespace {
             pointers.push_back(&c);
         }
         AssetStore store;
-        World world(pointers, tree, FieldBuildCounts{}, store);
+        World world(pointers, tree, FieldBuildCounts{}, 1, store);
         Measurement m;
         m.receivers.push_back({0, {0.5, height, 0.5}, {0, 1, 0}, 2});
         m.landed_in = &world.carrier();
@@ -125,7 +125,7 @@ namespace {
             pointers.push_back(&c);
         }
         AssetStore store;
-        World world(pointers, tree, FieldBuildCounts{}, store);
+        World world(pointers, tree, FieldBuildCounts{}, 1, store);
         Measurement m;
         for (const Real height : {Real(0), Real(0), Real(5), Real(8)}) {
             m.receivers.push_back({0, {3, height, 3}, {0, 1, 0}, 1});
@@ -179,7 +179,7 @@ namespace {
             open.push_back(tree.is_node(static_cast<int>(c)) && keyed_uniform(31, 0, c, 1) < opened && (above || opened >= 1) ? 1 : 0);
         }
         AssetStore store;
-        World world(pointers, tree, FieldBuildCounts{}, store);
+        World world(pointers, tree, FieldBuildCounts{}, 1, store);
         world.open(open);
         const SourceIndex& index = world.source_index();
         long nodes = 0, asked = 0, under = 0;
@@ -218,7 +218,7 @@ namespace {
             return c == node;
         };
         AssetStore store;
-        World shut(pointers_to(cells), tree, FieldBuildCounts{}, store), wide(pointers_to(cells), tree, FieldBuildCounts{}, store);
+        World shut(pointers_to(cells), tree, FieldBuildCounts{}, 1, store), wide(pointers_to(cells), tree, FieldBuildCounts{}, 1, store);
         long nodes = 0, single = 0, elsewhere = 0, inside = 0, moved = 0, strayed = 0, disordered = 0;
         for (int node = 0; node < static_cast<int>(cells.size()); ++node) {
             if (!tree.is_node(node) || !cells[static_cast<std::size_t>(node)].source.present()) {

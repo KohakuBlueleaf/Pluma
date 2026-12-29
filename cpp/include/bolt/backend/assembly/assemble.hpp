@@ -1,6 +1,6 @@
 // The faces' assembly (docs/implementation/interface.md 3, unified_cell.md 5.1): from the unified cells' placements
 // and geometry alone, the AssembledScene. The back end's first stage; it reads nothing of
-// a cell but its placement, its region and bins, its K, its blocked sets and its footprints.
+// a cell but its placement, its region and bins, its K, its blocked sets, its footprints and its cuts.
 #pragma once
 
 #include <vector>
@@ -12,25 +12,25 @@ namespace bolt {
 
     // The assembled scene of `cells`. Uses of each cell: `placement`, `geometry` (its
     // faces with their own origin, axes, hand, polygon, grid counts or leaves, blocked
-    // set and footprint, and its K). A cell with no region (geometry.has_region() false: the empty
+    // set, footprint and cuts, and its K). A cell with no region (geometry.has_region() false: the empty
     // space) takes no part in the faces and gets no entries (a shared part has the same pieces on
     // both sides, section 3, and the position hand-over across it is the identity). `handover_m`
     // is the lattice of the
     // direction part of the hand-over, `table_s` the empty space's table's s x s rule of sub-directions;
-    // counts given by the run, with no default. `table_c` is the table's tolerance c (relative to
-    // the receiving piece, empty_table): its default is named, not hidden.
+    // `cut_side` the raster of the cuts (build_interface); counts given by the run, with no default. `table_c` is the
+    // table's tolerance c (relative to the receiving piece, empty_table): its default is named, not hidden.
     constexpr Real EMPTY_TABLE_C_DEFAULT = 0.5;
-    AssembledScene assemble(const std::vector<UnifiedCell>& cells, int handover_m, int table_s,
+    AssembledScene assemble(const std::vector<UnifiedCell>& cells, int handover_m, int table_s, int cut_side,
                             Real table_c = EMPTY_TABLE_C_DEFAULT);
 
     // The same from cells already in the assembly's own input form (the scene's regions
     // through frontend/triangles/scene_cells.hpp); every cell has a region.
-    AssembledScene assemble(const std::vector<AssemblyCell>& cells, int handover_m, int table_s,
+    AssembledScene assemble(const std::vector<AssemblyCell>& cells, int handover_m, int table_s, int cut_side,
                             Real table_c = EMPTY_TABLE_C_DEFAULT);
 
     // The unified cell in the assembly's own input form: its region carried as faces
     // with their own frames, its placement, its grid counts and leaves, its blocked
-    // sets, its K.
+    // sets, footprints and cuts, its K.
     AssemblyCell assembly_cell(const UnifiedCell& cell);
 
     // Numbers each cell's private unknowns (the `sets` of its field part, expressed on the

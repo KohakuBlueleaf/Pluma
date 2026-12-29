@@ -459,8 +459,8 @@ static int run(int argc, char** argv) {
     if (!bolt::setup::take_arguments(argc, argv,
                                      {"SCENE [key=value ...]",
                                       1,
-                                      {"K", "batches", "draws", "entries", "first", "hm", "lamp_only", "n", "per_batch",
-                                       "rays", "roughness", "s"}},
+                                      {"K", "batches", "cutside", "draws", "entries", "first", "hm", "lamp_only", "n",
+                                       "per_batch", "rays", "roughness", "s"}},
                                      &taken)) {
         return 2;
     }
@@ -540,7 +540,7 @@ static int run(int argc, char** argv) {
     }
     const std::shared_ptr<const Scene> scene = std::make_shared<const Scene>(loaded);
     UnifiedScene unified = unified_scene(scene, n, K);
-    const AssembledScene assembled = assemble(unified.cells, hm, s);
+    const AssembledScene assembled = assemble(unified.cells, hm, s, static_cast<int>(key("cutside", 24)));
     const Interface& itf = assembled.faces;
     std::printf("(A) scene %s: %d entries, %zu pieces\n", positional[0].c_str(), assembled.numbering.entry_count,
                 itf.pieces.size());

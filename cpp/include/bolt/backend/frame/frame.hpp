@@ -38,6 +38,8 @@ namespace bolt {
         int handover_m = 0, table_s = 0;
         // The empty space's table's tolerance c (relative to the receiving piece; assemble.hpp).
         Real table_c = EMPTY_TABLE_C_DEFAULT;
+        // The squares a side of the raster of the faces' cuts (build_interface).
+        int cut_side = 0;
         FieldBuildCounts builder;
         // The storage of the cells' IN -> OUT blocks in the operators (prepare_operators).
         StorageMode storage;

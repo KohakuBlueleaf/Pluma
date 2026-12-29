@@ -93,7 +93,7 @@ namespace {
     void unequal_grids_and_a_turned_cell() {
         const std::vector<UnifiedCell> cells = floor_and_block(8, 4, 4, 2, 30.0);
         for (const int m : {8, 16, 32}) {
-            const AssembledScene a = assemble(cells, m, 8);
+            const AssembledScene a = assemble(cells, m, 8, 24);
             const Interface& f = a.faces;
             std::vector<Real> col(a.numbering.entry_count, 0.0), row(a.numbering.entry_count, 0.0);
             for (std::size_t k = 0; k < a.handover.vals.size(); ++k) {
@@ -122,7 +122,7 @@ namespace {
                           "1", sci(std::max(worst_col, worst_row)));
         }
         for (const int s : {1, 2, 4, 8}) {
-            const AssembledScene a = assemble(cells, 8, s);
+            const AssembledScene a = assemble(cells, 8, s, 24);
             const Interface& f = a.faces;
             std::vector<Real> col(a.numbering.entry_count, 0.0);
             for (std::size_t k = 0; k < a.table.G.vals.size(); ++k) {
@@ -267,7 +267,7 @@ namespace {
         const Ramp ramp{{0.35, 0.2, -0.3}, {0.0, 0.0, 0.0}};
         for (const int n : {4, 8, 16}) {
             const std::vector<UnifiedCell> cells = floor_and_block(n, 2, n, 2, 30.0);
-            const AssembledScene a = assemble(cells, 64, 1);
+            const AssembledScene a = assemble(cells, 64, 1, 24);
             const Real hand = handover_premise(a, ramp);
             std::map<int, Real> exact, uniform;
             exposed_lines(a.faces, 1, ramp, 4, 6, exact, uniform);

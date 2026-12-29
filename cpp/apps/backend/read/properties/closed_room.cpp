@@ -78,7 +78,7 @@ namespace {
         AssembledScene scene;
         Operators ops;
         explicit Prepared(std::vector<UnifiedCell>& cells)
-            : scene(assemble(cells, 8, 8)), ops(prepare_operators(cells, scene, counts().passage)) {}
+            : scene(assemble(cells, 8, 8, 1)), ops(prepare_operators(cells, scene, counts().passage)) {}
     };
 
     // product: the slabs are the plain slab with a product (diffuse_slab_with_product).

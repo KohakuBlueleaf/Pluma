@@ -122,7 +122,7 @@ int main() {
     for (const char* name : {"mirror_patch", "glossy_gold", "cell_medium"}) {
         const auto scene = std::make_shared<const Scene>(load_scene(name, 16, 16));
         UnifiedScene u = unified_scene(scene, 4, 4);
-        const AssembledScene entries = assemble(u.cells, 4, 4);
+        const AssembledScene entries = assemble(u.cells, 4, 4, 1);
         std::map<std::string, Tally> tallies;
         for (std::size_t c = 0; c < u.cells.size(); ++c) {
             UnifiedCell& cell = u.cells[c];

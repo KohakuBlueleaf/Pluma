@@ -467,12 +467,12 @@ static int run(int argc, char** argv) {
             argc, argv,
             {"SCENE [key=value ...]",
              1,
-             {"K",       "arrangement", "batches", "cells",   "decomp",    "deposit", "dump",       "ejoin",
-              "emax",    "ep",          "events",  "faces",   "faces_all", "fine",    "fourblocks", "handon",
-              "hm",      "kind",        "lamp",    "lampcol", "lampd",     "ld",      "list",       "lp",
-              "lu",      "minhits",     "n",       "names",   "operator",  "order",   "outs",       "particles",
-              "pencil",  "receivers",   "rounds",  "s",       "share",     "skyd",    "sources",    "steps",
-              "storage", "stream",      "targets", "tol",     "top"}},
+             {"K",         "arrangement", "batches",   "cells",   "cutside", "decomp",    "deposit", "dump",
+              "ejoin",     "emax",        "ep",        "events",  "faces",   "faces_all", "fine",    "fourblocks",
+              "handon",    "hm",          "kind",      "lamp",    "lampcol", "lampd",     "ld",      "list",
+              "lp",        "lu",          "minhits",   "n",       "names",   "operator",  "order",   "outs",
+              "particles", "pencil",      "receivers", "rounds",  "s",       "share",     "skyd",    "sources",
+              "steps",     "storage",     "stream",    "targets", "tol",     "top"}},
             &taken)) {
         return 2;
     }
@@ -694,6 +694,7 @@ static int run(int argc, char** argv) {
     FrameCounts fc;
     fc.handover_m = hm;
     fc.table_s = s;
+    fc.cut_side = static_cast<int>(key("cutside", 24));
     fc.builder.l_p = lp;
     fc.order = static_cast<int>(key("order", 2));
     fc.emitter.pilot = sources_rays;

@@ -251,7 +251,8 @@ static int program_main(int argc, char** argv) {
                                      keys.count("width", "96"), keys.count("height", "54"));
         omp_set_num_threads(threads);
         gaze::AssetStore store;
-        GazeSolved s(std::move(w.cells), w.camera, keys.full().passage, keys.gaze(keys.real("price", "0")), store);
+        GazeSolved s(std::move(w.cells), w.camera, keys.full().passage, keys.full().cut_side,
+                     keys.gaze(keys.real("price", "0")), store);
         report = s.summary();
         return stages_of(s);
     };

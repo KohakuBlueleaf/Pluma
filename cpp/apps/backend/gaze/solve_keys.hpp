@@ -17,9 +17,9 @@ namespace bolt::truth {
     // The keys of `SolveKeys`, for the program's list.
     inline std::vector<std::string> solve_key_names(std::vector<std::string> own) {
         for (const char* k :
-             {"solve",     "n",      "K",      "lp",         "ld",    "tc",         "lamp",         "rooms",
-              "width",     "height", "stream", "price",      "held",  "line_price", "source_price", "beam",
-              "beam_side", "look",   "points", "lamp_share", "tries", "branch",     "waves",        "still"}) {
+             {"solve",  "n",          "K",     "lp",     "ld",         "tc",           "lamp",   "rooms",     "width",
+              "height", "stream",     "price", "held",   "line_price", "source_price", "beam",   "beam_side", "look",
+              "points", "lamp_share", "tries", "branch", "waves",      "still",        "cutside"}) {
             own.push_back(k);
         }
         return own;
@@ -44,6 +44,7 @@ namespace bolt::truth {
             k.rounds = 2000;
             k.handover_m = 8;
             k.table_s = 8;
+            k.cut_side = count("cutside", "24");
             k.table_c = keys_.count("tc") ? real("tc", "0") : EMPTY_TABLE_C_DEFAULT;
             k.lamp_lines = count("lamp", "200000");
             k.passage = {count("lp", "2"), count("ld", "2"), k.events, 1};
@@ -90,7 +91,7 @@ namespace bolt::truth {
             return std::make_unique<FullSolved>(std::move(w.cells), keys.full());
         }
         if (solve == "gaze") {
-            return std::make_unique<GazeSolved>(std::move(w.cells), w.camera, keys.full().passage,
+            return std::make_unique<GazeSolved>(std::move(w.cells), w.camera, keys.full().passage, keys.full().cut_side,
                                                 keys.gaze(keys.real("price", "0")), kept.store);
         }
         throw std::invalid_argument("solve is full or gaze");

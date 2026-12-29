@@ -521,7 +521,8 @@ static int program_main(int argc, char** argv) {
                 for (const gaze::GazeCounts& g : asked) {
                     char price[32];
                     std::snprintf(price, sizeof price, "%.3g", static_cast<double>(g.price));
-                    GazeSolved s(make_case(name, counts, count("rooms", "5")).cells, c.camera, k.passage, g, store);
+                    GazeSolved s(make_case(name, counts, count("rooms", "5")).cells, c.camera, k.passage, k.cut_side, g,
+                                 store);
                     std::printf("%s\n", s.summary().c_str());
                     print_region(c, s, g.price);
                     against_pixels(c, s);

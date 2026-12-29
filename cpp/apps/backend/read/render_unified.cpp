@@ -149,6 +149,7 @@ static int program_main(int argc, char** argv) {
     FrameCounts frame_counts;
     frame_counts.handover_m = hm;
     frame_counts.table_s = s;
+    frame_counts.cut_side = 1;
     frame_counts.builder = counts.passage;
     frame_counts.solve = solve_options;
     Arrangement arrangement = make_arrangement(name, width, height, counts);

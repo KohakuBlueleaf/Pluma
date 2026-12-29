@@ -159,7 +159,7 @@ namespace bolt::gaze {
         word(static_cast<std::uint64_t>(cell.geometry.K));
         word(cell.geometry.faces.size());
         for (const FaceGeometry& f : cell.geometry.faces) {
-            const auto& [origin, eu, ev, hand, polygon, grid, blocked, footprint] = f;
+            const auto& [origin, eu, ev, hand, polygon, grid, blocked, footprint, cuts] = f;
             for (const Vec3 v : {origin, eu, ev}) {
                 vector(v);
             }
@@ -169,17 +169,24 @@ namespace bolt::gaze {
             set({polygon});
             set(blocked);
             set(footprint);
+            word(cuts.size());
+            for (const SurfaceCut& c : cuts) {
+                for (const Vec2 v : {c.a, c.b, c.front}) {
+                    number(v.x);
+                    number(v.y);
+                }
+            }
         }
         return out;
     }
 
-    CutCell cut_by(const Carrier& carrier, int cell, const std::vector<int>& world) {
+    CutCell cut_by(const Carrier& carrier, int cell, const std::vector<int>& world, int cut_side) {
         const int faces = static_cast<int>(carrier.cell(cell).geometry.faces.size());
         std::vector<AssemblyCell> cells;
         for (const int c : world) {
             cells.push_back(assembly_cell(carrier.cell(c)));
         }
-        const Interface f = build_interface(cells);
+        const Interface f = build_interface(cells, cut_side);
         const int self = static_cast<int>(std::lower_bound(world.begin(), world.end(), cell) - world.begin());
 
         CutCell out;

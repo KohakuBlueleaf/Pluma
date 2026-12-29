@@ -288,7 +288,7 @@ namespace {
             move(cell.placement);
         }
         const Carrier carrier(scene.pointers());
-        gaze::World world(carrier, builder, store);
+        gaze::World world(carrier, builder, setup::CUT_SIDE, store);
         for (int c = 0; c < carrier.count(); ++c) {
             if (carrier.cell(c).geometry.has_region()) {
                 world.asset(c);
@@ -340,11 +340,11 @@ static int program_main(int argc, char** argv) {
     const Carrier carrier(scene.pointers());
     gaze::AssetStore store;
     auto t = Clock::now();
-    gaze::World world(carrier, builder, store);
+    gaze::World world(carrier, builder, setup::CUT_SIDE, store);
     const double built = since(t);
     // The assembly of all cells: the table with one node a square, for the entries alone.
     t = Clock::now();
-    const AssembledScene all = assemble(scene.cells, 1, 1, 0);
+    const AssembledScene all = assemble(scene.cells, 1, 1, setup::CUT_SIDE, 0);
     const double whole = since(t);
 
     double cutting = 0, making = 0, slowest = 0;

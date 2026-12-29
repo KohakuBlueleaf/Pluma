@@ -100,7 +100,7 @@ namespace {
         }
         const Carrier bare(cells);
         gaze::AssetStore store;
-        gaze::World world(bare, {4, 4, 16, 1}, store);
+        gaze::World world(bare, {4, 4, 16, 1}, 1, store);
         const gaze::Asset& asset = world.asset(0);
         const UnifiedCell& cell = asset.bound;
         cells[0] = &cell;
@@ -164,7 +164,7 @@ int main() {
         }
         const Carrier bare(cells);
         gaze::AssetStore store;
-        gaze::World world(bare, {4, 4, 16, 1}, store);
+        gaze::World world(bare, {4, 4, 16, 1}, 1, store);
         const gaze::Asset& asset = world.asset(0);
         const UnifiedCell& cell = asset.bound;
         cells[0] = &cell;

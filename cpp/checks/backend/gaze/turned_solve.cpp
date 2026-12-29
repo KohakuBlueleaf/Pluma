@@ -95,7 +95,7 @@ int main(int argc, char** argv) {
     }
     const Carrier carrier(cells);
     gaze::AssetStore store;
-    gaze::World world(carrier, FieldBuildCounts{4, 4, 16, 1}, store);
+    gaze::World world(carrier, FieldBuildCounts{4, 4, 16, 1}, 1, store);
     gaze::GazeCounts counts;
     counts.line_steps = 64;
     counts.branch_target = Real(1e-3);

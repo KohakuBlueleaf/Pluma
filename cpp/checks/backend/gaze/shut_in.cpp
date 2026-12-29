@@ -115,7 +115,7 @@ namespace {
         AssetStore store;
         FieldBuildCounts lines;
         lines.max_events = WAVES;
-        World world(carrier, lines, store);
+        World world(carrier, lines, 1, store);
         const Asset& asset = world.asset(0);
         const auto all = [](const std::vector<Colour>& of) {
             Real sum = 0;
@@ -148,7 +148,7 @@ int main() {
     AssetStore store;
     FieldBuildCounts lines;
     lines.max_events = WAVES;
-    World world(carrier, lines, store);
+    World world(carrier, lines, 1, store);
     const Asset& asset = world.asset(0);
     Real all = 0;
     for (const Real nu : asset.entries.in_measure) {

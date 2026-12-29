@@ -29,7 +29,7 @@ namespace {
         cells[0].n = 1;
         cells[1].n = grid;
         cells[0].K = cells[1].K = 2;
-        const Interface f = build_interface(cells);
+        const Interface f = build_interface(cells, 1);
         const int sender = find_entry(f, 0, 1, {Real(0.5), Real(0.5)}, {1, 0, 0});
         if (sender < 0)
             throw std::runtime_error("missing sender");

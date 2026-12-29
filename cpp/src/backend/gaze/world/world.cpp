@@ -32,6 +32,7 @@ namespace bolt::gaze {
     struct World::Common {
         const Carrier& carrier;
         const FieldBuildCounts builder;
+        const int cut_side;
         AssetStore::State& store;
         const SpaceIndex space;
         const SourceIndex sources;
@@ -94,9 +95,10 @@ namespace bolt::gaze {
         Common* all_open = nullptr;
         const ScaleTree* tree = nullptr;
 
-        Common(const Carrier& c, const FieldBuildCounts& b, AssetStore& s) : Common(c, SourceIndex(c), b, s) {}
-        Common(const Carrier& c, SourceIndex lamps, const FieldBuildCounts& b, AssetStore& s)
-            : carrier(c), builder(b), store(s.state()), space(c), sources(std::move(lamps)), sky(c),
+        Common(const Carrier& c, const FieldBuildCounts& b, int side, AssetStore& s)
+            : Common(c, SourceIndex(c), b, side, s) {}
+        Common(const Carrier& c, SourceIndex lamps, const FieldBuildCounts& b, int side, AssetStore& s)
+            : carrier(c), builder(b), cut_side(side), store(s.state()), space(c), sources(std::move(lamps)), sky(c),
               first_face(faces_before(c)), contacts(first_face.back()), placed(c.count()), cuts(c.count()),
               of_cell(c.count()) {}
 
@@ -128,12 +130,13 @@ namespace bolt::gaze {
                     all_open != nullptr
                         ? std::vector<int>{c}
                         : cells_that_cut(carrier, c, [&](CellFace f) -> const FaceContacts& { return contacts_at(f); });
-                std::vector<std::uint64_t> words{static_cast<std::uint64_t>(c)};
+                std::vector<std::uint64_t> words{static_cast<std::uint64_t>(c), static_cast<std::uint64_t>(cut_side)};
                 for (const int b : by) {
                     const auto& placed = placed_at(b);
                     words.insert(words.end(), {static_cast<std::uint64_t>(b), placed[0], placed[1]});
                 }
-                return store.cut_at(words, [&] { return std::make_shared<const CutCell>(cut_by(carrier, c, by)); });
+                return store.cut_at(words,
+                                    [&] { return std::make_shared<const CutCell>(cut_by(carrier, c, by, cut_side)); });
             });
         }
     };
@@ -197,8 +200,8 @@ namespace bolt::gaze {
         }
     };
 
-    World::World(const Carrier& carrier, const FieldBuildCounts& counts, AssetStore& store)
-        : state_(std::make_unique<State>(std::make_shared<Common>(carrier, counts, store),
+    World::World(const Carrier& carrier, const FieldBuildCounts& counts, int cut_side, AssetStore& store)
+        : state_(std::make_unique<State>(std::make_shared<Common>(carrier, counts, cut_side, store),
                                          std::numeric_limits<long>::max(), nullptr)) {
         store.state().begin();
     }
@@ -209,6 +212,7 @@ namespace bolt::gaze {
         std::vector<const UnifiedCell*> cells;
         const ScaleTree& tree;
         FieldBuildCounts counts;
+        int cut_side;
         AssetStore& store;
         std::vector<char> open;
         // In the place of a cell that does not stand.
@@ -222,10 +226,10 @@ namespace bolt::gaze {
         // What stands with these nodes open.
         std::shared_ptr<Common> standing() {
             if (!all_open) {
-                all_open = std::make_unique<Common>(of(std::vector<char>(cells.size(), 1)), counts, store);
+                all_open = std::make_unique<Common>(of(std::vector<char>(cells.size(), 1)), counts, cut_side, store);
             }
             const Carrier& stand = of(open);
-            auto common = std::make_shared<Common>(stand, SourceIndex(stand, cells, tree), counts, store);
+            auto common = std::make_shared<Common>(stand, SourceIndex(stand, cells, tree), counts, cut_side, store);
             common->all_open = all_open.get();
             common->tree = &tree;
             return common;
@@ -241,13 +245,13 @@ namespace bolt::gaze {
     };
 
     World::World(std::vector<const UnifiedCell*> cells, const ScaleTree& tree, const FieldBuildCounts& counts,
-                 AssetStore& store) {
+                 int cut_side, AssetStore& store) {
         const std::size_t count = cells.size();
         if (tree.parent.size() != count || tree.node.size() != count) {
             throw std::invalid_argument("gaze: a tree of other cells than the world's");
         }
-        scaled_ = std::unique_ptr<Scaled>(
-            new Scaled{std::move(cells), tree, counts, store, std::vector<char>(count, 0), {}, {}, {}, 0, nullptr});
+        scaled_ = std::unique_ptr<Scaled>(new Scaled{
+            std::move(cells), tree, counts, cut_side, store, std::vector<char>(count, 0), {}, {}, {}, 0, nullptr});
         state_ = std::make_unique<State>(scaled_->standing(), std::numeric_limits<long>::max(), nullptr);
         store.state().begin();
     }

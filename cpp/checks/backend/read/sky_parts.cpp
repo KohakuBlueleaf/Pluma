@@ -206,7 +206,7 @@ int main() {
             cells.push_back(&cell);
         }
         const Carrier carrier(cells);
-        const AssembledScene scene = assemble(made, 8, 8);
+        const AssembledScene scene = assemble(made, 8, 8, 1);
         // What the looks of a solve tell: from places all over each piece of the floor's cell, which directions are free.
         const front::SkySeen right(carrier, scene.cell_entries, LOOKS, [&](int cell) {
             std::vector<front::SkySeen::Open> out;

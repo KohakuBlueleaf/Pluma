@@ -155,7 +155,7 @@ namespace {
         }
         const Carrier bare(cells);
         gaze::AssetStore store;
-        gaze::World held(bare, {4, 4, 16, 1}, store);
+        gaze::World held(bare, {4, 4, 16, 1}, 1, store);
         cells[0] = &held.asset(0).bound;
         const Carrier carrier(cells);
         const LightMaps maps(carrier, {});
@@ -237,7 +237,7 @@ namespace {
         }
         const Carrier bare(cells);
         gaze::AssetStore store;
-        gaze::World held(bare, {4, 4, 16, 1}, store);
+        gaze::World held(bare, {4, 4, 16, 1}, 1, store);
         cells[0] = &held.asset(0).bound;
         const Carrier carrier(cells);
         const LightMaps maps(carrier, {});
@@ -344,7 +344,7 @@ namespace {
         }
         const Carrier bare(cells);
         gaze::AssetStore store;
-        gaze::World held(bare, {4, 4, 16, 1}, store);
+        gaze::World held(bare, {4, 4, 16, 1}, 1, store);
         cells[0] = &held.asset(0).bound;
         const Carrier carrier(cells);
         const LightMaps maps(carrier, {});

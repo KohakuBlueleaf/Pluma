@@ -122,8 +122,8 @@ namespace {
                     gaze::AssetStore& store, Sides* sides, int* left_out) {
         gaze::GazeCounts g = keys.gaze(price);
         g.stream += static_cast<std::uint64_t>(1000 * stream);
-        GazeSolved s(make_case(c.name, keys.cells(n), keys.count("rooms", "5")).cells, c.camera, keys.full().passage, g,
-                     store);
+        GazeSolved s(make_case(c.name, keys.cells(n), keys.count("rooms", "5")).cells, c.camera, keys.full().passage,
+                     keys.full().cut_side, g, store);
         const gaze::Region& region = s.frame().region;
         Solve r;
         r.waves = region.waves;
@@ -302,7 +302,7 @@ static int program_main(int argc, char** argv) {
         const Real beams = [&] {
             gaze::AssetStore store;
             GazeSolved s(make_case(name, keys.cells(n), keys.count("rooms", "5")).cells, c.camera, keys.full().passage,
-                         keys.gaze(std::numeric_limits<Real>::max()), store);
+                         keys.full().cut_side, keys.gaze(std::numeric_limits<Real>::max()), store);
             // On the first pane: by the weight of the lines that met it first.
             Real on_chain = 0.0;
             for (const gaze::FirstEvent& e : s.frame().measurement.events) {

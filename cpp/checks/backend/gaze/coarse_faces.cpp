@@ -95,7 +95,7 @@ namespace {
                 pointers.push_back(&c);
             }
             carrier = std::make_unique<Carrier>(pointers);
-            world = std::make_unique<World>(*carrier, PASSAGE, store);
+            world = std::make_unique<World>(*carrier, PASSAGE, 1, store);
         }
         int count() const { return static_cast<int>(cells.size()) - 1; }
         const CellEntries& entries(int c) { return world->asset(c).entries; }
@@ -332,7 +332,7 @@ namespace {
             pointers.push_back(&c);
         }
         AssetStore store;
-        World world(pointers, tree, PASSAGE, store);
+        World world(pointers, tree, PASSAGE, 1, store);
         std::uint64_t drawn = 0;
         const auto number = [&] { return keyed_uniform(17, static_cast<std::uint64_t>(draw), drawn++, 1); };
         const auto colour = [&] { return Colour{number(), number(), number()}; };
@@ -492,7 +492,7 @@ namespace {
             pointers.push_back(&c);
         }
         AssetStore store;
-        World world(pointers, tree, PASSAGE, store);
+        World world(pointers, tree, PASSAGE, 1, store);
         std::vector<char> open(cells.size());
         for (std::size_t c = 0; c < cells.size(); ++c) {
             open[c] = tree.is_node(static_cast<int>(c)) && keyed_uniform(23, static_cast<std::uint64_t>(draw), c, 1) * 3 < static_cast<Real>(draw);
@@ -568,7 +568,7 @@ namespace {
         AssetStore store;
         long on = 0;
         for (const Real price : {Real(3), Real(0.3), Real(0.03)}) {
-            World world(pointers, tree, PASSAGE, store);
+            World world(pointers, tree, PASSAGE, 1, store);
             std::vector<char> open(cells.size());
             open_above(tree, 0, &open);
             world.open(open);

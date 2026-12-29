@@ -3,6 +3,7 @@
 #include <cmath>
 
 #include "build_stages.hpp"
+#include "cut_sides.hpp"
 #include "plane_sets.hpp"
 #include "bolt/core/numerics.hpp"
 #include "bolt/core/squares.hpp"
@@ -168,12 +169,13 @@ namespace bolt::interface_build {
         }
     }
 
-    void open_supports(Interface& itf, const std::vector<AssemblyCell>& cells) {
+    void open_supports(Interface& itf, const std::vector<AssemblyCell>& cells, int cut_side) {
         // Open supports: each part minus the blocked set of side a's face; then divided by
         // the two sides' footprints into contact classes (section 3, M1): neither side's,
-        // a's only, b's only, both. A class below `piece_sliver` of the open support
-        // (rounding at a footprint's edge) does not exist and is reported as dropped; when
-        // one class is left the open support is one class and `classes` stays empty.
+        // a's only, b's only, both; and each of these by the side of the nearest cut. A class
+        // below `piece_sliver` of the open support (rounding at a footprint's edge) does not
+        // exist and is reported as dropped; when one class is left the open support is one class
+        // and `classes` stays empty.
         for (std::size_t pid = 0; pid < itf.parts.size(); ++pid) {
             Part& p = itf.parts[pid];
             const PlaneCoords pc = itf.plane(p.cell_a, p.face_a);
@@ -184,13 +186,22 @@ namespace bolt::interface_build {
             const std::vector<ConvexSet>& own = cells[p.cell_a].footprint;
             ConvexSet fa = own.empty() ? ConvexSet{} : intersect(own[p.face_a], p.region);
             ConvexSet fb;
+            std::vector<SurfaceCut> cuts =
+                cells[p.cell_a].cuts.empty() ? std::vector<SurfaceCut>{} : cells[p.cell_a].cuts[p.face_a];
             if (p.shared) {
                 const std::vector<ConvexSet>& other = cells[p.cell_b].footprint;
                 if (!other.empty()) {
                     fb = intersect(carry(other[p.face_b], itf.plane(p.cell_b, p.face_b), pc), p.region);
                 }
+                const std::vector<std::vector<SurfaceCut>>& crossed = cells[p.cell_b].cuts;
+                if (!crossed.empty()) {
+                    const std::vector<SurfaceCut> across = carry(crossed[p.face_b], itf.plane(p.cell_b, p.face_b), pc);
+                    cuts.insert(cuts.end(), across.begin(), across.end());
+                }
             }
-            if (fa.empty() && fb.empty()) {
+            const ConvexSet behind =
+                behind_cuts(cuts, p.region, face_polygon(itf, cells, p.cell_a, p.face_a), pc, cut_side);
+            if (fa.empty() && fb.empty() && behind.empty()) {
                 continue;
             }
             std::vector<ConvexSet> all;
@@ -199,6 +210,15 @@ namespace bolt::interface_build {
             all.push_back(minus(intersect(p.open, fb), fa));
             all.push_back(intersect(intersect(p.open, fa), fb));
             const Real open_cells = area(p.open);
+            // A side that is a sliver is no class of its own, and nothing of it is dropped.
+            const Real least = numerics().piece_sliver * open_cells;
+            for (std::size_t k = 0, count = all.size(); k < count && !behind.empty(); ++k) {
+                ConvexSet back = intersect(all[k], behind), front = minus(all[k], behind);
+                if (area(back) > least && area(front) > least) {
+                    all[k] = std::move(front);
+                    all.push_back(std::move(back));
+                }
+            }
             std::vector<ConvexSet> kept;
             std::vector<ConvexSet> slivers;
             for (ConvexSet& c : all) {

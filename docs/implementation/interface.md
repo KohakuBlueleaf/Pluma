@@ -18,7 +18,9 @@ exactly two cells, part by part (A3):
 matter. The **blocked** set of a part is the cross-section of the closed meshes by the face's
 plane (exact polygons from slicing the meshes), taken on the side of the cell that owns them.
 A surface that lies in the plane does not block: it is content at distance 0 (section 2).
-The open support of a part is the part minus its blocked set.
+The open support of a part is the part minus its blocked set. Only closed opaque meshes block: inside
+them there is no light, whatever the rest of the scene is. A wall that is not closed blocks nothing; it
+divides (the cuts, below).
 
 **Contact classes.** A surface that lies in the plane does not block, but it is not nothing:
 light that reaches the face where such a surface lies meets it at distance 0, and light that
@@ -30,6 +32,66 @@ support into **contact classes**: neither footprint, the first cell's only, the 
 both. They are the part's, the same from both sides. Nothing is dropped: every class keeps its
 pieces and entries (whether a surface lets light through, glass on a board, is the operator's).
 
+**Cuts.** A surface that crosses the plane divides the face too. Take a wall that ends in the open,
+without a closed back: the face runs through it, one part of the face lies in the lit room and the
+other in the wall, and a bin that holds both hands on a mean of the two. Let a share `f` of a bin be
+lit, and let light go on from that same share only. Of what arrives, `f` goes on; the bin holds the
+mean `f` everywhere and lets the mean `f` of it go on, so it gives `f^2`. At `f = .8` a fifth of the
+light is lost, at every such bin on its way.
+
+A **cut** is the segment in which a one-sided surface of one of the part's two cells (of its one cell,
+for an exposed part) crosses the plane of the face, held to the part. It has a front and a back: the
+sides of the surface, seen in the plane. A triangle that meets the plane in an edge is a cut like one that
+crosses it: a wall that ends on the face, a box that stands on it. A surface that lies in the plane is no
+cut but footprint; one that only touches the plane with a corner is none; a two-sided surface is none, for
+neither of its sides is a back. A corner lies in the plane when its distance from it is under
+`surface_cut_plane` of the face's longer side.
+
+A point of the part is **behind** when the nearest cut shows it its back, and in front otherwise. Where
+the nearest point is a common end of several cuts, they are taken together: the point is behind when it
+lies against the sum of their normals, as the sign of a distance to a polygon is found. A cut's normal here
+is its surface's normal laid into the plane and made a unit vector again, however steeply the surface
+crosses. Each different normal counts once: a wall that both cells own is given by both, and one that stands
+on the face with an edge by the triangles on both sides of the edge, and counted twice it could turn the sum
+at a sharp corner. Two sheets back to back in one place have the sum 0, and the point is in front.
+
+Rounding asks for three shares, all named members of `core/numerics.hpp` and none of them a length: cuts have
+a common end when their nearest points lie within `surface_cut_end` of the distance to the nearest cut; two
+normals are one when their cosine is within `surface_cut_front` of 1; and a point lies against the sum when
+it does so by more than `surface_cut_side` of that distance.
+
+A part that no surface crosses is in
+front as a whole: there is nothing to divide. The rule compares distances with each other and contains no
+length, so scaling the scene changes nothing; and it asks only the two cells that share the part.
+
+What is behind is a class of its own. **Both classes keep their area, their pieces and their entries;
+nothing is cut away.** For being behind is a hint and no proof. In a square tube open at both ends, a
+face through its middle lies behind the four walls, and light passes there from end to end: were it cut
+away, no refinement would bring that light back. As a class it carries what passes, apart from the light
+outside the tube.
+
+So a wrong hint costs unknowns and no light. The division only makes the bins finer: a mean over each of
+two parts of a bin is never farther from the light, in the mean square over the bin, than one mean over
+both. The solve therefore goes to the same limit as the bins shrink, whether the hints are right or
+wrong. That is a statement about how well the bins hold the light; the value of one pixel may still move
+either way.
+
+**The raster.** The border between front and behind is made by a raster of `m x m` squares over the
+bounding rectangle of the face of the part's first cell, in that face's own two axes. The first cell is the
+one with the lower number among the two, side a of the part above; an exposed part has only one. A square is behind
+when its centre is; equal runs of squares in neighbouring rows are joined into one rectangle. The raster
+belongs to the part, so both cells see one border, whoever asks for it. `m` is a count, given as an argument;
+with 1 the one square is the whole face and nothing is divided.
+As it grows the border goes to the exact one: the cuts themselves, and between them the curves of the
+points as near to a cut that shows its front as to one that shows its back. The area on the wrong side
+falls as `1 / m`. A finer raster costs polygons, and few entries. In single precision it ends at some 50
+squares a side of a grid cell: a square smaller than that is under the sliver of a piece (`piece_sliver`,
+`piece_polygon_sliver`) and is left out like any other sliver. A side of the cuts that is a sliver of the open support is no
+class; its place stays with the other side.
+
+The cuts divide each contact class, so a part has at most eight classes: the four of the footprints, each
+in front and behind. A class is empty more often than not, and an empty one does not exist.
+
 **Bins.** A face's position bins are its **pieces**; a piece is a place of the face over which
 the cell's operator and the light that crosses it are held as one number. The mandatory rules hold
 for every cell, whatever it is made of; by the automatic ones each cell sizes its pieces by its own
@@ -38,12 +100,14 @@ count, nothing of the scene's.
 ## Mandatory rules: what a piece is
 
 **M1. A piece is one connected component of one grid cell of its cell's face with one part's
-open support and ONE contact class.** So a piece is never larger than the face and never spans
+open support and ONE class: one contact class, on one side of the cuts.** So a piece is never larger than
+the face and never spans
 - two parts (two neighbours),
 - two pieces of surface that do not touch,
 - two places that differ by what lies in the plane (a box's bottom on a floor and the open ring
   around it): a bin that held both would hand the light of one place to another that it cannot
-  reach, a leak that no stage after the interface can undo.
+  reach, a leak that no stage after the interface can undo;
+- a place in front of the nearest cut and one behind it, up to the raster of the cuts.
 
 Grid cells are clipped by the face's polygon like by any part. Two polygons of a grid cell's share
 belong to one piece when they share an edge of positive length. A piece whose area is below `piece_sliver`

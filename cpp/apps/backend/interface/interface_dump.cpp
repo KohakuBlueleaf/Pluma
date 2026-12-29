@@ -14,6 +14,9 @@
 
 using namespace bolt;
 
+// The squares a side of the raster of the faces' cuts.
+constexpr int CUT_SIDE = 24;
+
 static int program_main(int argc, char** argv) {
     numerics_from_args(argc, argv);
     if (!bolt::setup::take_arguments(argc, argv, {"SCENE n K [m] [OUT]", 5, {}}, nullptr)) {
@@ -30,7 +33,7 @@ static int program_main(int argc, char** argv) {
     const std::string dir = out + "/" + name + "/n" + std::to_string(n) + "_K" + std::to_string(K) + "/interface";
     const auto t0 = std::chrono::steady_clock::now();
     const Scene scene = scene_by_name(name, 16, 16);
-    const Interface itf = build_interface(scene, n, K);
+    const Interface itf = build_interface(scene, n, K, CUT_SIDE);
     const auto t1 = std::chrono::steady_clock::now();
     write_interface(itf, name, m, dir);
     const auto t2 = std::chrono::steady_clock::now();

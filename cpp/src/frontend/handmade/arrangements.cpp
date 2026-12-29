@@ -320,7 +320,8 @@ namespace bolt {
         for (HandmadeCell& h : arrangement.cells) {
             b.cells.push_back(std::move(h.cell));
         }
-        b.scene = assemble(b.cells, counts.handover_m, counts.table_s);
+        // (No hand-written cell has cuts: a raster of one square.)
+        b.scene = assemble(b.cells, counts.handover_m, counts.table_s, 1);
         b.operators = prepare_operators(b.cells, b.scene, counts.passage);
         for (std::size_t c = 0; c < b.cells.size(); ++c) {
             UnifiedCell& cell = b.cells[c];

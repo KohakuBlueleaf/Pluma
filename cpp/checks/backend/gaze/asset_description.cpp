@@ -45,7 +45,7 @@ namespace {
             }
             return at->second;
         };
-        return asset_key(u.cells[0], cut_by(carrier, 0, cells_that_cut(carrier, 0, contacts)).entries, g.builder);
+        return asset_key(u.cells[0], cut_by(carrier, 0, cells_that_cut(carrier, 0, contacts), 1).entries, g.builder);
     }
 
     int region(Scene& s, const char* name, Vec3 lo, Vec3 hi) {
@@ -375,7 +375,7 @@ namespace {
         }
         const Carrier carrier(cells);
         AssetStore store;
-        World world(carrier, g.builder, store);
+        World world(carrier, g.builder, 1, store);
         Real most = 0;
         for (int k = 0; k < count; ++k) {
             const std::vector<Real>&own = cells[static_cast<std::size_t>(k)]->declaration.lengths,
@@ -408,7 +408,7 @@ namespace {
         // Of every cell the numbers its asset was made from; `asks(k)`: the cells task k asks for, one after the other.
         const auto made_from = [&](int tasks, const std::function<std::vector<int>(int)>& asks) {
             AssetStore store;
-            World world(carrier, g.builder, store);
+            World world(carrier, g.builder, 1, store);
             world.in_parallel(static_cast<std::size_t>(tasks), [&](std::size_t k) {
                 for (const int c : asks(static_cast<int>(k))) {
                     world.asset(c);
@@ -466,7 +466,7 @@ namespace {
             cells.push_back(&c);
         }
         const Carrier carrier(cells);
-        World world(carrier, g.builder, store);
+        World world(carrier, g.builder, 1, store);
         std::vector<Real> out;
         for (int c = 0; c < static_cast<int>(g.scene.regions.size()); ++c) {
             for (const int t : world.touching(c)) {
@@ -618,7 +618,7 @@ namespace {
         };
         const auto run = [&](Order order) {
             AssetStore store;
-            World world(carrier, g.builder, store);
+            World world(carrier, g.builder, 1, store);
             for (int c = 0; c < BEFORE; ++c) {
                 world.asset(c);
             }

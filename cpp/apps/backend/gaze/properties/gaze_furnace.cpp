@@ -279,8 +279,8 @@ static int program_main(int argc, char** argv) {
     if (!bolt::setup::take_arguments(argc, argv,
                                      {"SCENE|CASE [key=value ...]",
                                       1,
-                                      {"solve", "n", "K", "rooms", "hm", "tc", "width", "height", "cells", "look",
-                                       "points", "line_price", "demand", "tries", "branch", "stream"}},
+                                      {"solve", "n", "K", "rooms", "hm", "tc", "cutside", "width", "height", "cells",
+                                       "look", "points", "line_price", "demand", "tries", "branch", "stream"}},
                                      &taken)) {
         return 2;
     }
@@ -320,7 +320,7 @@ static int program_main(int argc, char** argv) {
     gaze::AssetStore store;
     std::unique_ptr<gaze::World> world;
     if (solve == "full") {
-        scene = assemble(cells, count("hm", "8"), 8, table_c);
+        scene = assemble(cells, count("hm", "8"), 8, count("cutside", "24"), table_c);
         const Operators ops = prepare_operators(cells, scene, passage);
         const Transport transport = make_transport(scene);
         for (std::size_t c = 0; c < cells.size(); ++c) {
@@ -356,7 +356,7 @@ static int program_main(int argc, char** argv) {
             pointers.push_back(&c);
         }
         carrier = std::make_unique<Carrier>(pointers);
-        world = std::make_unique<gaze::World>(*carrier, passage, store);
+        world = std::make_unique<gaze::World>(*carrier, passage, count("cutside", "24"), store);
         gaze::GazeCounts g;
         g.look_side = count("look", "4");
         g.look_points = count("points", "2");

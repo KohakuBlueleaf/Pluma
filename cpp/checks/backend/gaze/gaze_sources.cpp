@@ -101,7 +101,7 @@ namespace {
                 pointers.push_back(&c);
             }
             carrier = std::make_unique<Carrier>(pointers);
-            world = std::make_unique<World>(*carrier, passage, store);
+            world = std::make_unique<World>(*carrier, passage, 1, store);
             for (int c = 0; c < carrier->count(); ++c) {
                 if (cells[static_cast<std::size_t>(c)].geometry.has_region()) {
                     join(c);

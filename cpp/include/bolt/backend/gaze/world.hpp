@@ -128,12 +128,13 @@ namespace bolt::gaze {
     class World {
     public:
         // The cells of the carrier; both outlive the world. `counts`: how the framework's builder makes the
-        // part of a cell that does not express its own. `store` outlives the world too.
-        World(const Carrier& carrier, const FieldBuildCounts& counts, AssetStore& store);
+        // part of a cell that does not express its own; `cut_side`: the raster of the faces' cuts (build_interface).
+        // `store` outlives the world too.
+        World(const Carrier& carrier, const FieldBuildCounts& counts, int cut_side, AssetStore& store);
         // A world with a tree (docs/gaze.md 13): of all `cells`, nodes among them, those stand that `open` leaves; the
         // others have no region. It begins with every node closed. The cells and the tree outlive the world.
         World(std::vector<const UnifiedCell*> cells, const ScaleTree& tree, const FieldBuildCounts& counts,
-              AssetStore& store);
+              int cut_side, AssetStore& store);
         ~World();
 
         const Carrier& carrier() const;

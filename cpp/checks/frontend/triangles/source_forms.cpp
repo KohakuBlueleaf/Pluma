@@ -201,7 +201,7 @@ namespace {
 
     Sums sums_of(const std::vector<UnifiedCell>& cells, Leaves leaves) {
         Sums s;
-        const AssembledScene scene = assemble(cells, 8, 8);
+        const AssembledScene scene = assemble(cells, 8, 8, 1);
         for (std::size_t c = 0; c < cells.size(); ++c) {
             const UnifiedCell& cell = cells[c];
             if (!cell.geometry.has_region() || !cell.source.present()) {

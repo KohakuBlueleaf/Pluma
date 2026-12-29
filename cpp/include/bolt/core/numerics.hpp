@@ -245,6 +245,18 @@ namespace bolt {
         // Two cut lines are one (their normals and offsets, in the face's (s,
         // t)).
         Real cut_same_line;
+        // A surface's corner lies in a face's plane, for the cuts of the face
+        // (its distance, relative to the face's longer side).
+        Real surface_cut_plane;
+        // Two cuts share the point nearest to a place (the distance of their
+        // nearest points, relative to the place's distance from them).
+        Real surface_cut_end;
+        // Two cuts that share the nearest point look to one side (1 - n . m of
+        // their unit normals at most this).
+        Real surface_cut_front;
+        // A place lies behind its nearest cut (how far it lies against the
+        // normals' sum, relative to its distance).
+        Real surface_cut_side;
         // A leaf's share of a part is too small to be a piece (its area,
         // relative to the leaf's).
         Real piece_sliver;

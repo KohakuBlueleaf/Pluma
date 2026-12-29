@@ -70,7 +70,7 @@ static int program_main(int argc, char** argv) {
             argc, argv,
             {"SCENE [key=value ...]",
              1,
-             {"batches", "clear", "events", "fog", "g", "hm", "K", "n", "particles", "s", "steps", "top"}},
+             {"batches", "clear", "cutside", "events", "fog", "g", "hm", "K", "n", "particles", "s", "steps", "top"}},
             &taken)) {
         return 2;
     }
@@ -158,7 +158,7 @@ static int program_main(int argc, char** argv) {
     }
     const auto shared = std::make_shared<const Scene>(scene);
     UnifiedScene u = unified_scene(shared, n, K);
-    AssembledScene assembled = assemble(u.cells, hm, s);
+    AssembledScene assembled = assemble(u.cells, hm, s, key("cutside", 24));
     std::vector<const UnifiedCell*> pointers;
     for (const UnifiedCell& c : u.cells) {
         pointers.push_back(&c);

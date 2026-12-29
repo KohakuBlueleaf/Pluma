@@ -36,6 +36,9 @@ namespace bolt::setup {
         }
     };
 
+    // The squares a side of the raster of the faces' cuts, in the programs that take no key for it.
+    constexpr int CUT_SIDE = 24;
+
     // `width` and `height`: the picture the camera is made for (the gaze reads the ratio of the two only).
     inline GazeScene gaze_scene(const std::string& name, int n, int K, const FieldBuildCounts& builder, int width = 16,
                                 int height = 16) {

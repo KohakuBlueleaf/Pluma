@@ -47,7 +47,7 @@ line says what the folder holds, from its headers.
 | `scene` | the scene as every stage sees it (surfaces, materials, regions, the camera), the lamps and the sky, textures, and the scenes themselves (below) |
 | `unified` | the unified cell (the boundary type): abilities, callbacks, declaration, geometry, entries, field part, ray part, ray share, source, storage, legality, and the framework's builder of a field part |
 | `frontend/handmade` | the hand-written unified cells (operators written by formulas on a box) and the arrangements of them, so that the back end can be tested before any kind exists; they are not kinds of the front end |
-| `frontend/triangles` | the cell contract (ray form) and the kind of cell made of triangles: ownership, blocked set, footprint, primitive tests, a scene as unified cells |
+| `frontend/triangles` | the cell contract (ray form) and the kind of cell made of triangles: ownership, blocked set, footprint, cuts, primitive tests, a scene as unified cells |
 | `frontend/formula` | the cell in its mathematical form: the triangle kind's cell, for every surface material, with its field part by the document's formula (EXT-SYS), (MATFORM) |
 | `frontend/analytic` | the kind of cell whose surfaces are given by a formula and traced exactly, with no triangle: a plane or a sphere inside a convex region |
 | `frontend/emitter` | the kind of cell that is only a source: a convex region with a black body that emits from a part of one face or from its volume |
@@ -559,6 +559,7 @@ the chosen read (`read=lines` or `read=lookup`) are refused.
 | `K` | `4` | direction bins: K x K directions at every position bin |
 | `nk` | `0` | 1: the position and direction counts of each box region from the geometry, with n and K as ceilings (read=lookup, a scene; n goes down to 8 at the least, K to 1; it changes the discrete solve and is not a bound on the picture's error) |
 | `hm` | `8` | the hand-over's lattice m |
+| `cutside` | `24` | the squares a side of the raster by which open walls divide a face (1: every face stays whole) |
 | `tc` | `0.5` | the empty space's table's tolerance c: a node is divided until its landing moves by at most c of a receiving piece (smaller: finer nodes) |
 | `lamp` | `0` | lines of the lamp end (0: its own rule) |
 | `lampd` | `16` | the lamp end's direction side |

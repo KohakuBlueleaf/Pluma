@@ -234,7 +234,7 @@ static int program_main(int argc, char** argv) {
                                                      std::stoi(args.positional[2]), builder, 1920, 1080);
     const Carrier carrier(scene.pointers());
     AssetStore store;
-    World world(carrier, builder, store);
+    World world(carrier, builder, setup::CUT_SIDE, store);
     std::printf("%s: %d cells\n", args.positional[0].c_str(), carrier.count());
 
     const auto measured = [&](const GazeCounts& c) {

@@ -72,8 +72,8 @@ static int program_main(int argc, char** argv) {
     if (!bolt::setup::take_arguments(argc, argv,
                                      {"SCENE WIDTH HEIGHT [e [g [samples]]] [key=value ...]",
                                       6,
-                                      {"coarse", "events", "force", "gd", "hm", "K", "lamp", "lampd", "ld", "lp", "n",
-                                       "rounds", "s", "steps", "stream"}},
+                                      {"coarse", "cutside", "events", "force", "gd", "hm", "K", "lamp", "lampd", "ld",
+                                       "lp", "n", "rounds", "s", "steps", "stream"}},
                                      &taken)) {
         return 2;
     }
@@ -128,7 +128,7 @@ static int program_main(int argc, char** argv) {
                 cells.size(), scene->regions.size(), pieces, unified.dropped_area, emitters, seconds_since(t0));
 
     t0 = std::chrono::steady_clock::now();
-    AssembledScene assembled = assemble(cells, hm, s);
+    AssembledScene assembled = assemble(cells, hm, s, key("cutside", 24));
     std::printf("assembly: %d entries, %d unknowns, %zu pieces, %.1f s\n", assembled.numbering.entry_count,
                 assembled.numbering.unknown_count, assembled.faces.pieces.size(), seconds_since(t0));
 

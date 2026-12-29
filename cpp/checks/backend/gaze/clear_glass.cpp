@@ -104,7 +104,7 @@ namespace {
             lines.l_p = lines.l_d = 1;
             lines.max_events = MAX_EVENTS;
             lines.stream = static_cast<std::uint64_t>(stream);
-            World world(carrier, lines, store);
+            World world(carrier, lines, 1, store);
             const Asset& a = world.asset(0);  // (throws where an entry gives more than arrives)
             Real through = 0, passes = 0, turned = 0, all = 0;
             for (std::size_t j = 0; j < a.through_share.size(); ++j) {

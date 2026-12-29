@@ -24,8 +24,9 @@ namespace bolt::interface_build {
     void shared_parts(Interface& itf, const std::vector<AssemblyCell>& cells);
     // 4. Exposed parts: each face minus its shared parts.
     void exposed_parts(Interface& itf, const std::vector<AssemblyCell>& cells);
-    // 5. Open supports: each part minus the blocked set of side a's face; the parts' areas.
-    void open_supports(Interface& itf, const std::vector<AssemblyCell>& cells);
+    // 5. Open supports: each part minus the blocked set of side a's face, its classes (the cuts' sides
+    // by a raster of cut_side x cut_side); the parts' areas.
+    void open_supports(Interface& itf, const std::vector<AssemblyCell>& cells, int cut_side);
     // The lines that cut a face with these parts: the planes of the touching cells' faces along their
     // contacts, from the first contact to the last.
     std::vector<ContactLine> contact_lines(const Interface& itf, CellFace face, const std::vector<const Part*>& parts);

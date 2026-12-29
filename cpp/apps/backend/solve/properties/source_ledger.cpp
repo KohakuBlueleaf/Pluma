@@ -45,7 +45,7 @@ namespace {
     std::unique_ptr<Built> build(std::vector<UnifiedCell> cells, const FieldBuildCounts& counts) {
         auto b = std::make_unique<Built>();
         b->cells = std::move(cells);
-        b->scene = assemble(b->cells, HANDOVER_M, TABLE_S);
+        b->scene = assemble(b->cells, HANDOVER_M, TABLE_S, 1);
         b->ops = prepare_operators(b->cells, b->scene, counts);
         std::vector<const UnifiedCell*> pointers;
         for (const UnifiedCell& c : b->cells) {

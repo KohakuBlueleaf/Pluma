@@ -66,7 +66,7 @@ namespace {
 int main() {
     const auto scene = sheet();
     UnifiedScene u = unified_scene(scene, 8, 4, {}, KindChoice{});
-    const AssembledScene assembled = assemble(u.cells, 8, 8);
+    const AssembledScene assembled = assemble(u.cells, 8, 8, 1);
     std::vector<Piece> pieces = own_scene(*scene).cells[0];
     for (Piece& p : pieces) {
         for (Vec3& v : p.p) {

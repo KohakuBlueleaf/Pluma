@@ -59,7 +59,7 @@ namespace {
                 all.push_back(&cell);
             }
             carrier = std::make_unique<Carrier>(all);
-            world = std::make_unique<World>(*carrier, passage, store);
+            world = std::make_unique<World>(*carrier, passage, 1, store);
         }
     };
 

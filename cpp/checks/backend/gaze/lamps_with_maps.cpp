@@ -81,7 +81,7 @@ int main() {
     }
     const Carrier carrier(cells);
     gaze::AssetStore store;
-    const gaze::World world(carrier, FieldBuildCounts{}, store);
+    const gaze::World world(carrier, FieldBuildCounts{}, 1, store);
     gaze::Frame frame;
     for (int k = 0; k < LAMPS; k += 2) {
         frame.sources.taken.insert(k);

@@ -75,7 +75,7 @@ namespace {
         }
         const Carrier bare(cells);
         gaze::AssetStore store;
-        gaze::World held(bare, {4, 4, 16, 1}, store);
+        gaze::World held(bare, {4, 4, 16, 1}, 1, store);
         const UnifiedCell& cell = held.asset(0).bound;
         int wide = 0;
         for (const Real cos_o : {Real(0.9), Real(0.6), Real(0.35)}) {

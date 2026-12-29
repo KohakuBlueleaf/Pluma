@@ -299,7 +299,7 @@ namespace {
         const setup::GazeScene scene = setup::gaze_scene("room_glass", n, K, builder);
         const Carrier carrier(scene.pointers());
         gaze::AssetStore store;
-        gaze::World world(carrier, builder, store);
+        gaze::World world(carrier, builder, setup::CUT_SIDE, store);
         // The arrangement's cells: the floor, four ceiling boxes, the panel, the walls at x = 0 and x = 4, z = 5 and z
         // = 0.
         const auto side_of = [](int c) { return c == 0 ? 2 : c <= 5 ? 3 : c == 6 ? 0 : c == 7 ? 1 : c == 8 ? 5 : 4; };
@@ -319,7 +319,7 @@ namespace {
         const setup::GazeScene cells = setup::gaze_scene("blog_nextroom", n, K, builder);
         const Carrier carrier(cells.pointers());
         gaze::AssetStore store;
-        gaze::World world(carrier, builder, store);
+        gaze::World world(carrier, builder, setup::CUT_SIDE, store);
         const Ownership own = own_scene(*scene);
         // The first triangle a line meets: the cell that owns it.
         const auto first_owner = [&](Vec3 o, Vec3 d) {

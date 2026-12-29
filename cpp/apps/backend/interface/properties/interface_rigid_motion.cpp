@@ -27,6 +27,9 @@ using bolt::setup::property_line;
 using bolt::setup::sci;
 
 namespace {
+    // The squares a side of the raster of the faces' cuts.
+    constexpr int CUT_SIDE = 24;
+
 
     // What the comparison of two interfaces of one configuration measured.
     struct Difference {
@@ -121,16 +124,17 @@ namespace {
 
     Difference moved_difference(const Scene& scene, int n, int K, const std::vector<CellCounts>& counts = {}) {
         const Real scale = 10.0;
-        return compare_interfaces(build_interface(scene, n, K, counts),
+        return compare_interfaces(build_interface(scene, n, K, CUT_SIDE, counts),
                                   build_interface(configs::moved(scene, scale, normalize({1.0, 2.0, -0.7}),
                                                                  37.0 * PI / 180.0, {3.0, -7.0, 11.0}),
-                                                  n, K, counts),
+                                                  n, K, CUT_SIDE, counts),
                                   scale);
     }
 
     Difference placed_difference(const Scene& scene, int n, int K) {
         const std::vector<AssemblyCell> world = assembly_cells(scene, n, K);
-        return compare_interfaces(build_interface(world), build_interface(configs::placed_cells(world)), 1.0);
+        return compare_interfaces(build_interface(world, CUT_SIDE),
+                                  build_interface(configs::placed_cells(world), CUT_SIDE), 1.0);
     }
 
     std::string grid(const std::string& scene, int n, int K) {

@@ -190,18 +190,48 @@ The read takes one solution and makes a picture of it; what the solution does no
   (`reading_room` 1.6 levels in place of 1.2, `workshop` 1.5 in place of 1.3), and the error scatters twice as much from
   draw to draw.
 - **Quill behind a board with holes.** A surface seen through small holes is .91 as bright as it should be (`workshop`, eight frames).
-- **The scattered light is too dim in Sponza.** Measured in the arcade of Sponza lit by
-  six lanterns, 480 x 270, Flight, against the path tracer's scattered light, which is 1. "By patch" is what the solve brings to a
-  surface itself, "one surface further" what lines from the pixel's surface find on the next one, "as shown" the picture, where
-  the light by patch is corrected at nodes by those lines. In a grey copy of the scene 12 streams of random numbers, in its real
-  colours 4:
+- **The scattered light is too dim in Sponza.** Many of its walls are not closed: behind their surfaces they are open. Measured in its
+  arcade lit by six lanterns, 480 x 270, against the path tracer's scattered light, which is 1; the same four streams of random numbers in
+  every row. "By patch" is what the solve brings to a surface itself, "one surface further" what lines from the pixel's surface find
+  on the next one, then the picture as Quill and as Flight show it. "Whole" are faces that are not divided at the cuts
+  (`implementation/interface.md`), 24 and 96 the squares a side of the raster that divides them: `quality=fast` and `normal` take 24,
+  `fine` 96. All were made with the other counts of `normal`.
 
-  | | by patch | one surface further | as shown |
-  |---|---|---|---|
-  | grey | .828 | .958 | .904 |
-  | real colours | .810 | .920 | .882 |
+  | | | by patch | one surface further | Quill | Flight |
+  |---|---|---|---|---|---|
+  | grey copy | whole | .825 | .957 | .951 | .905 |
+  | | 24 | .878 | .963 | .955 | .919 |
+  | | 96 | .887 | .970 | .961 | .927 |
+  | real colours | whole | .811 | .924 | .923 | .888 |
+  | | 24 | .880 | .939 | .942 | .912 |
+  | | 96 | .888 | .947 | .949 | .920 |
 
-  Where the light by patch is lost in the grey copy, in points of 100, each loss counted once along the light's way:
+  The gain over whole faces is known to .3 to .5 points of 100. So 24 gives up .7 to .9 points of what 96 shows. With all their own
+  counts, one stream in the real colours, `fast` goes from .918 to .936 with Quill and from .883 to .905 with Flight, `fine` from .926 to
+  .960 and from .890 to .934.
+
+  The prices of the two rasters in that scene, wall clock time on 48 threads for the same picture with a standing camera, Quill in the
+  real colours and the other counts of `normal`:
+
+  | | first frame | later frame | entries | most memory held |
+  |---|---|---|---|---|
+  | whole | 16.6 s | 4.1 s | 1.21 million | 9.4 GB |
+  | 24 | +10 % | +5.5 % | +27 % | 10.5 GB |
+  | 96 | +33 % | +11 % | +35 % | 11.8 GB |
+
+  In `reading_room` the memory is 4.8 GB whole, and 3 % more at 24 and 4 % more at 96.
+
+  What is left is 12 points by patch, and in the picture 6 with Quill and 9 with Flight in the real colours at 24. The faces are
+  divided and the patches are not: a patch that lies partly in a wall still counts whole.
+
+- **What the cuts do not find.** Counted by the winding number of the one-sided surfaces (over 1/2 is inside), the cuts mark 44 % of
+  the area of Sponza's faces that lies in walls that are not closed (a raster of 32 squares a side). Another 44 % lies on parts that
+  no surface crosses: such a part stays one class, and there is nothing in it to divide. The remaining 12 % lies on parts that are
+  crossed and is taken for the front, where it still dilutes the light of the bins it lies in. Of the area outside the walls 1.6 % is
+  marked as behind; it keeps its light and costs unknowns.
+
+- **Where the light by patch is lost** in the grey copy, with whole faces, in points of 100, each loss counted once along the light's
+  way (12 streams, Flight). The first row is what the cuts act on; the table was not made again with them:
 
   | cause | points |
   |---|---|
@@ -218,7 +248,7 @@ The read takes one solution and makes a picture of it; what the solution does no
   Of all the light that the patches send there, 7.0 % ends in walls. In `arcade` nothing is lost to the bins, and the hidden parts and the
   read take .1 (sending), .5 +- .8 (receiving) and .5 +- .7 points; the lamps' light was not measured there.
 
-  Bins half as large (`n=16` for 8; the patches are cut finer with them) change it so, in points, the same streams:
+  Bins half as large (`n=16` for 8; the patches are cut finer with them) change it so, in points, the same streams, with whole faces:
 
   | | by patch | one surface further | as shown |
   |---|---|---|---|
@@ -237,7 +267,7 @@ The read takes one solution and makes a picture of it; what the solution does no
   | `arcade` | 6.3 s to 11.3 s | 2.7 s to 4.4 s | 7 GB to 7 GB (at 960 x 540) |
 - **Dim corners are too dark**, in the same arcade by 9 to 16 % with Quill and 9 to 21 % with Flight, the same in every
   frame, so what they miss is missing in the solve. They are lit by scattered light
-  alone, and the losses of the entry above fall there; their share at these corners was not measured apart.
+  alone, and the losses of the entries above fall there; their share at these corners was not measured apart. Measured with whole faces.
 - **The sky through a narrow slit** is met by few lines, and the floor that it lights is strewn with white dots (the
   sun's arcade of Sponza, below the gap over the curtains; both readers: of the 12 lines an event sends one comes
   through in most of the dots, and it is the whole answer). To aim at the very point where a line came through halves
@@ -274,7 +304,13 @@ The read takes one solution and makes a picture of it; what the solution does no
 - **`apart=rule` where nothing is worth merging** takes up to 5 % more time for a later frame (`hall`, .1 s of 2.0 s) ([`gaze.md`](gaze.md) 13).
 - **A rare draw of a lamp** can leave one small surface several times too bright in all the frames of a stream but a few
   (a panel of 5 x 4 pixels at (591, 52) of `district`, 960 x 540: 1 stream in 42, 5 times; the mean of the streams is
-  right).
+  right). In Sponza by lanterns it is the dark underside of an arch, a strip of 240 pixels at the same size: 8 streams in 72, 4 to 7
+  times, the same eight streams with whole faces and with divided ones; the mean of the 72 is 1.2 +- .2.
+- **Faint coloured stains in Sponza's arcade by the sun**, on the vaults and the right wall (Quill, `normal`, 960 x 540): about eight
+  places on the vaults in a frame, 500 pixels each, their colour 6 levels of 255 off the path tracer's and 14 at the most. Most of it
+  stands from frame to frame and from stream to stream, and the rest is drawn anew in every frame, which a slow walk shows
+  as a weak flicker of tint. Whole and divided faces have as many, of the same size; with divided faces they change by about a sixth less from
+  frame to frame.
 - **The first frame of a scene** makes the matrices of the objects that it meets, and takes 1.4 to 1.9 times a later one in the
   five rooms.
 

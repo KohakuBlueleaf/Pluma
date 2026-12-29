@@ -35,6 +35,9 @@ using bolt::setup::property_line;
 using bolt::setup::sci;
 
 namespace {
+    // The squares a side of the raster of the faces' cuts.
+    constexpr int CUT_SIDE = 24;
+
 
     // Two slabs facing each other and a turned box floating between them (occlusion, planes
     // not parallel), plus a third slab at right angles.
@@ -121,8 +124,8 @@ namespace {
     // the geometry alone gives the same table.
     inline TableDiff placed_same(const Scene& s, int n, int K, const std::vector<CellCounts>& c) {
         const std::vector<AssemblyCell> world = assembly_cells(s, n, K, c);
-        const Interface a = build_interface(world);
-        const Interface b = build_interface(configs::placed_cells(world));
+        const Interface a = build_interface(world, CUT_SIDE);
+        const Interface b = build_interface(configs::placed_cells(world), CUT_SIDE);
         return compare_tables(empty_table(a), a.entry_count(), empty_table(b), b.entry_count());
     }
 
@@ -391,17 +394,17 @@ static int program_main(int argc, char** argv) {
 
     // 1. The column plus the sink, on every configuration.
     for (const Scene& s : {gap(), configs::room(), configs::turned_box()}) {
-        const Interface itf = build_interface(s, 4, 3);
+        const Interface itf = build_interface(s, 4, 3, CUT_SIDE);
         column_sums(itf, empty_table(itf), grid(s.name, 4, 3) + ", empty_table(s 8, c 0.5)");
     }
     for (const char* name : {"sphere_tight", "prism", "ramp"}) {
-        const Interface itf = build_interface(scene_by_name(name, 4, 4), 4, 2);
+        const Interface itf = build_interface(scene_by_name(name, 4, 4), 4, 2, CUT_SIDE);
         column_sums(itf, empty_table(itf), grid(name, 4, 2) + ", regions given by planes, empty_table(s 8, c 0.5)");
     }
 
     // 2. The weighted reciprocity, and the parameter that refines the table: c.
     for (const Scene& s : {gap(), configs::room()}) {
-        const Interface itf = build_interface(s, 3, 2);
+        const Interface itf = build_interface(s, 3, 2, CUT_SIDE);
         for (const Real c : refine) {
             const EmptyTable t = empty_table(itf, 8, c);
             property_line("weighted reciprocity sum |G nu - G' nu'| / sum G nu of the table",
@@ -424,7 +427,7 @@ static int program_main(int argc, char** argv) {
     // (C) Lines dense in direction (8 x 8 positions by 31 x 31 directions, an odd lattice): the difference
     // against the table at each c.
     {
-        const Interface itf = build_interface(gap(), 3, 2);
+        const Interface itf = build_interface(gap(), 3, 2, CUT_SIDE);
         std::vector<int> probe;
         for (int e = 0; e < itf.entry_count(); ++e) {
             if (exposed_out(itf, e) && e % 5 == 0) {
@@ -464,11 +467,11 @@ static int program_main(int argc, char** argv) {
     // 4. Invariance: scaled by 10 and moved, then also turned by 37 degrees.
     {
         const Scene s = gap();
-        const Interface a = build_interface(s, 3, 2);
+        const Interface a = build_interface(s, 3, 2, CUT_SIDE);
         const EmptyTable ta = empty_table(a);
         for (const Real angle : {0.0, 37.0}) {
             const Interface b = build_interface(
-                configs::moved(s, 10.0, normalize({1, 2, -0.7}), angle * PI / 180.0, {3, -7, 11}), 3, 2);
+                configs::moved(s, 10.0, normalize({1, 2, -0.7}), angle * PI / 180.0, {3, -7, 11}), 3, 2, CUT_SIDE);
             const EmptyTable tb = empty_table(b);
             const TableDiff diff = compare_tables(ta, a.entry_count(), tb, b.entry_count());
             property_line("the table of the configuration scaled, turned and moved is the same table",
@@ -485,10 +488,10 @@ static int program_main(int argc, char** argv) {
     // placed.
     for (const char* name : {"sphere_tight", "prism", "ramp"}) {
         const Scene s = scene_by_name(name, 4, 4);
-        const Interface a = build_interface(s, 4, 2);
+        const Interface a = build_interface(s, 4, 2, CUT_SIDE);
         const EmptyTable ta = empty_table(a);
-        const Interface b =
-            build_interface(configs::moved(s, 10.0, normalize({1, 2, -0.7}), 37.0 * PI / 180.0, {3, -7, 11}), 4, 2);
+        const Interface b = build_interface(
+            configs::moved(s, 10.0, normalize({1, 2, -0.7}), 37.0 * PI / 180.0, {3, -7, 11}), 4, 2, CUT_SIDE);
         const TableDiff diff = compare_tables(ta, a.entry_count(), empty_table(b), b.entry_count());
         property_line("the table of the configuration scaled, turned and moved is the same table",
                       grid(name, 4, 2) + ", regions given by planes, " + MOTION + ", empty_table(s 8, c 0.5)",
@@ -503,7 +506,7 @@ static int program_main(int argc, char** argv) {
     // receiving square of an exposed part; by the receiving square's class (corner, edge, middle) the weighted mean of
     // R - 1, and the weighted mean |R - 1| over all of them at each c.
     {
-        const Interface itf = build_interface(scene_by_name("room", 4, 4), 3, 4);
+        const Interface itf = build_interface(scene_by_name("room", 4, 4), 3, 4, CUT_SIDE);
         for (const Real c : refine) {
             const EmptyTable t = empty_table(itf, 8, c);
             const Rows r = rows(itf, t);

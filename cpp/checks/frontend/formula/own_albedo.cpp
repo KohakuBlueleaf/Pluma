@@ -108,7 +108,7 @@ namespace {
         KindChoice choice;
         choice.formula = false;
         UnifiedScene u = unified_scene(scene, BINS, 2, {}, choice);
-        const AssembledScene assembled = assemble(u.cells, BINS, BINS);
+        const AssembledScene assembled = assemble(u.cells, BINS, BINS, 1);
         const UnifiedCell& cell = u.cells[0];
         const std::vector<Piece> pieces = own_scene(*scene).cells[0];
         const CellEntries& entries = assembled.cell_entries[0];

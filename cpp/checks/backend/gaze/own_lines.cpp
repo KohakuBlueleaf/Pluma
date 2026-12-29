@@ -134,7 +134,7 @@ namespace {
         }
         const Carrier carrier(cells);
         AssetStore store;
-        World world(carrier, {2, 2, 16, 1}, store);
+        World world(carrier, {2, 2, 16, 1}, 1, store);
 
         const gaze::Region wanted = wants_the_floor(world);
         GazeCounts g = counts();
@@ -200,7 +200,7 @@ namespace {
         }
         const Carrier carrier(cells);
         AssetStore store;
-        World world(carrier, {2, 2, 16, 1}, store);
+        World world(carrier, {2, 2, 16, 1}, 1, store);
         const gaze::Region wanted = wants_the_floor(world);
         GazeCounts g = counts();
         g.history = true;

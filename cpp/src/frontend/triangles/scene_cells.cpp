@@ -3,6 +3,7 @@
 #include "bolt/frontend/triangles/pieces/blocked.hpp"
 #include "bolt/frontend/triangles/pieces/footprint.hpp"
 #include "bolt/frontend/triangles/pieces/ownership.hpp"
+#include "bolt/frontend/triangles/pieces/surface_cuts.hpp"
 
 namespace bolt {
 
@@ -20,13 +21,14 @@ namespace bolt {
             cell.K = given.K > 0 ? given.K : r.K > 0 ? r.K : K;
             cell.blocked = std::move(blocked[c]);
             cell.footprint = footprints(own.cells[c], r);
+            cell.cuts = surface_cuts(scene, own.cells[c], r);
             cells.push_back(std::move(cell));
         }
         return cells;
     }
 
-    Interface build_interface(const Scene& scene, int n, int K, const std::vector<CellCounts>& counts) {
-        Interface itf = build_interface(assembly_cells(scene, n, K, counts));
+    Interface build_interface(const Scene& scene, int n, int K, int cut_side, const std::vector<CellCounts>& counts) {
+        Interface itf = build_interface(assembly_cells(scene, n, K, counts), cut_side);
         itf.n = n;
         itf.K = K;
         return itf;

@@ -238,6 +238,8 @@ namespace bolt::setup {
              "(read=lookup, a scene; n goes down to 8 at the least, K to 1; it changes the discrete solve and is not a "
              "bound on the picture's error)"},
             {"hm", 'i', text_of(8), "the hand-over's lattice m"},
+            {"cutside", 'i', "24",
+             "the squares a side of the raster by which open walls divide a face (1: every face stays whole)"},
             {"tc", 'r', text_of_real(EMPTY_TABLE_C_DEFAULT),
              "the empty space's table's tolerance c: a node is divided until its landing moves by at most c of a "
              "receiving piece (smaller: finer nodes)"},
@@ -394,7 +396,7 @@ namespace bolt::setup {
             "ep",      "sources", "handon", "deposit", "breport", "bsweeps", "bloss", "bmore",       "bfine",
             "certify", "order",   "tent",   "n",       "K",       "hm",      "lamp",  "lampd",       "rounds",
             "events",  "steps",   "stream", "eshare",  "edepth",  "ejoin",   "emax",  "arrangement", "share",
-            "batch",   "diag",    "cost",   "compare", "solve",   "tc",      "nk"};
+            "batch",   "diag",    "cost",   "compare", "solve",   "tc",      "nk",    "cutside"};
         return std::find(std::begin(names), std::end(names), k) != std::end(names);
     }
 
@@ -551,6 +553,7 @@ namespace bolt::setup {
                                        {"n", 1, 1000},
                                        {"K", 1, 1000},
                                        {"hm", 1, 1000},
+                                       {"cutside", 1, 1000},
                                        {"lamp", 0, 1000000000000},
                                        {"lampd", 1, 1000000},
                                        {"rounds", 1, 1000000},

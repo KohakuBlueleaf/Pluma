@@ -265,8 +265,8 @@ static int program_main(int argc, char** argv) {
     if (!bolt::setup::take_arguments(argc, argv,
                                      {"SCENE [key=value ...]",
                                       1,
-                                      {"events", "finer", "height", "hm", "K", "kind", "ld", "lp", "lu", "n", "only",
-                                       "recheck", "s", "se", "width"}},
+                                      {"cutside", "events", "finer", "height", "hm", "K", "kind", "ld", "lp", "lu", "n",
+                                       "only", "recheck", "s", "se", "width"}},
                                      &taken)) {
         return 2;
     }
@@ -302,7 +302,7 @@ static int program_main(int argc, char** argv) {
     for (std::size_t r = 0; r < u.kinds.size(); ++r) {
         std::printf("region %zu: %s\n", r, u.kinds[r].c_str());
     }
-    const AssembledScene assembled = assemble(u.cells, hm, s);
+    const AssembledScene assembled = assemble(u.cells, hm, s, key("cutside", 24));
     std::printf("scene %s: %zu cells, %d entries\n", scene->name.c_str(), u.cells.size(),
                 assembled.numbering.entry_count);
 

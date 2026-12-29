@@ -185,7 +185,7 @@ static int program_main(int argc, char** argv) {
     const setup::GazeScene scene = setup::gaze_scene(given.positional[0], number(1, 8), number(2, 4), builder);
     const Carrier carrier(scene.pointers());
     gaze::AssetStore store;
-    gaze::World world(carrier, builder, store);
+    gaze::World world(carrier, builder, setup::CUT_SIDE, store);
     std::vector<gaze::Face> all;
     for (int c = 0; c < carrier.count(); ++c) {
         for (int f = 0; f < static_cast<int>(carrier.cell(c).geometry.faces.size()); ++f) {

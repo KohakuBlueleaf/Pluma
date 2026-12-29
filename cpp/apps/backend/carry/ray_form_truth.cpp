@@ -320,8 +320,8 @@ static int program_main(int argc, char** argv) {
     if (!bolt::setup::take_arguments(argc, argv,
                                      {"SCENE [key=value ...]",
                                       1,
-                                      {"calls", "events", "hm", "K", "ld", "lp", "n", "per_call", "probe", "ref", "s",
-                                       "show", "steps", "stream"}},
+                                      {"calls", "cutside", "events", "hm", "K", "ld", "lp", "n", "per_call", "probe",
+                                       "ref", "s", "show", "steps", "stream"}},
                                      &taken)) {
         return 2;
     }
@@ -373,7 +373,7 @@ static int program_main(int argc, char** argv) {
         walk_events = walk_cut(largest_albedo(*scene));
         UnifiedScene unified = unified_scene(scene, n, K);
         own_cells = std::move(unified.cells);
-        assembled = assemble(own_cells, hm, s);
+        assembled = assemble(own_cells, hm, s, static_cast<int>(key("cutside", 24)));
         build.l_p = lp;
         build.l_d = ld;
         build.max_events = walk_events;

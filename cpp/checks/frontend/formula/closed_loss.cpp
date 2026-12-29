@@ -133,7 +133,7 @@ int main() {
     KindChoice choice;
     choice.formula = false;  // the line-built cells, which the tables are made over
     UnifiedScene u = unified_scene(scene, 8, 4, {}, choice);
-    const AssembledScene assembled = assemble(u.cells, 8, 8);
+    const AssembledScene assembled = assemble(u.cells, 8, 8, 1);
     const Ownership own = own_scene(*scene);
     Worst worst;
     int cells = 0, asked = 0;

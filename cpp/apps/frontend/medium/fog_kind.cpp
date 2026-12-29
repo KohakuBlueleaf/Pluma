@@ -199,6 +199,7 @@ static int run(int argc, char** argv) {
     FrameCounts frame_counts;
     frame_counts.handover_m = counts.handover_m;
     frame_counts.table_s = counts.table_s;
+    frame_counts.cut_side = 1;
     frame_counts.builder = counts.passage;
     frame_counts.solve.max_rounds = 400;
     LampCounts lamp;

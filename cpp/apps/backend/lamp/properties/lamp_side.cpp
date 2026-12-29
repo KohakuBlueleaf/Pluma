@@ -66,7 +66,7 @@ namespace {
             for (const HandmadeCell& h : hs) {
                 cells.push_back(h.cell);
             }
-            scene = assemble(cells, handover, table_s);
+            scene = assemble(cells, handover, table_s, 1);
             // The stage that puts every cell on the assembly's entries.
             ops = prepare_operators(cells, scene, build_counts);
             rebuild();

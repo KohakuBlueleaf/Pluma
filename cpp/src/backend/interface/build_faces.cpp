@@ -68,6 +68,9 @@ namespace bolt::interface_build {
             if (!cell.footprint.empty() && static_cast<int>(cell.footprint.size()) != cell.region.face_count()) {
                 throw std::invalid_argument("assembly: a footprint for every face or none");
             }
+            if (!cell.cuts.empty() && static_cast<int>(cell.cuts.size()) != cell.region.face_count()) {
+                throw std::invalid_argument("assembly: cuts for every face or none");
+            }
             if (!cell.blocked.empty() && static_cast<int>(cell.blocked.size()) != cell.region.face_count()) {
                 throw std::invalid_argument("assembly: a blocked set for every face or none");
             }

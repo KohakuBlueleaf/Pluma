@@ -10,6 +10,7 @@
 
 #include "bolt/core/frame.hpp"
 #include "bolt/geometry/polygon.hpp"
+#include "bolt/geometry/surface_cut.hpp"
 
 namespace bolt {
 
@@ -64,6 +65,10 @@ namespace bolt {
         // distance 0); it divides the face's open support into contact classes
         // (docs/implementation/interface.md 3, open support, M1).
         ConvexSet footprint;
+        // The cuts: where the cell's own one-sided surfaces cross this face's plane, within the
+        // face's polygon (empty: none that the cell knows of). They divide the face's open support
+        // too (section 3, cuts).
+        std::vector<SurfaceCut> cuts;
 
         // The outward unit normal, and the face's frame (the unit vectors of eu and ev
         // and the normal): the frame of its direction squares.

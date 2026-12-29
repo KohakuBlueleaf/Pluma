@@ -54,7 +54,7 @@ namespace bolt::gaze {
     std::vector<int> cells_that_cut(const Carrier& carrier, int cell,
                                     const std::function<const FaceContacts&(CellFace)>& contacts);
     // The cell's cut by those cells; nothing else of the world enters.
-    CutCell cut_by(const Carrier& carrier, int cell, const std::vector<int>& cells);
+    CutCell cut_by(const Carrier& carrier, int cell, const std::vector<int>& cells, int cut_side);
     // All that a cell gives to an interface, its place included, as two words that differ where a bit of it does.
     std::array<std::uint64_t, 2> placed_geometry(const UnifiedCell& cell);
 

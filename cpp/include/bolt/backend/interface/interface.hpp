@@ -9,6 +9,7 @@
 #include "bolt/geometry/convex_region.hpp"
 #include "bolt/geometry/plane.hpp"
 #include "bolt/geometry/polygon.hpp"
+#include "bolt/geometry/surface_cut.hpp"
 
 namespace bolt {
 
@@ -28,8 +29,8 @@ namespace bolt {
         ConvexSet open;    // the part minus its blocked set, in side a's coordinates
         // The open support divided by contact class (side a's coordinates; the part's
         // classes, the same from both sides): neither side's footprint, a's only, b's only,
-        // both, those that exist. Empty when the open support is one class (then it is
-        // `open` itself).
+        // both; and each of them by the side of the nearest cut, in front and behind; those
+        // that exist. Empty when the open support is one class (then it is `open` itself).
         std::vector<ConvexSet> classes;
         Real area = 0.0, open_area = 0.0;
     };
@@ -164,8 +165,8 @@ namespace bolt {
     // One cell as the assembly takes it (docs/implementation/unified_cell.md 5.1, geometry): its region
     // (faces, each with its own two axes) in the cell's own frame, its placement, its own
     // grid (the count n, and the leaves where a face's grid is refined) and K x K direction
-    // squares, its blocked set and its in-plane footprint a face. Nothing else of the cell
-    // is read.
+    // squares, its blocked set, its in-plane footprint and its cuts a face. Nothing else of
+    // the cell is read.
     struct AssemblyCell {
         Region region;
         AssemblyPose pose;
@@ -183,6 +184,8 @@ namespace bolt {
         // By face: the cell's in-plane footprint (unified geometry), as convex polygons in
         // the face's (s, t); empty for none at all.
         std::vector<ConvexSet> footprint;
+        // By face: the cell's cuts (unified geometry) in the face's (s, t); empty for none at all.
+        std::vector<std::vector<SurfaceCut>> cuts;
     };
 
     // The lines that cut one face of cells[face.cell], where `cells` are it and all that touch the face.
@@ -195,8 +198,9 @@ namespace bolt {
     // A shared part has the same pieces on both sides: each piece is one connected component
     // of a leaf of one cell's face, a leaf of the other's and the part's open support, cut by
     // the lines of both faces (section 3, common pieces); the two sides of a piece have one
-    // area and are each other's `twin`.
-    Interface build_interface(const std::vector<AssemblyCell>& cells);
+    // area and are each other's `twin`. `cut_side`: the squares a side of the raster by which the
+    // cuts divide a part (section 3, the raster).
+    Interface build_interface(const std::vector<AssemblyCell>& cells, int cut_side);
 
     // A piece's neighbours (for the first difference of 6.2): the pieces of the same part on
     // the same cell's face that share an edge of positive length with it (two edges on one

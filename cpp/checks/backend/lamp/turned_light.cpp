@@ -212,7 +212,7 @@ namespace {
                 cells.push_back(&cell);
             }
             carrier = std::make_unique<const Carrier>(cells);
-            const AssembledScene bound = assemble(unified.cells, 8, 8);
+            const AssembledScene bound = assemble(unified.cells, 8, 8, 1);
             for (std::size_t c = 0; c < unified.cells.size(); ++c) {
                 if (unified.cells[c].callbacks.express) {
                     unified.cells[c].callbacks.express(bound.cell_entries[c]);

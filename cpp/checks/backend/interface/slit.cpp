@@ -38,7 +38,7 @@ namespace {
                                         box("small", {AT, 0, 0}, {AT + SMALL, HIGH, 1}, 5)};
         if (width > 0) {
             const Real x = AT + Real(0.55) * SMALL, wide = width * SMALL, slant = Real(0.02) * SMALL;
-            const Interface bare = build_interface(cells);
+            const Interface bare = build_interface(cells, 1);
             const PlaneCoords top = bare.plane(0, 5);
             const auto quad = [&](Real from, Real to, Real slant_from, Real slant_to) {
                 Polygon p;
@@ -72,7 +72,7 @@ namespace {
         for (int k = opening ? 1 : 0; k <= WIDTHS; ++k) {
             const Real width = k == 0 ? Real(0) : Real(0.33) * std::pow(Real(10), -7 * Real(WIDTHS - k) / WIDTHS);
             try {
-                const Interface itf = build_interface(scene(width, opening));
+                const Interface itf = build_interface(scene(width, opening), 1);
                 Real sum[2] = {0, 0};
                 int count = 0;
                 bool twins = true;

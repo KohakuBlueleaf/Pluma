@@ -80,7 +80,7 @@ namespace {
                 cells.push_back(&c);
             }
             carrier = std::make_unique<Carrier>(cells);
-            world = std::make_unique<World>(*carrier, FieldBuildCounts{4, 4, 16, 1}, store);
+            world = std::make_unique<World>(*carrier, FieldBuildCounts{4, 4, 16, 1}, 1, store);
         }
     };
 

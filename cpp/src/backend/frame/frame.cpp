@@ -135,8 +135,8 @@ namespace bolt {
         }
 
         void check_counts(const FrameCounts& counts) {
-            if (counts.handover_m < 1 || counts.table_s < 1) {
-                refuse("handover_m and table_s are counts of 1 or more");
+            if (counts.handover_m < 1 || counts.table_s < 1 || counts.cut_side < 1) {
+                refuse("handover_m, table_s and cut_side are counts of 1 or more");
             }
         }
 
@@ -553,7 +553,8 @@ namespace bolt {
         auto t0 = Clock::now();
         // The scene is the registry's from here on (the channels refer to it, and it must not move).
         AssembledScene& scene = r.products.make<AssembledScene>(
-            product::SCENE, assemble(bound, counts.handover_m, counts.table_s, counts.table_c), "frame");
+            product::SCENE, assemble(bound, counts.handover_m, counts.table_s, counts.cut_side, counts.table_c),
+            "frame");
         r.costs.push_back(assembly_row(scene, seconds_since(t0)));
         report_queries("assembly");
         // The carrier and the channels need the cells' geometry and placement and the assembly's

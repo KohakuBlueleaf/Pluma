@@ -61,6 +61,7 @@ namespace {
           {"price", "10"},
           {"lineprice", "0.1"},
           {"mapside", "1"},
+          {"cutside", "24"},
           {"quillside", "12"},
           {"quillparts", "4"}}},
         {"normal",
@@ -70,6 +71,7 @@ namespace {
           {"price", "10"},
           {"lineprice", "0.1"},
           {"mapside", "2"},
+          {"cutside", "24"},
           {"quillside", "16"},
           {"quillparts", "4"}}},
         {"fine",
@@ -79,6 +81,7 @@ namespace {
           {"price", "10"},
           {"lineprice", "0.01"},
           {"mapside", "4"},
+          {"cutside", "96"},
           {"quillside", "16"},
           {"quillparts", "1"}}},
     };
@@ -100,7 +103,8 @@ namespace {
              "groups of a set all go on, and their tables give and take exactly)"},
             {"groupevents", 'i', "1024", "groups: the most events of a line inside a group"},
             {"quality", 'w', "normal",
-             "fast | normal | fine: sets apart, held, price, lineprice, mapside, quillside and quillparts where they "
+             "fast | normal | fine: sets apart, held, price, lineprice, mapside, cutside, quillside and quillparts "
+             "where they "
              "are not "
              "given"},
             {"apart", 'w', "quality",
@@ -158,6 +162,8 @@ namespace {
             {"still", 'i', "2", "the waves of demand in a row that ask nothing new after which the sources begin"},
             {"mapside", 'i', "quality",
              "arrival=map: the most maps a side of a lamp's piece (P x P points of it); halved until the use pays"},
+            {"cutside", 'i', "quality",
+             "the squares a side of the raster by which open walls divide a face (1: every face stays whole)"},
             {"mapprice", 'r', "4",
              "arrival=map: the most lattice points of a lamp's maps a line they take the place of"},
             {"turnedpoints", 'i', "2",
@@ -426,8 +432,9 @@ namespace {
         for (int k = 0; k < g.whole("frames"); ++k) {
             say_begin("the fused read: a frame");
             const auto t0 = Clock::now();
-            const auto made_world = rule ? std::make_unique<gaze::World>(cells_of(rf), tree, builder, store)
-                                         : std::make_unique<gaze::World>(*carrier, builder, store);
+            const auto made_world =
+                rule ? std::make_unique<gaze::World>(cells_of(rf), tree, builder, g.whole("cutside"), store)
+                     : std::make_unique<gaze::World>(*carrier, builder, g.whole("cutside"), store);
             gaze::World& world = *made_world;
             const Real index = seconds_since(t0);
             fused::FusedRead made = fused::solve_and_read(world, rf.camera, counts, read);
@@ -461,7 +468,7 @@ namespace {
         Real index = 0;
         for (int k = 0; k < g.whole("frames"); ++k) {
             t0 = Clock::now();
-            run->world = std::make_unique<gaze::World>(*run->carrier, builder, store);
+            run->world = std::make_unique<gaze::World>(*run->carrier, builder, g.whole("cutside"), store);
             index = seconds_since(t0);
             say_begin("the gaze: a frame");
             // The Flight read takes the scattered light apart from the rest.
@@ -678,6 +685,7 @@ namespace {
             return 2;
         }
         taken.keys.erase("then");
+        taken.keys["cutside"] = g.value.at("cutside");
         taken.keys.insert({{"reader", "ray"}, {"order", "0"}, {"arrival", "map"}, {"lampdraws", "16"}});
         // Only a read of split events takes `shell`.
         if (make_read_keys(taken.keys).word("gather") == "split") {

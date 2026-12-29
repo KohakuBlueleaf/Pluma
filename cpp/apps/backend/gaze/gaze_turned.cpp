@@ -47,7 +47,7 @@ namespace {
     // The light on each private unknown of the cell under uniform light, by the relation's lines.
     std::vector<double> by_relation(const UnifiedCell& given, int l_p, int l_d, std::uint64_t stream) {
         std::vector<UnifiedCell> cells{given};
-        AssembledScene scene = assemble(cells, 1, 1, 0);
+        AssembledScene scene = assemble(cells, 1, 1, setup::CUT_SIDE, 0);
         FieldBuildCounts build;
         build.max_events = 64;
         const Operators ops = prepare_operators(cells, scene, build);
@@ -85,7 +85,7 @@ namespace {
         lines.max_events = 64;
         lines.stream = stream;
         gaze::AssetStore store;
-        gaze::World world(carrier, lines, store);
+        gaze::World world(carrier, lines, setup::CUT_SIDE, store);
         const gaze::Asset& a = world.asset(0);
         *missed = double(a.turned_missed);
         std::vector<double> out;
@@ -136,7 +136,7 @@ static int program_main(int argc, char** argv) {
             FieldBuildCounts one;
             one.max_events = 1;
             gaze::AssetStore store;
-            gaze::World world(carrier, one, store);
+            gaze::World world(carrier, one, setup::CUT_SIDE, store);
             const gaze::Asset& a = world.asset(0);
             for (std::size_t i = 0; i < a.entries.in_measure.size(); ++i) {
                 measure += double(a.entries.in_measure[i]);

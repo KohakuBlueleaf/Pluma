@@ -77,6 +77,7 @@ namespace {
         FrameCounts fc;
         fc.handover_m = 8;
         fc.table_s = 8;
+        fc.cut_side = 1;
         fc.builder.l_p = fc.builder.l_d = 1;
         fc.builder.max_events = 64;
         fc.builder.stream = 11;

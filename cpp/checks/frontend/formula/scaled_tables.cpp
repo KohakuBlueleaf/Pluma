@@ -34,7 +34,7 @@ namespace {
         choice.lattice.l_p = 3;
         choice.lattice.l_d = 2;
         UnifiedScene u = unified_scene(scene, 4, 2, {}, choice);
-        const AssembledScene assembled = assemble(u.cells, 4, 4);
+        const AssembledScene assembled = assemble(u.cells, 4, 4, 1);
         Tables out;
         for (std::size_t c = 0; c < u.cells.size(); ++c) {
             if (c >= u.kinds.size() || u.kinds[c] != "formula" || !u.cells[c].callbacks.express) {

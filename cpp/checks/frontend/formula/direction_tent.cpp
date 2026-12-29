@@ -39,7 +39,7 @@ int main() {
     auto scene = std::make_shared<const Scene>(load_scene("blog_spheres", 96, 54));
     KindChoice choice;
     UnifiedScene u = unified_scene(scene, 8, 4, {}, choice);
-    const AssembledScene assembled = assemble(u.cells, 8, 8);
+    const AssembledScene assembled = assemble(u.cells, 8, 8, 1);
     const Ownership own = own_scene(*scene);
     long patches = 0, asked = 0, below = 0, unplaced = 0, placed_none = 0;
     Real worst_sum = 0.0;

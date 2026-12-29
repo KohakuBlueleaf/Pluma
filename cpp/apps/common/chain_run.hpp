@@ -175,6 +175,7 @@ namespace chain_run {
         FrameCounts counts;
         counts.handover_m = o.hm;
         counts.table_s = o.s;
+        counts.cut_side = 1;
         counts.builder = counts_of(o).passage;
         counts.solve.max_rounds = 400;
         LampCounts lc;

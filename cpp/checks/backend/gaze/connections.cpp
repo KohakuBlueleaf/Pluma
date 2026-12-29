@@ -77,7 +77,7 @@ namespace {
                 pointers.push_back(&c);
             }
             carrier = std::make_unique<Carrier>(pointers);
-            world = std::make_unique<World>(*carrier, passage, store);
+            world = std::make_unique<World>(*carrier, passage, 1, store);
             const Asset& a = world->asset(FLOOR);
             region.cells = {FLOOR};
             region.joined[FLOOR] = 0;

@@ -99,6 +99,7 @@ namespace {
         FrameCounts fc;
         fc.want_flight = true;
         fc.handover_m = fc.table_s = 8;
+        fc.cut_side = 1;
         fc.builder.l_p = fc.builder.l_d = 1;
         fc.builder.max_events = EVENTS;
         fc.builder.stream = STREAM;

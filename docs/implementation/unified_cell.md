@@ -41,7 +41,9 @@ outward normal and the face's own two axes) and the cell's own bins on every fac
 (the counts of section 3), its one count `K` of direction squares (a cell's, not a face's), and its
 **blocked set** (where the face lies inside the cell's own opaque content: only the cell can know)
 and its **in-plane footprint** (where the cell's own content has a surface in the face's plane, on
-the cell's side: section 3, contact classes). The back end's assembly (section 3: what touches what,
+the cell's side: section 3, contact classes) and its **cuts** (the segments in which the cell's own
+one-sided surfaces cross the face's plane, each with its front side: section 3, cuts; none is a right
+answer for a cell that knows of none, and its bins are then only not divided there). The back end's assembly (section 3: what touches what,
 the cut along the planes of touching cells, the connected pieces) uses these and the placements and
 nothing else, and gives each cell back its **entries**: its final pieces a face, grouped (the
 direction squares of one piece, in or out, are one **group**), numbered in the cell's own order,
@@ -953,8 +955,8 @@ One region of a scene, the triangles it owns (ownership, 2) and their materials;
 the unified cell. The cell's frame is the world translated to the region's centre (a rigid
 placement: a region moved as a whole is only solved again); its geometry is the region's faces (the
 rectangle and polygon of each face, its own axes, the grid of section 3 by the cell's `n` and its
-`K`, the blocked set of the closed meshes' cross-section, and the in-plane footprint: the owned
-pieces that lie in a face).
+`K`, the blocked set of the closed meshes' cross-section, the in-plane footprint: the owned
+pieces that lie in a face, and the cuts: the owned one-sided triangles crossed with each face's plane).
 
 - **The tracing** (private to the kind: a tree over the pieces that lie in no face). A line
   that enters by a face at a point a surface lying in that face holds meets its front at

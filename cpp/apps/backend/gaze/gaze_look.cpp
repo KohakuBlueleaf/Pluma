@@ -195,7 +195,7 @@ static int program_main(int argc, char** argv) {
     gaze::AssetStore store;
     {
         const auto began = Clock::now();
-        const AssembledScene all = assemble(scene.cells, 32, 8);
+        const AssembledScene all = assemble(scene.cells, 32, 8, setup::CUT_SIDE);
         std::printf("%s: the assembly of all with its table %.1f s\n", name.c_str(),
                     std::chrono::duration<double>(Clock::now() - began).count());
         std::fflush(stdout);
@@ -203,7 +203,7 @@ static int program_main(int argc, char** argv) {
         const Carrier carrier(scene.pointers());
         std::istringstream sides(given.positional.size() > 3 ? given.positional[3] : "2,4,8");
         for (std::string side; std::getline(sides, side, ',');) {
-            gaze::World world(carrier, builder, store);
+            gaze::World world(carrier, builder, setup::CUT_SIDE, store);
             const auto asked = Clock::now();
             const std::vector<gaze::Port> ports = ports_of(world, cells, every);
             std::printf("%s: the assets %.1f s\n", name.c_str(),
@@ -280,7 +280,7 @@ static int program_main(int argc, char** argv) {
             pointers.push_back(&c);
         }
         const Carrier carrier(pointers);
-        gaze::World world(carrier, builder, store);
+        gaze::World world(carrier, builder, setup::CUT_SIDE, store);
         const std::vector<gaze::Port> ports = ports_of(world, cells, every);
         const long before = world.counts().regions_tested;
         gaze::LookCounts done;
