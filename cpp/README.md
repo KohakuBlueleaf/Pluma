@@ -168,6 +168,8 @@ keys of `apps/common/read_keys.hpp` (below). The last column marks the programs 
 `render_gaze` writes the picture, the weight the solved light could not answer, the counts and the seconds of each step.
 `quality=` sets the counts of the gaze together and, for `by=fused`, whether small things answer as one (`apart=rule`, the way of
 `normal`) or all are told apart (`apart=all`); `then=` gives further views, each from nothing but the cells' assets.
+With `by=fused`, `cells=FOLDER` writes the cells, what they hold and questions the frame asked them with the answers as arrays
+([`cell_files.md`](../docs/implementation/cell_files.md)), for another program to answer.
 
 ### The read, measured
 

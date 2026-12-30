@@ -234,7 +234,10 @@ namespace bolt {
                     out.push_back(poly[k]);
                 }
                 if ((d[k] < -tol && d[j] > tol) || (d[k] > tol && d[j] < -tol)) {
-                    out.push_back(poly[k] + (d[k] / (d[k] - d[j])) * (poly[j] - poly[k]));
+                    // From the end inside to the end outside, whichever way the polygon runs: the triangle across the
+                    // edge makes the same corner.
+                    const std::size_t in = d[k] < 0 ? k : j, away = d[k] < 0 ? j : k;
+                    out.push_back(poly[in] + (d[in] / (d[in] - d[away])) * (poly[away] - poly[in]));
                 }
             }
             return out;

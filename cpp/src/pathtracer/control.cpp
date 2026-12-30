@@ -258,6 +258,7 @@ namespace bolt {
             }
             return may_meet(o, d, lo, hi);
         };
+        const LineShear line(d);
         t = std::numeric_limits<Real>::infinity();
         int hit = -1;
         bool hit_back = false;
@@ -290,7 +291,7 @@ namespace bolt {
                 if (counts) {
                     ++counts->tests;
                 }
-                if (!ray_triangle(o, d, scene_.triangles[k].p, ti)) {
+                if (!ray_triangle(o, line, scene_.triangles[k].p, ti)) {
                     return;
                 }
             }
@@ -474,6 +475,7 @@ namespace bolt {
             Real t;
             bool out;
         };
+        const LineShear line(d);
         std::map<int, std::vector<Crossing>> of_mesh;
         for (const Group& g : groups_) {
             if (g.mesh < 0 || !mesh_transmits_[static_cast<std::size_t>(g.mesh)] || !may_meet(o, d, g.lo, g.hi)) {
@@ -482,7 +484,7 @@ namespace bolt {
             for (const int i : g.triangles) {
                 const std::size_t k = static_cast<std::size_t>(i);
                 Real t;
-                if (plane_[k] != from.plane && ray_triangle(o, d, scene_.triangles[k].p, t)) {
+                if (plane_[k] != from.plane && ray_triangle(o, line, scene_.triangles[k].p, t)) {
                     of_mesh[g.mesh].push_back({t, dot(d, frame_[k].m) > 0.0});
                 }
             }

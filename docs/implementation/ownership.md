@@ -71,6 +71,35 @@ the sheet looks away from.
   and every tracer follows it, the one without cells too. Two coincident surfaces that face the same
   way are one surface given twice and are refused at load.
 
+**A line on an edge.** Two triangles that share an edge leave no line between them: every line that meets the edge is
+met by at least one of the two, and one that meets it exactly by both. This is decided by one function for every line
+against a triangle (`frontend/common/line_triangle.hpp`, after Woop, Benthin and Wald, 2013), of the triangle's cells, of
+the cells in formulas and of the path tracer without cells:
+- The corners are taken from the line's origin and sheared so that the line becomes an axis (that of the direction's
+  largest component). Where a corner then lies beside the axis follows from the line and that corner alone, so it is
+  the same number in every triangle that has the corner, however it is rounded.
+- The line passes an edge from `a` to `b` on the side that the sign of `a.x b.y - a.y b.x` says. The sign is exact, and it is
+  the opposite one for the edge from `b` to `a`. So the two triangles of an edge, which run along it in opposite senses,
+  put the line on opposite sides of it, or both on it.
+- The line meets the triangle when no two of its three edges have opposite signs. The distance is the mean of the corners'
+  own along the axis, weighted by the three numbers. A triangle that the line sees along its plane is not met.
+
+There is no margin. A point in the plane of a face is held against the triangles that lie in it by the same rule, in the
+face's two coordinates.
+
+It asks that the two triangles hold the same numbers for the corners of their edge. Triangles that share corners in the
+scene do. Where a region cuts them, each is cut by itself, and they still do, inside the cell:
+- Whether a corner is inside, on a plane or outside follows from the corner, the plane and one tolerance for the whole
+  scene, so both keep it or both lose it.
+- The new corner on an edge is reckoned from the edge's two ends alone, always from the end inside to the end outside,
+  whichever way the triangle runs along it.
+- The planes of a region cut in one order, so the ends that a later plane finds on the edge are again the same in both.
+  A triangle that lies in a face is not cut by that face's plane, and neither is an edge that it shares.
+
+Two cases stay outside: triangles that touch without sharing corners, whose edges are two, and the line in a region's face
+along which a surface goes on in the next cell. There the surface is in two cells, and a line that comes to the cut to a
+rounding is judged by each cell with its own distance to the face.
+
 **A line that leaves a surface meets the rest of the plane there.** A line meets a plane once, at one
 point, and that point may hold several surfaces. Each lies just behind its own plane, so the surfaces
 of a plane lie at two depths: those that face one way at one, those that face the other way at the

@@ -254,7 +254,7 @@ namespace bolt {
         } fine;
     };
 
-    // The fields of a repeatable EVENT answer that a read uses, kept in the size they need (an answer is 248 bytes)
+    // The fields of a repeatable EVENT answer that a read uses, kept in the size they need (an answer is 264 bytes)
     // for a read that asks the same event again. An event answer has every other field at its default: nothing
     // drawn, no face, direction or weight (PASS), no value, no line, no row items, no radiance, no unresolved weight.
     struct RepeatedEvent {

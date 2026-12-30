@@ -218,6 +218,7 @@ namespace bolt {
             const Patch& patch(int p) const { return patches_[static_cast<std::size_t>(p)]; }
             const std::vector<Patch>& patches() const { return patches_; }
             const std::vector<Fragment>& fragments() const { return shape_->fragments; }
+            const PatchShape& shape() const { return *shape_; }
             int planes() const { return static_cast<int>(shape_->planes.size()); }
             long dropped_slivers() const { return shape_->dropped_slivers; }
 

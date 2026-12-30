@@ -185,4 +185,11 @@ namespace bolt {
     };
     RoughTableData rough_table_data();
 
+    // The tables of a base under a clear coat (13.6) for the same use: values in [coat's roughness node][the base's]
+    // [cosine node], `lambert` in [coat's roughness node][cosine node], the nodes those of RoughTableData.
+    struct CoatTableData {
+        const Real *m1, *m5, *scatter, *diffuse, *lambert;
+    };
+    CoatTableData coat_table_data();
+
 }  // namespace bolt

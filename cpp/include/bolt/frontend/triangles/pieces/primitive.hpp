@@ -6,15 +6,16 @@
 #include <array>
 
 #include "bolt/core/frame.hpp"
+#include "bolt/frontend/common/line_triangle.hpp"
 
 namespace bolt {
 
-    // The ray o + t d against the triangle p: true with t if it meets the closed
-    // triangle at t > 0 strictly. The test is the plain one in reals (Moller and
-    // Trumbore).
-    bool ray_triangle(Vec3 o, Vec3 d, const std::array<Vec3, 3>& p, Real& t);
+    // The ray o + t d against the triangle p, `line` made of d: true with t if it meets the closed
+    // triangle at t > 0 strictly (LineShear::meets, counted).
+    bool ray_triangle(Vec3 o, const LineShear& line, const std::array<Vec3, 3>& p, Real& t);
 
-    // True if the point q lies in the closed triangle of the plane with corners c.
+    // True if the point q lies in the closed triangle of the plane with corners c, its edges decided as
+    // a line's are.
     bool point_in_triangle_2d(Vec2 q, const std::array<Vec2, 3>& c);
 
     // The triangle's frame: t1 along its first edge, m its counter-clockwise unit

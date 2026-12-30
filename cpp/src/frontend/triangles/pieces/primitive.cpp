@@ -8,40 +8,15 @@
 
 namespace bolt {
 
-    bool ray_triangle(Vec3 o, Vec3 d, const std::array<Vec3, 3>& p, Real& t) {
+    bool ray_triangle(Vec3 o, const LineShear& line, const std::array<Vec3, 3>& p, Real& t) {
         guard::touch();
-        const Vec3 e1 = p[1] - p[0], e2 = p[2] - p[0];
-        const Vec3 h = cross(d, e2);
-        const Real det = dot(e1, h);
-        if (det == 0.0) {
-            return false;
-        }
-        const Real inv = 1.0 / det;
-        const Vec3 s = o - p[0];
-        const Real u = dot(s, h) * inv;
-        if (u < 0.0 || u > 1.0) {
-            return false;
-        }
-        const Vec3 q = cross(s, e1);
-        const Real v = dot(d, q) * inv;
-        if (v < 0.0 || u + v > 1.0) {
-            return false;
-        }
-        t = dot(e2, q) * inv;
-        return t > 0.0;
+        return line.meets(o, p, t);
     }
 
     bool point_in_triangle_2d(Vec2 q, const std::array<Vec2, 3>& c) {
         guard::touch();
-        const Real area = cross(c[1] - c[0], c[2] - c[0]);
-        const Real sign = area > 0.0 ? 1.0 : -1.0;
-        for (int k = 0; k < 3; ++k) {
-            const Vec2 a = c[k], b = c[(k + 1) % 3];
-            if (sign * cross(b - a, q - a) < 0.0) {
-                return false;
-            }
-        }
-        return area != 0.0;
+        Vec3 sides;
+        return origin_in_triangle({c[0] - q, c[1] - q, c[2] - q}, sides);
     }
 
     Frame triangle_frame(const std::array<Vec3, 3>& p) {

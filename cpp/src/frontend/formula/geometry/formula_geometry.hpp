@@ -43,10 +43,6 @@ namespace bolt {
         // The barycentric weights (corner 0, 1, 2) of the point x of the plane of triangle p.
         Vec3 barycentric(const std::array<Vec3, 3>& p, Vec3 x);
 
-        // The ray o + t d against the triangle p: true with t if it meets the closed triangle at
-        // t > 0 strictly (the plain test in reals).
-        bool ray_triangle(Vec3 o, Vec3 d, const std::array<Vec3, 3>& p, Real& t);
-
         // A tree over triangles that returns the nearest one met for t > 0 strictly,
         // skipping the triangles of one plane (the plane of the surface a line leaves).
         class TriangleTree {

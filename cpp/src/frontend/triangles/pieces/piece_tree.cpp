@@ -116,6 +116,7 @@ namespace bolt {
             ++q->cell_nearest.traces;
         }
         const Vec3 inv{Real(1.0 / d.x), Real(1.0 / d.y), Real(1.0 / d.z)};
+        const LineShear line(d);
         const Real limit = *t;
         Real proposed = limit, bound = limit;
         if (candidate >= 0 && static_cast<std::size_t>(candidate) < pieces.size() && nodes_.size() > 1) {
@@ -126,7 +127,7 @@ namespace bolt {
                     ++q->cell_nearest.tests;
                 }
                 Real depth;
-                if (ray_triangle(o, d, pc.p, depth) && depth > t_lo && depth < limit) {
+                if (ray_triangle(o, line, pc.p, depth) && depth > t_lo && depth < limit) {
                     proposed = depth;
                     // A distant, tiny leaf can lose its entire spatial padding on rounding.
                     // Keep near ties in the traversal; compare the actual depths unmodified.
@@ -168,7 +169,7 @@ namespace bolt {
                     if (q) {
                         ++q->cell_nearest.tests;
                     }
-                    if (!ray_triangle(o, d, pc.p, ti)) {
+                    if (!ray_triangle(o, line, pc.p, ti)) {
                         continue;
                     }
                 }

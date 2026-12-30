@@ -37,3 +37,6 @@ Three pages work out one place of a section each:
 | 6 | [`transport_binding.md`](implementation/transport_binding.md) | Binding and transporting fields: which coefficients are accepted, how a column is split between the field and the lines, the correction, the launch ledger |
 | 6.4, 6.6, 6.7 | [`field_in.md`](implementation/field_in.md) | A relation line that lands on an in-entry |
 | 7.1 | [`finite_bins.md`](implementation/finite_bins.md) | The direct term of a finite bin of a lamp, and its penumbra |
+
+[`cell_files.md`](implementation/cell_files.md) lists the arrays in which `render_gaze` writes the cells of a scene and what a
+frame asked them, for another program that answers the same questions.

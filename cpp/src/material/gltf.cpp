@@ -487,6 +487,11 @@ namespace bolt {
         return {NODES, t.a1.data(), t.a5.data(), t.mean1.data(), t.mean5.data(), t.cumulative.data(), t.total.data()};
     }
 
+    CoatTableData coat_table_data() {
+        const CoatTables& t = coat_tables();
+        return {t.m1.data(), t.m5.data(), t.scatter.data(), t.diffuse.data(), t.lambert.data()};
+    }
+
     LayerAlbedo layer_mean(Real roughness) {
         const Tables& t = tables();
         const Real y = axis(roughness);

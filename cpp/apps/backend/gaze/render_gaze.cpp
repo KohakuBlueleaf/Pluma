@@ -29,6 +29,7 @@
 #include "../../common/arguments.hpp"
 #include "../../common/entry.hpp"
 #include "../../common/read_frame.hpp"
+#include "written/write_cells.hpp"
 #include "bolt/backend/frame/cost.hpp"
 #include "bolt/backend/fused/fused_read.hpp"
 #include "bolt/backend/fused/lamp_maps.hpp"
@@ -192,6 +193,13 @@ namespace {
              "entries met of it; 0: to the picture alone"},
             {"frames", 'i', "2", "the frames made one after another, each from nothing but the cells' assets"},
             {"keep", 'i', "8", "the frames an asset or a cut is kept that none of them asked for"},
+            {"cells", 'w', "none",
+             "by=fused: a folder: the cells, what they hold and questions the frames asked them with the answers are "
+             "written there as arrays (docs/implementation/cell_files.md)"},
+            {"cellsasked", 'i', "65536", "cells: the most questions kept of a sort"},
+            {"cellsevents", 'i', "32", "cells: of the events' responses the whole lists of one event in so many"},
+            {"cellstables", 'i', "4", "cells: so many cells, those with the fewest pieces, are written as tables too"},
+            {"cellspixel", 'i', "4", "cells: every so-many-th pixel's line is followed through the world"},
             {"assetcost", 'i', "0",
              "1: prints the assets a frame made, by the times it asked for some: their cells, costs and seconds"},
         };
@@ -248,7 +256,7 @@ namespace {
                 quality = good ? &*found : nullptr;
             } else if (k.name == "apart") {
                 good = text == "all" || text == "rule";
-            } else if (k.name == "groups") {
+            } else if (k.name == "groups" || k.name == "cells") {
                 good = !text.empty();
             } else {
                 good = text == "gaze" || text == "full" || text == "fused";
@@ -407,6 +415,14 @@ namespace {
                         static_cast<double>(seconds_since(start)),
                         std::count(tree.parent.begin(), tree.parent.end(), -1));
         }
+        const std::string folder = g.value.at("cells");
+        const std::unique_ptr<written::Asked> asked =
+            folder == "none" ? nullptr
+                             : std::make_unique<written::Asked>(static_cast<std::size_t>(g.whole("cellsasked")),
+                                                                g.whole("cellsevents"));
+        for (std::size_t c = 0; asked && c < rf.region_count; ++c) {
+            asked->listen(static_cast<int>(c), &rf.cells[c]);
+        }
         const std::unique_ptr<const Carrier> carrier = rule ? nullptr : std::make_unique<const Carrier>(cells_of(rf));
         fused::ReadCounts read;
         read.options = make_read_options(rf, rk);
@@ -437,6 +453,10 @@ namespace {
                      : std::make_unique<gaze::World>(*carrier, builder, g.whole("cutside"), store);
             gaze::World& world = *made_world;
             const Real index = seconds_since(t0);
+            const bool last = k + 1 == g.whole("frames");
+            if (asked) {
+                asked->open(last);
+            }
             fused::FusedRead made = fused::solve_and_read(world, rf.camera, counts, read);
             store.let_go(g.whole("keep"));
             std::printf("frame %d: %.3f s and the index of space %.3f, %ld assets made, %.1f s of processors\n", k + 1,
@@ -449,6 +469,12 @@ namespace {
                 std::printf("%s%s", gaze::report(world, made.frame).c_str(), made.report().c_str());
             }
             picture = std::move(made.picture);
+            if (asked && last) {
+                written::write_cells(folder,
+                                     {*rf.scene, rf.cells, rf.region_count, rf.camera, g.whole("cellspixel"),
+                                      g.whole("cellstables"), builder},
+                                     world, *asked);
+            }
             if (k + 1 == g.whole("frames") && !made.place_list.empty()) {
                 std::filesystem::create_directories(rk.word("out"));
                 write_npy(rk.word("out") + "/places" + (rk.word("tag").empty() ? "" : "_" + rk.word("tag")) + ".npy",

@@ -6,6 +6,7 @@
 
 #include "bolt/core/numerics.hpp"
 #include "bolt/core/query_counts.hpp"
+#include "bolt/frontend/common/line_triangle.hpp"
 #include "bolt/frontend/common/triangle_barycentric.hpp"
 
 namespace bolt {
@@ -105,37 +106,6 @@ namespace bolt {
         Vec3 barycentric(const std::array<Vec3, 3>& p, Vec3 x) {
             const Vec2 b = triangle_barycentric(p, x);
             return {Real(1.0 - b.x - b.y), b.x, b.y};
-        }
-
-        namespace {
-            // The same edge functions serve a single line and a whole parallel view.
-            struct ParallelTriangle {
-                Vec3 base, e1, e2, h;
-                Real det, inv;
-                ParallelTriangle(Vec3 d, const std::array<Vec3, 3>& p)
-                    : base(p[0]), e1(p[1] - base), e2(p[2] - base), h(cross(d, e2)), det(dot(e1, h)),
-                      inv(det == 0 ? 0 : Real(1.0 / det)) {}
-
-                bool covers(Vec3 o, Vec3 d, Real& t) const {
-                    const Vec3 s = o - base;
-                    const Real u = dot(s, h) * inv;
-                    if (u < 0 || u > 1) {
-                        return false;
-                    }
-                    const Vec3 q = cross(s, e1);
-                    const Real v = dot(d, q) * inv;
-                    if (v < 0 || u + v > 1) {
-                        return false;
-                    }
-                    t = dot(e2, q) * inv;
-                    return t > 0;
-                }
-            };
-        }  // namespace
-
-        bool ray_triangle(Vec3 o, Vec3 d, const std::array<Vec3, 3>& p, Real& t) {
-            const ParallelTriangle tri(d, p);
-            return tri.det != 0 && tri.covers(o, d, t);
         }
 
         namespace {
@@ -241,6 +211,7 @@ namespace bolt {
                 ++q->cell_nearest.traces;
             }
             const Real inf = std::numeric_limits<Real>::infinity();
+            const LineShear line(d);
             const Vec3 inv{Real(d.x == 0.0 ? inf : Real(1.0) / d.x), Real(d.y == 0.0 ? inf : Real(1.0) / d.y),
                            Real(d.z == 0.0 ? inf : Real(1.0) / d.z)};
             int best = -1;
@@ -266,7 +237,7 @@ namespace bolt {
                             ++q->cell_nearest.tests;
                         }
                         Real h = 0.0;
-                        if (ray_triangle(o, d, (*triangles_)[static_cast<std::size_t>(m)], h) &&
+                        if (line.meets(o, (*triangles_)[static_cast<std::size_t>(m)], h) &&
                             (h < best_t || (h == best_t && best >= 0 && m < best))) {
                             best_t = h;
                             best = m;
@@ -296,6 +267,7 @@ namespace bolt {
                 ++q->cell_all.traces;
             }
             const Real inf = std::numeric_limits<Real>::infinity();
+            const LineShear line(d);
             const Vec3 inv{Real(d.x == 0.0 ? inf : Real(1.0) / d.x), Real(d.y == 0.0 ? inf : Real(1.0) / d.y),
                            Real(d.z == 0.0 ? inf : Real(1.0) / d.z)};
             int stack[128];
@@ -316,7 +288,7 @@ namespace bolt {
                             ++q->cell_all.tests;
                         }
                         Real h = 0.0;
-                        if (ray_triangle(o, d, (*triangles_)[static_cast<std::size_t>(m)], h) && h < tmax) {
+                        if (line.meets(o, (*triangles_)[static_cast<std::size_t>(m)], h) && h < tmax) {
                             out->push_back({h, m});
                         }
                     }
@@ -336,6 +308,7 @@ namespace bolt {
                 counts->triangles += static_cast<long long>(members_.size());
             }
             const Real inf = std::numeric_limits<Real>::infinity();
+            const LineShear line(d);
             const Vec3 inv{d.x == 0 ? inf : Real(1) / d.x, d.y == 0 ? inf : Real(1) / d.y,
                            d.z == 0 ? inf : Real(1) / d.z};
             for (auto& s : samples) {
@@ -344,17 +317,13 @@ namespace bolt {
             for (const auto& leaf : nodes_) {
                 for (int k = 0; k < leaf.count; ++k) {
                     const int m = members_[leaf.first + k];
-                    const ParallelTriangle tri(d, (*triangles_)[m]);
-                    if (tri.det == 0) {
-                        continue;
-                    }
                     if (counts) {
                         counts->tested += static_cast<long long>(samples.size());
                     }
                     for (auto& s : samples) {
                         Real t;
                         const Real limit = s.leaves ? s.exit.distance : inf;
-                        if (!tri.covers(s.origin, d, t) || !(t < limit)) {
+                        if (!line.meets(s.origin, (*triangles_)[m], t) || !(t < limit)) {
                             continue;
                         }
                         // A rounded edge hit must also pass the original padded slab.
@@ -393,6 +362,7 @@ namespace bolt {
                 ++q->cell_pair.traces;
             }
             const Real inf = std::numeric_limits<Real>::infinity();
+            const LineShear line(d);
             const Vec3 inv{d.x == 0 ? inf : Real(1) / d.x, d.y == 0 ? inf : Real(1) / d.y,
                            d.z == 0 ? inf : Real(1) / d.z};
             struct Visit {
@@ -429,7 +399,7 @@ namespace bolt {
                                 ++q->cell_pair.tests;
                             }
                             Real h;
-                            if (ray_triangle(origins[j], d, (*triangles_)[m], h) && h < limits[j]) {
+                            if (line.meets(origins[j], (*triangles_)[m], h) && h < limits[j]) {
                                 out[j].emplace_back(h, m);
                             }
                         }
