@@ -182,15 +182,19 @@ The read takes one solution and makes a picture of it; what the solution does no
   arcade of the scene Sponza lit by six lanterns, a camera that goes 2.2 mm a frame changes the error of areas wider
   than some 12 pixels by .085 levels of 255 with Quill (root mean square, the mean of 23 steps), .9 levels at the most
   in one place, and by .19 with Flight, 2.7 at the most. What is left with Quill comes from its places, which are chosen
-  anew from the grid of the pixels, and from the solve, where the number of connections from a face to the lamps, the
-  lamp and the piece that each of them takes follow the demand, so that one connection more gives nearly all of them
-  another lamp. Flight's comes nearly all from its calibration: a node of a surface is corrected by the lines of the
+  anew from the grid of the pixels, and from the solve. (These numbers are from before the lines to the
+  lamps got numbers of their own, `gaze.md` 7: one connection more then gave nearly all of a face's another lamp.) Flight's comes nearly all from its calibration: a node of a surface is corrected by the lines of the
   pixels that see it, so other pixels give the whole node another correction. Without it .07 to .12 are left, but the
   error of the picture itself is more than twice as large. Correcting the nodes at fixed points of the surfaces instead,
   by 128 lines a node's box, was tried and is not built: in the arcade a step of 2.2 mm then moves the areas by .08 to
   .16 in place of .20 to .24. But in rooms where the light changes strongly within a node the picture gets worse
   (`reading_room` 1.6 levels in place of 1.2, `workshop` 1.5 in place of 1.3), and the error scatters twice as much from
   draw to draw.
+- **A bright thing that is small and no lamp.** Every piece has lines to every lamp, and to nothing else: what a face gets from
+  another lit surface comes by the lines of its looks, which go by direction and know nothing of what is bright. What these lines of one
+  frame miss beside the lamps is .02 to .24 % of the light in five scenes (Sponza in the sun and by lanterns, the reading room, the
+  arcade, a hall), under 1 % of the variance of a face's light. It would be as bad as it was with a small lamp where a surface is both small as seen from the face and far
+  brighter than all else there: a sunlit room through a crack of a door. That case has not been measured.
 - **Quill behind a board with holes.** A surface seen through small holes is .91 as bright as it should be (`workshop`, eight frames).
 - **The scattered light is too dim in Sponza.** Many of its walls are not closed: behind their surfaces they are open. Measured in its
   arcade lit by six lanterns, 480 x 270, against the path tracer's scattered light, which is 1; the same four streams of random numbers in

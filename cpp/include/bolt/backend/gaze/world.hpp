@@ -220,15 +220,6 @@ namespace bolt::gaze {
         // A source of the index (carry/source_index.hpp).
         using SourceItem = bolt::SourceItem;
         using SourceDrawn = bolt::SourceDrawn;
-        // A source with extent, or the sky, that can send light to a face, given as a point x, its reach and
-        // its normal n, drawn from the index by the number u in proportion to its bound; `probability` the
-        // whole of it. The bound is of the irradiance on the face, from the cell's region with nothing in the
-        // way; where the face is as near as the region is large and the source states no radiance it is a size
-        // and no bound. False where the draw found none (a branch's bound is wider than its parts': such a
-        // draw counts as one that brought nothing). The face's own cell can be drawn.
-        bool draw_source(Vec3 x, Real reach, Vec3 n, Real u, SourceDrawn* drawn) const;
-        // The bound of the source of that cell there and the whole probability with which `draw_source` gives it.
-        SourceDrawn chance_of(Vec3 x, Real reach, Vec3 n, int cell) const;
         // The sources with extent that are near a piece of a face (section 7), given by its box and its
         // normal: the region touches it, is closer than the piece is wide, or spans at least the solid
         // angle `span` from it; and a part of it lies in front of the piece. (Whether its form on entries
@@ -247,8 +238,10 @@ namespace bolt::gaze {
             long cells_cut = 0, assets = 0, regions_tested = 0, sources_tested = 0;
         };
         Counts counts() const;
+        // Adds tests of the index made by a caller of `source_index`.
+        void count_sources_tested(long tested) const;
 
-        // The index itself, for the read's own draws.
+        // The index itself, for the lines to the lamps and the read's own draws.
         const SourceIndex& source_index() const;
 
     private:

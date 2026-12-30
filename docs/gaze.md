@@ -405,27 +405,151 @@ Of a source with a field form two parts reach an entry, and they are taken by tw
   stream, and the light of a whole lamp with them.
   - *The look* gives `sum_j (mu_ij / nu_j) e_j`. A piece that was not asked does it for its near lamps alone,
     passes no demand and draws no line.
-  - *A connection* is a point on the piece and a point on the faces of the lamp's cell, with the radiance `e_j / nu_j`
-    of the out-entry that holds that point and direction, times the transmittance of the segment between the two
-    regions. The point on the lamp is drawn evenly by the solid angle its faces have from the point on the piece; of a
-    lamp the face sees, by that of the pieces that shine times their radiance. So one connection brings at most what the
-    lamp can send, however near it is. The piece it starts from is drawn by its area. Its flux is put on the in-entry
-    that holds the point and the direction. The source is DRAWN from the index in proportion to its bound
-    (`World::draw_source`), never listed; the bound is that of the region that sends `e`, not of the emitter in it,
-    which can lie below a face's plane while its shade does not. The bound knows nothing of walls, and a world is full
-    of bright lamps nothing sees; so half of the draws go to the lamps the face sees (those its look met first, and
-    those its lines met without a turn), in proportion to the same bound, and half to the index. The place on the piece
-    is drawn first, and the index draws by its bounds at that place. Each draw is divided by the whole probability of
-    its lamp there, `p = p_seen / 2 + p_index / 2`, `p_index` that of the place whichever half drew the lamp: that has
-    no bias, for the index can draw every lamp, and what is hidden takes at most half of the draws however much of it
-    there is. (By the bounds for the face as a whole a lamp close to any part of a large face had nearly all of
-    `p_index`, and a far one that shone on another part was drawn once in some thousands: one such draw laid more on a
-    floor than all others together, and a stone that stood on it glowed.) The number follows the demand on the face and
-    the bound (`source_price`), and nothing else does: draw `k` of a face takes its lamp and its piece by the `k`-th
-    pair of the plastic number's sequence, which is even from its beginning however far it goes, and more demand adds
-    draws after those. The demand moves with every step of the camera. Were lamps and pieces weighed by it, or the draws
-    dealt out by their number, a step of a millimetre would give a face other lamps, and its light would jump as a
-    whole.
+  - *A connection* is a line from a point on the piece to a point on the faces of the lamp's cell, with the radiance
+    `e_j / nu_j` of the out-entry that holds that point and direction, times the transmittance of the segment between the
+    two regions. Its flux is put on the in-entry that holds the point and the direction. **Every piece covers all
+    lamps:** a strong one has lines of its own, for certain; the weak ones share a line, and which of them it goes to is
+    decided by a number.
+
+    *Where it ends on the lamp.* Of each side of the lamp's region that faces the point on the piece, the line aims at the
+    rectangle about the pieces that send light, chosen by its solid angle from there times its mean radiance, and in it
+    evenly by the solid angle. What it brings is divided by the density of that, so one line brings at most what the lamp
+    can send, however near it is. A piece of a side that sends anything is in the rectangle, be it the emitter's or that
+    of a shade that glows by scattered light, so nothing the lamp sends is out of reach and the mean is right for every
+    lamp; and a part with little light is met seldom and brings no more for it. (By the solid angle of the whole sides the
+    error by piece was twice as large in the hall of the table below and 1.6 times in the district: a small emitter in a
+    large region was mostly missed.) A lamp that sends its light by its own lines (below) states no form on entries: every side of it is aimed at whole.
+
+    *What is strong.* A lamp or a branch `N` of the lamps' index has at a piece `a` the **size**
+
+        s_N(a) = P_N / (pi d^2) min(1, (h + r) / d),    d = max(distance of the middle of a from the box of N, r / 2),   r = sqrt(A_a)     (SIZE)
+
+    with `P_N` the sum of the powers of all lamps in it, its box the one about their regions, `h` how far that box reaches before
+    the plane of the piece; it is 0 where `h <= -r`, for then nothing of it lies before the piece. The size is what the lamps
+    would send there at the nearest, with nothing in the way. Its **worth** is what that changes in the measurement:
+
+        U_N(a) = G_a s_N(a),    G_a = A_a <w>_a,    <w>_a the mean demand of the piece's in-entries (and of the channels)                  (WORTH)
+
+    *Who has how many lines.* With `c` the price of a line, a branch is opened from the root down while `U_N(a) > c`.
+    What stands then covers every lamp once (COVER):
+
+    - a lamp by itself has `ceil(U / c)` lines, at least one, each for an equal part of it: nothing is left to chance;
+    - a branch with `U <= c` has **one** line, and that is a draw. It goes down to one of its lamps, at a fork with the
+      sides `L` and `R` to `L` with the chance `s_L / (s_L + s_R)`, and what it brings is divided by the product `p` of
+      the chances on its way.
+
+    *No line stands for more than the price.* The size of a branch is never less than those of its two sides together: the
+    powers add up, and a box inside a box is no nearer and reaches no farther before the plane, so with `d` and `h` of the
+    branch in the place of its sides' own each of the two only grows,
+    `s_L + s_R <= (P_L + P_R) / (pi d^2) min(1, (h + r) / d) = s_N`. So along the way down the chances telescope:
+
+        p = prod s_child / (s_L + s_R)  >=  prod s_child / s_parent = s_lamp / s_N,      hence   G s_lamp / p <= G s_N = U_N <= c           (PROMISE)
+
+    and a lamp by itself has `U / ceil(U / c) <= c` a line. The index's own bound (13) does not do here. It caps a branch by
+    the radiance of its brightest lamp, and two sides that are each at the cap are more than their branch: a line then
+    stood for up to 8.8 prices. The promise is one about sizes. A size is a measure and no strict bound: a line can bring
+    more where a corner of the piece is much nearer to the lamp than its middle, or where a lamp shines far stronger one
+    way than in the mean.
+
+    *Why the mean is right.* Each branch and each lamp that stands has a number `u` in [0, 1). At a fork whose first side has
+    the chance `q` the line goes there where `u < q` and goes on with `u / q`, else to the other with
+    `(u - q) / (1 - q)`: both are even again. The further lines of a lamp have `u` plus the `k`-th number of the binary
+    radical inverse, modulo 1, each even by itself. The points on piece and lamp are those of a lattice moved by numbers of
+    the stream. Over the streams a branch's line comes to a lamp with the chance `p` and is divided by it, so the mean is the
+    light of every lamp in it, whatever hides them. Who is opened hangs on sizes and demand and on none of these numbers.
+    Nothing is scaled and nothing left out: a branch without a line is one that lies behind the piece. The size knows
+    nothing of walls: a bright lamp that nothing sees costs its own lines and takes none from the others. Each run
+    prints what was left to the draws: the share of all worth in branches with one line, and of it the worth of the lamps
+    that no line went to.
+
+    *The price.* With `T` the worth of all lamps at all pieces with demand together, and `W` the demand of all these faces,
+
+        c = T source_price / W = T / n,      n = W / source_price                                                                  (PRICE)
+
+    So `n` lines are asked for, one for each `source_price` of the demand, and they lie where the lamps are worth most. There are
+    more of them than `n`, for a lamp or a branch that is worth less than `c` at a piece still has its one line. Neither the unit
+    of length nor the strength of the lamps changes who has how many. (As a share of the mean worth of a piece the price made
+    the number of lines follow that of the pieces, and a scene of few large faces had next to none.)
+
+    For `T` the middle piece of a face stands for all of the face's, but for the lamps that are nearer to it than the face
+    reaches from it: these every piece is asked about. That gives .94 to 1.00 of the sum over every piece in six scenes,
+    for a tenth of its time in the district. (With the middle piece for all lamps it was 29 times the sum in `blog_spheres`,
+    whose lamp is close to the middle of a large face, and .30 of it in `workshop`.)
+
+    The price moves with the camera and the region. That changes only the lines of those whose worth lies between the old
+    price and the new, and what they stand for is about one price each.
+
+    *What the count buys.* Let `X` be what one line brings to a part of the measurement, whichever part, and let it lie in
+    `[0, c]`. Then `E X^2 <= c E X`. Lines of different pieces, lamps and branches have numbers of their own, so they are
+    independent and their variances add. With `L` the light which that part gets by them, the sum of all `E X`,
+
+        variance <= c L,      relative error <= sqrt(c / L) = sqrt(T / (n L))                                                      (ERROR)
+
+    So four times the lines halve the bound, and a part that gets little of what the lamps could send, `L` far under `T`, is the
+    worse for it. The proof has holes:
+
+    - `X <= c` holds for the sizes (PROMISE) and not strictly for the light. A corner of a piece can be much nearer to the lamp than
+      its middle, a lamp can shine far stronger one way than in the mean, and the entry that the line falls on can have more
+      demand than the mean of its piece, by which the worth is taken.
+    - The further lines of one lamp at one piece are not independent: they lie evenly. Points that lie evenly are as a rule better
+      than independent ones, and where the light is smooth over them much better; that they are never worse is not proved here.
+    - It is the error of this step alone, for a given region. That of the looks, of the waves and of the read is not in it.
+
+    `source_price` itself, .01 in `normal`, is a choice and no result: nothing here says how small the error should be.
+
+    *Why nothing jumps.* The number `u` hangs on the stream, on the piece, and on the lamp the line ends on or, for a
+    branch, on its box and on how many lamps it holds: on no place in a list, no frame and no camera. The box alone is
+    not enough. A lamp that reaches round the others gives a child the very box of its parent; the child would then get
+    the parent's number, which is known to have led to the other side and is no longer even, and the mean would be wrong.
+    A child holds fewer lamps than its parent, so the two differ. (It happens at 5 of the 667 forks of the district below,
+    and at none in the two other scenes.) Where a branch opens, the side its line went to keeps `u` and with it the line,
+    and only the other side gets a number of its own; a lamp that gets a line more keeps the others where they are, each
+    a little lighter. What a closed node of the world holds is counted and its power summed as if it stood open, so
+    opening it leaves the numbers and the chances above it as they were.
+
+    *Why the demand may weigh here.* Draws dealt over a face by the demand all go elsewhere when the demand moves, for the
+    borders between lamps and pieces shift under every one of them: a step of a millimetre gave a face other lamps, and its
+    light jumped as a whole. Here no line's way knows the demand. The chances at a fork are of sizes alone, that is of the
+    places of the piece and the lamps, and the points hang on the piece and the lamp. The demand says only how many lines
+    there are, and one more leaves the others.
+
+    *Pieces laid anew.* The sources begin before the waves have ended, and the few pieces that changed since are laid once
+    more (below). They are laid at the price the others had (`LampLedger::line_worth`): the sum over those few pieces
+    would give another.
+
+    *Near lamps* have lines like any other, for the light the look does not bring, and are in `T`. They span much of the
+    hemisphere, so they have many: in the first table below .32 of .42 million in `blog_spheres`, .29 of .69 in the hall,
+    .37 of 1.86 in the district. Where such a line meets the lamp
+    first it ends there, for the look has brought that light.
+
+    *What it does.* One frame, 960 x 540, `normal`. "Draws" is what stood here before: as many lamps drawn from the index in proportion to their
+    bounds, half of the draws to the lamps the face had seen. Segments are those that were followed; the seconds are those of this step with the
+    sky's connections in a later frame, wall clock, 48 threads, medians.
+
+    | | draws, about | lines laid | segments, draws | segments, lines | seconds, draws | seconds, lines |
+    |---|---|---|---|---|---|---|
+    | 6 lamps, Sponza | 65,000 | 146,788 | 54,676 | 94,879 | .059 | .040 |
+    | 52 lamps, a hall | 430,000 | 685,602 | 330,900 | 322,632 | .107 | .047 |
+    | 668 lamps, a district | 450,000 | 1,856,604 | 373,101 | 901,467 | .176 | .183 |
+    | `blog_spheres` | 420,000 | 423,372 | 344,919 | 87,633 | .154 | .023 |
+    | `workshop` | 470,000 | 474,150 | 359,762 | 134,562 | .132 | .023 |
+    | `reading_room` | 610,000 | 616,163 | 140,488 | 56,126 | .291 | .034 |
+
+    Many lines end before their segment: at a lamp met first, behind a side, or on a way along which the lamp sends nothing.
+    In `arcade`, which has no lamp with extent, nothing changes. In the district the lines are four times what is asked for: its
+    pieces have many lamps and branches that are worth less than a price, and each of these has its one line.
+
+    The errors with more lines, over 8 streams, by piece and by whole face, in % of all light of the lamps there without that of near lamps:
+
+    | `n` | 6 lamps, Sponza | 52 lamps, a hall | 668 lamps, a district |
+    |---|---|---|---|
+    | draws | 28 / 7.9 | 16 / 3.7 | 34 / 11 |
+    | 300,000 | 5.5 / 1.3 | 10 / 2.1 | 18 / 4.2 |
+    | 1,000,000 | 3.0 / .7 | 5.9 / 1.2 | 12 / 2.7 |
+    | 3,000,000 | 1.7 / .4 | 3.4 / .7 | 7.7 / 1.8 |
+
+    (ERROR) lets ten times the lines take the error down by 3.2; by piece it falls by 3.2, 2.9 and 2.3. `normal` asks for 65,000, 430,000 and 450,000
+    lines in these three.
 - **its turned light**, by a mirror, glass or a narrow lobe that the line met BEFORE it entered the lamp's cell:
   what the lines of section 5 meet after such a turn. For a face that was not asked it is unknown. A lamp whose own
   cell turns light has no part here: its own lines bring what is turned there (below).
@@ -461,9 +585,10 @@ lit shade the known part of the row belongs to it, and is left out with it.
   lamp's own lines bring it in the frame, end where they meet a broad surface of their own cell first, and no look,
   connection or line counts it again. They are found by a look that meets the lamp's cell or by a connection that
   comes to it with nothing in the way, by any face of the solve, and then serve all. A frame can miss the lamp, and
-  nothing divides by the chance of that; but a lamp that the draws of a face find `x` times in the mean is missed with
-  a chance of at most `e^-x`, and at least half of a face's `N` draws go to the index: so the mean is short of at most
-  `2 / (e N)` of what the bounds of all lamps, seen or hidden, stand for. Nothing says where such lines go: they start
+  nothing divides by the chance of that. But a line that stands for a branch of worth `U_N <= c` goes to the lamp with a
+  chance `p >= U / U_N >= U / c` (PROMISE), or the lamp has lines of its own. So with `x` the sum of `U / c` over the
+  pieces that see it whole, it is missed with a chance of at most `e^-x`, and what the mean is short of is at most
+  `x c e^-x <= c / e`: about a third of one line's price, for each such lamp. Nothing says where such lines go: they start
   evenly by the lamp's power, and only what they find divides them (below), so beside a small part of a large world most of
   them are lost.
   (The Field read of a floor of coarse bins reads the light of a lamp by its lines 6 % short in the full solve and 10
@@ -473,7 +598,8 @@ lit shade the known part of the row belongs to it, and is left out with it.
   that is met first is taken as a lamp's light is, by the last row of the table: by the entry's own lines; or, for an
   entry that takes the field's way, in `z` of that cell if it is in the solve, else by connections. To a face not
   asked connections bring all of it. A connection to the sky is a direction drawn by the sky's own law, or by the
-  cosine where it has none.
+  cosine where it has none. The sky has no place to aim at: these connections stay draws, one for every `source_price`
+  of the demand on the face, and none of them goes to a lamp.
 - *A cell's own lamp on its own surfaces.* `p` holds no emission, so where a row reads a private unknown
   (a line's end, and the camera's first event) the emission that the cell's own lamp put there,
   `(I - M)^-1 e_p`, is read beside it as known light.
@@ -574,7 +700,7 @@ those with demand on an entry that had none; those of a face asked since, whose 
 a face not asked; and those with an entry that takes in the field what comes through a cell that joined
 since, for connections had brought the light past that cell and now its `z` does. What such a piece had is
 taken away, so nothing is counted twice. The lines of the sources without extent are aimed at the whole
-region, and follow last. The demand that decides how many connections a face gets is the one of the wave the
+region, and follow last. The demand that decides how many connections a piece gets is the one of the wave the
 sources began at; it changes their noise and not their mean. Which wave that is follows from the counts of
 the region alone, so the result does not depend on the threads. For the same reason each team asks a view of
 the world of its own for assets (section 1): the second sees those that were there and kept when it began,
@@ -691,12 +817,13 @@ joined; the assets made (their cost is in the seconds of the step that met them 
 
 The solve takes counts and has no preset. `render_gaze` offers three, `quality=fast|normal|fine`; each sets `held_most`,
 `price`, `line_price`, `mapside`, the most maps a side of a lamp's piece (section 8), the lines of Quill's places,
-`cutside`, the squares a side of the raster by which open walls divide a face (`implementation/interface.md`, cuts), and
-`apart`: `rule` with `normal`, which is section 13, `all` with the two others. `by=gaze` and `by=full` always tell all
+`cutside`, the squares a side of the raster by which open walls divide a face (`implementation/interface.md`, cuts),
+`sourceprice`, the demand for which a face has a line to the lamps and a connection to the sky (section 7), and `apart`: `rule` with `normal`, which is section 13, `all` with the two others. `by=gaze` and `by=full` always tell all
 apart. One of them given by hand is taken as given, and the run prints which came from where. `mapside` is 1, 2 and 4:
 more maps make a half shadow softer and cost their time once a frame. `cutside` is 24, 24 and 96: in Sponza by lanterns
 24 makes the first frame 10 % dearer and a later one 5.5 % than faces left whole, and 96 makes them 33 % and 11 % dearer and the
-scattered light .7 to .9 points of 100 brighter than 24 (`limits.md`). The full solve takes the same count. The price starts so high that `held_most` alone
+scattered light .7 to .9 points of 100 brighter than 24 (`limits.md`). The full solve takes the same count. `sourceprice` is .04, .01 and .0025: a
+quarter and four times the lines and connections of `normal`. The price starts so high that `held_most` alone
 decides how much is asked; with `apart=rule` it starts at .15625, so that the first waves do not lay out what the next
 ones divide. Second frame, 480 x 270, one stream; the light is the picture's mean over that of the same read with nearly
 everything asked (`price` and `line_price` 1e-3), then the root mean square of the differences of 8 x 8 blocks over the
@@ -740,8 +867,8 @@ A result is compared with truths that do not come from this code:
 3. the picture beside the path tracer's: first its shape (shadows in place, no pattern of the entries, no
    patch, no missing light), then the errors of blocks;
 4. the world doubled, four and eight times larger behind the same view: the light is the same in the mean
-   over streams. It is not the same number by number, for the connections are shared out over the index of all
-   sources, and what is added changes which are drawn; so it is held as a mean change with its standard error,
+   over streams. It is not the same number by number, for what is added moves the mean that the price of a line to a lamp is a share of, and the branches the weak
+   lamps lie in; so it is held as a mean change with its standard error,
    beside the size from which a change is told. The counters of the solve hardly move at one price;
    what is held is a share, and a larger world can bring it over `held_most`, which halves the price once more
    and asks more. Those of the index (connections, regions and sources tested, the cells met that never join)
@@ -766,7 +893,7 @@ The public headers are the twelve of `include/bolt/backend/gaze/`. The sources l
 | `world/` | the three things of section 1: the cells and their assets, the index of space, the index of the sources; the entries of a cell made from it and the cells that touch it; the shares and sums of section 2 |
 | `look/` | sections 4 and 5: the look of an entry, what comes through, and the row it makes |
 | `demand/` | section 6, and of section 13 all that goes with the waves: `telling_apart` (what the world does when a node opens), `waves_apart` (the waves between blocks, which are divided while they go), `operator_levels` (the trees of blocks, the operator between every two of their nodes, and what of it stands in a cut), `lamp_nodes` (what closing a node with lamps costs those who see it in part), `entry_groups` (the groups of a face, and the shares by which light and demand pass between a group and its entries) |
-| `sources/` | the first half of section 7: connections, the lines of sources without extent; `lit_region`, the region and its sources, the second beginning before the first has ended |
+| `sources/` | the first half of section 7: `lamps/`, which lines a piece has to the lamps and where they end; `points/`, connections and the sky; the lines of sources without extent; `lit_region`, the region and its sources, the second beginning before the first has ended |
 | `drive/` | the second half of section 7; `drive_blocks`, its links and sources brought to the blocks that stand, and the light brought back |
 | `hand_over/` | section 8: the light in the form the read takes, and what the solve found of lamps and sky, and the patches with light |
 | `instrument` | section 3 |
@@ -977,8 +1104,7 @@ places there, which are cut at the middle of their number by the boxes that they
 open one is there the branch of what it holds, under the node's own bound. So
 all branches above are the same to the last bit, and a number that led to another lamp leads to it still, with the same rest. (Cut at the middle of
 the number of what stands, one lamp more moved the cut at the root and every cut below it: a face's draws all went to other lamps, and the
-light of the whole picture stepped when one small node opened.) The lamps that a face sees are drawn in the order of this tree, so an opened node's lamps
-come where it stood; their bounds add up to another sum than the node's, and the borders between the others shift by that. A world without a tree is one branch.
+light of the whole picture stepped when one small node opened.) The lines of the solve weigh a branch by the size of section 7 and not by its bound. A world without a tree is one branch.
 
 The node's own bound is a sum of two. The light of its lamps comes from the box of the lamps inside, however deep they
 lie, with their power and the radiance of the brightest. What else in the node sends on may come from anywhere in the

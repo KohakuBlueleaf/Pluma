@@ -50,8 +50,12 @@ namespace bolt::gaze {
         return sum;
     }
 
-    SeenPolygon::SeenPolygon(const FaceGeometry& face, const Polygon& polygon, Vec3 x)
-        : face_(&face), polygon_(&polygon), x_(x) {
+    void SeenPolygon::look_at(const FaceGeometry& face, const Polygon& polygon, Vec3 x) {
+        face_ = &face;
+        polygon_ = &polygon;
+        x_ = x;
+        volume_.clear();
+        up_to_.clear();
         for_triangles(face, polygon, x, [&](Real volume, Real half) {
             volume_.push_back(volume);
             up_to_.push_back(solid_angle() + 2 * half);

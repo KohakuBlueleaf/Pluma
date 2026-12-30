@@ -201,8 +201,8 @@ namespace bolt::gaze {
                 return levels;
             }
 
-            void connected(const NearLamps& lamps, const GazeCounts& counts) {
-                const Connections found = connect(world_, region_, lamps, counts);
+            void connected(const NearLamps& lamps, const GazeCounts& counts, Real line_worth) {
+                const Connections found = connect(world_, region_, lamps, counts, line_worth);
                 for (const Connections::Laid& laid : found.laid) {
                     Apart sky{};
                     sky[DIRECT] = laid.sky;
@@ -210,6 +210,7 @@ namespace bolt::gaze {
                     lay_apart(laid.in, laid.apart, sky);
                 }
                 out_.connections += found.tested;
+                out_.lamps = found.lamps;
                 out_.taken.insert(found.taken.begin(), found.taken.end());
                 out_.by_lines.insert(found.by_lines.begin(), found.by_lines.end());
             }
@@ -644,17 +645,17 @@ namespace bolt::gaze {
     }  // namespace
 
     Sources find_sources(World& world, const Region& region, const GazeCounts& counts) {
-        Sources sources = entry_sources(world, region, counts);
+        Sources sources = entry_sources(world, region, counts, 0);
         add_lines(world, region, counts, &sources);
         return sources;
     }
 
-    Sources entry_sources(World& world, const Region& region, const GazeCounts& counts) {
+    Sources entry_sources(World& world, const Region& region, const GazeCounts& counts, Real line_worth) {
         Laying laying(world, region, counts, {});
         const NearLamps lamps(world, region, counts);
         laying.seen(lamps);
         laying.looked_at(lamps, counts);
-        laying.connected(lamps, counts);
+        laying.connected(lamps, counts, line_worth);
         return laying.take_all();
     }
 

@@ -46,6 +46,23 @@ namespace bolt::gaze {
         Colour power{};
     };
 
+    // Of the lines to the lamps (docs/gaze.md 7, COVER): what one may stand for; the worth of all lamps at the pieces,
+    // of it that in branches with one line, and of that what stands for lamps the line did not go to.
+    struct LampLedger {
+        Real line_worth = 0, worth = 0, shared = 0, without = 0;
+        // The lines, those to lamps near their piece, and the boxes tested.
+        long lines = 0, near_lines = 0, tested = 0;
+        // Adds the sums of another; `line_worth` stays.
+        void add(const LampLedger& l) {
+            worth += l.worth;
+            shared += l.shared;
+            without += l.without;
+            lines += l.lines;
+            near_lines += l.near_lines;
+            tested += l.tested;
+        }
+    };
+
     struct Sources {
         std::map<int, CellSource> laid;
         // With GazeCounts::history, of `laid` all but `out`, by what a read finds again of it (docs/gaze.md 11). `sets`
@@ -59,6 +76,7 @@ namespace bolt::gaze {
         // `divided`: of the lines of sources without extent, those whose tile was divided for further ones.
         long connections = 0, lines = 0, divided = 0, segments = 0;
         NarrowLedger narrow;
+        LampLedger lamps;
         // The lamps found whose light no entry holds: their own lines bring it.
         std::set<int> by_lines;
         // The looks of the pieces that were not asked at their near lamps.
@@ -93,7 +111,8 @@ namespace bolt::gaze {
 
     // Its two parts: what comes to the in-entries (looks, connections, the sky), piece by piece, and after it what
     // the lines of sources without extent bring, which are aimed at all of the region.
-    Sources entry_sources(World& world, const Region& region, const GazeCounts& counts);
+    // `line_worth`: what a line to a lamp may stand for; 0: what counts.source_price makes it in this region.
+    Sources entry_sources(World& world, const Region& region, const GazeCounts& counts, Real line_worth);
     void add_lines(World& world, const Region& region, const GazeCounts& counts, Sources* sources);
 
 }  // namespace bolt::gaze

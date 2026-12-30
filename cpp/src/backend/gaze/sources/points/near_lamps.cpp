@@ -104,51 +104,6 @@ namespace bolt::gaze {
                 faces_.push_back(std::move(lit));
             }
         }
-        find_seen(region);
-    }
-
-    void NearLamps::find_seen(const Region& region) {
-        // The faces of a cell come one after the other, and so do its relations: a task is a cell, and what it writes
-        // is that cell's alone.
-        std::vector<std::size_t> first;
-        for (std::size_t k = 0; k < faces_.size(); ++k) {
-            if (k == 0 || faces_[k].face.cell != faces_[k - 1].face.cell) {
-                first.push_back(k);
-            }
-        }
-        first.push_back(faces_.size());
-        in_parallel(first.size() - 1, [&](std::size_t n) {
-            const int cell = faces_[first[n]].face.cell;
-            const CellEntries& entries = world_.asset(cell).entries;
-            std::map<int, std::set<int>*> seen_by;  // by face of the cell
-            for (std::size_t k = first[n]; k < first[n + 1]; ++k) {
-                seen_by[faces_[k].face.face] = &faces_[k].seen;
-            }
-            for (auto at = region.relations.lower_bound({cell, 0});
-                 at != region.relations.end() && at->first.cell == cell; ++at) {
-                const Relation& relation = at->second;
-                const auto entry = static_cast<std::size_t>(at->first.entry);
-                const auto piece = static_cast<std::size_t>(entries.in_ref[entry].piece);
-                const auto found = seen_by.find(entries.pieces[piece].face);
-                if (found == seen_by.end()) {
-                    continue;
-                }
-                std::set<int>& seen = *found->second;
-                // The entries of one piece of a cell come one after the other.
-                int last = -1;
-                for (const Seen& s : relation.seen) {
-                    if (s.out.cell != last && world_.cell(s.out.cell).source.present()) {
-                        seen.insert(s.out.cell);
-                    }
-                    last = s.out.cell;
-                }
-                for (const EmissionMet& met : relation.emitted) {
-                    if (!met.turned && met.cell >= 0) {
-                        seen.insert(met.cell);
-                    }
-                }
-            }
-        });
     }
 
     bool NearLamps::near(Port in, int lamp) const {

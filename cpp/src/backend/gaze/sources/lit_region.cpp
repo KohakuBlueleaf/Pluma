@@ -126,7 +126,7 @@ namespace bolt::gaze {
             part.cuts.swap(region->cuts);
             return 0;
         }
-        const Sources anew = entry_sources(world, part, counts);
+        const Sources anew = entry_sources(world, part, counts, sources->lamps.line_worth);
         region->relations.merge(part.relations);
         region->first_of_group.swap(part.first_of_group);
         region->cuts.swap(part.cuts);
@@ -144,6 +144,8 @@ namespace bolt::gaze {
         sources->taken.insert(anew.taken.begin(), anew.taken.end());
         sources->by_lines.insert(anew.by_lines.begin(), anew.by_lines.end());
         sources->connections += anew.connections;
+        sources->lamps.line_worth = anew.lamps.line_worth;
+        sources->lamps.add(anew.lamps);
         sources->looks.add(anew.looks);
         return pieces;
     }
@@ -165,7 +167,7 @@ namespace bolt::gaze {
             beside = world.beside();
             laid = std::async(threads > 1 ? std::launch::async : std::launch::deferred, [&, threads] {
                 omp_set_num_threads(threads);  // a thread of its own begins with the program's count
-                return entry_sources(*beside, before, counts);
+                return entry_sources(*beside, before, counts, 0);
             });
         });
         lit.region_seconds = seconds(start);
@@ -180,13 +182,13 @@ namespace bolt::gaze {
             if (lit.region.opened_since) {
                 // They were laid in a world that stands no more.
                 lit.begun_at = -1;
-                lit.sources = entry_sources(world, lit.region, counts);
+                lit.sources = entry_sources(world, lit.region, counts, 0);
             } else {
                 world.take(*beside);
                 lit.pieces_anew = lay_changed(world, before, &lit.region, counts, &lit.sources);
             }
         } else {
-            lit.sources = entry_sources(world, lit.region, counts);
+            lit.sources = entry_sources(world, lit.region, counts, 0);
         }
         add_lines(world, lit.region, counts, &lit.sources);
         lit.sources_seconds = seconds(ended);

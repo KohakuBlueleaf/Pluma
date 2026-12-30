@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
-#include <tuple>
 #include <utility>
 
 #include "bolt/core/numerics.hpp"
@@ -71,20 +70,8 @@ namespace bolt {
     }
 
     void SourceIndex::take_empty_space(const UnifiedCell& cell, int c, std::vector<Emitters>* narrow) {
-        const SourceBounds& b = cell.source.bounds;
         if (is_sky(cell)) {
-            // The irradiance under a sky is at most its power over the disc of the sphere that holds the scene; the
-            // power stated is the whole space's, a sun's and a lamp's without extent too.
-            const Real radius = Real(0.5) * (b.box_hi.x - b.box_lo.x);
-            Colour power = b.power;
-            for (const SourcePencil& p : cell.source.pencils) {
-                power = p.in_field ? power : power - p.power;
-            }
-            for (const SourcePencil& p : cell.source.unmapped) {
-                power = power - p.power;
-            }
             sky_cells_.push_back(c);
-            skies_.push_back({{c, -1}, radius > 0 ? largest(power) / (PI * radius * radius) : Real(0), 0});
         } else if (cell.source.pencils.empty() && cell.source.unmapped.empty()) {
             everywhere_.push_back({c, -1});
         }
@@ -94,7 +81,7 @@ namespace bolt {
     SourceIndex::Emitters SourceIndex::emitters_of(const UnifiedCell& cell, int c) {
         Emitters e;
         e.source = {c, -1};
-        e.power = largest(cell.source.bounds.power);
+        e.power = e.lamp_power = largest(cell.source.bounds.power);
         e.radiance = cell.source.bounds.radiance;
         for (const AnalyticEmitter& a : cell.abilities.emitters) {
             e.radiance = std::max(e.radiance, largest(a.radiance));
@@ -165,18 +152,22 @@ namespace bolt {
             return has_source(*cells[c]) && !cells[c]->abilities.has(Ability::EMPTY) &&
                    largest(cells[c]->source.bounds.power) > 0;
         };
-        // The box of the lamps in each node, however deep they lie.
-        std::unordered_map<int, std::pair<Vec3, Vec3>> lamps_in;
+        // The lamps in each node, however deep they lie: their box, their number and their power.
+        struct LampsIn {
+            Vec3 lo{}, hi{};
+            int number = 0;
+            Real power = 0;
+        };
+        std::unordered_map<int, LampsIn> lamps_in;
         for (std::size_t c = 0; c < cells.size(); ++c) {
             if (!lit(c) || tree.is_node(static_cast<int>(c)) || tree.parent[c] < 0) {
                 continue;
             }
             const Emitters e = emitters_of(*cells[c], static_cast<int>(c));
             for (int in = tree.parent[c]; in >= 0; in = tree.parent[static_cast<std::size_t>(in)]) {
-                const auto [found, first] = lamps_in.try_emplace(in, e.lo, e.hi);
-                if (!first) {
-                    found->second = {lower(found->second.first, e.lo), upper(found->second.second, e.hi)};
-                }
+                const auto [found, first] = lamps_in.try_emplace(in, LampsIn{e.lo, e.hi, 0, 0});
+                LampsIn& all = found->second;
+                all = {lower(all.lo, e.lo), upper(all.hi, e.hi), all.number + 1, all.power + e.power};
             }
         }
         // What has light, by the node it lies in, whether it stands or not; last, what lies in none.
@@ -187,7 +178,10 @@ namespace bolt {
             }
             Emitters e = emitters_of(*cells[c], static_cast<int>(c));
             if (const auto of = lamps_in.find(static_cast<int>(c)); of != lamps_in.end()) {
-                std::tie(e.lamp_lo, e.lamp_hi) = of->second;
+                e.lamp_lo = of->second.lo;
+                e.lamp_hi = of->second.hi;
+                e.lamps = of->second.number;
+                e.lamp_power = of->second.power;
                 // How much is sent on is known when the node is made, and that waits until it is asked: not more than
                 // its lamps send.
                 e.sent_on = e.power;
@@ -245,6 +239,8 @@ namespace bolt {
         e.lamp_hi = upper(a.lamp_hi, b.lamp_hi);
         e.power = a.power + b.power;
         e.sent_on = a.sent_on + b.sent_on;
+        e.lamps = a.lamps + b.lamps;
+        e.lamp_power = a.lamp_power + b.lamp_power;
         // A radiance not stated bounds nothing.
         e.radiance = a.radiance > 0 && b.radiance > 0 ? std::max(a.radiance, b.radiance) : Real(0);
         // The cone about the mean axis that holds both.
@@ -326,32 +322,6 @@ namespace bolt {
         return light(e.power, straight) + light(e.sent_on, sent_on);
     }
 
-    bool SourceIndex::draw(Vec3 x, Real reach, Vec3 n, Real u, SourceDrawn* drawn, long* tested) const {
-        const auto bound_of = [&](int id) {
-            ++*tested;
-            return bound(lamps_.nodes[static_cast<std::size_t>(id)], x, reach, n);
-        };
-        // First the sky or the lamps, then down the lamps' tree.
-        const Real lamps = lamps_.root >= 0 ? bound_of(lamps_.root) : Real(0);
-        Real all = lamps;
-        for (const SourceDrawn& s : skies_) {
-            all += s.bound;
-        }
-        if (!(all > 0)) {
-            return false;
-        }
-        Real at = u * all;
-        for (const SourceDrawn& s : skies_) {
-            if (at < s.bound || !(lamps > 0)) {
-                *drawn = {s.source, s.bound, s.bound / all, std::min(at / s.bound, Real(1))};
-                return true;
-            }
-            at -= s.bound;
-        }
-        return descend(lamps_.root, x, reach, n, std::clamp(at / lamps, Real(0), Real(1)), lamps, lamps / all, drawn,
-                       tested);
-    }
-
     bool SourceIndex::draw_lamp(Vec3 x, Real reach, Vec3 n, Real u, SourceDrawn* drawn, long* tested) const {
         if (lamps_.root < 0) {
             return false;
@@ -390,27 +360,6 @@ namespace bolt {
         return true;
     }
 
-    SourceDrawn SourceIndex::chance(Vec3 x, Real reach, Vec3 n, int cell, long* tested) const {
-        const auto bound_of = [&](int id) {
-            ++*tested;
-            return bound(lamps_.nodes[static_cast<std::size_t>(id)], x, reach, n);
-        };
-        const Real lamps = lamps_.root >= 0 ? bound_of(lamps_.root) : Real(0);
-        Real all = lamps;
-        for (const SourceDrawn& s : skies_) {
-            all += s.bound;
-        }
-        for (const SourceDrawn& s : skies_) {
-            if (s.source.cell == cell) {
-                return {s.source, s.bound, all > 0 ? s.bound / all : Real(0)};
-            }
-        }
-        if (!(lamps > 0)) {
-            return {{cell, -1}, 0, 0};
-        }
-        return climb(x, reach, n, cell, lamps / all, tested);
-    }
-
     Real SourceIndex::bound_of_place(Vec3 x, Real reach, Vec3 n, int node) const {
         const auto found = places_.find(node);
         return found == places_.end() ? Real(0) : bound(found->second, x, reach, n);
@@ -423,10 +372,6 @@ namespace bolt {
     }
 
     SourceDrawn SourceIndex::chance_of_lamp(Vec3 x, Real reach, Vec3 n, int cell, long* tested) const {
-        return climb(x, reach, n, cell, 1, tested);
-    }
-
-    SourceDrawn SourceIndex::climb(Vec3 x, Real reach, Vec3 n, int cell, Real probability, long* tested) const {
         const auto found = node_of_.find(cell);
         if (found == node_of_.end()) {
             return {{cell, -1}, 0, 0};
@@ -437,7 +382,7 @@ namespace bolt {
         };
         // From the lamp up: the share of each branch beside its sibling.
         const Real own = bound_of(found->second);
-        probability = own > 0 ? probability : Real(0);
+        Real probability = own > 0 ? 1 : 0;
         for (int id = found->second; probability > 0 && id != lamps_.root;) {
             const int up = lamps_.parent[static_cast<std::size_t>(id)];
             const Emitters& e = lamps_.nodes[static_cast<std::size_t>(up)];

@@ -35,38 +35,32 @@ namespace bolt {
         // Each counts the boxes tested. A face is a point x, its reach and its normal n; n = 0: it takes light from
         // every side.
         const std::vector<int>& skies() const { return sky_cells_; }
-        // A source with extent or the sky; false where the draw found none.
-        bool draw(Vec3 x, Real reach, Vec3 n, Real u, SourceDrawn* drawn, long* tested) const;
-        // The same of the sources with extent alone.
+        // A source with extent; false where the draw found none.
         bool draw_lamp(Vec3 x, Real reach, Vec3 n, Real u, SourceDrawn* drawn, long* tested) const;
         // Whether the cell is one of them.
         bool holds(int cell) const { return node_of_.count(cell) > 0; }
         std::size_t lamps() const { return node_of_.size(); }
-        // Where the source with extent stands among the others, in the order of the tree; -1: it is none.
-        int place(int cell) const {
-            const auto found = node_of_.find(cell);
-            return found == node_of_.end() ? -1 : found->second;
-        }
-        // The bound of the source of that cell there, and the probability with which `draw` gives it.
-        SourceDrawn chance(Vec3 x, Real reach, Vec3 n, int cell, long* tested) const;
         // The bound of a source with extent, by one test.
         Real bound_of_lamp(Vec3 x, Real reach, Vec3 n, int cell) const;
         // The same of the place of a node with lamps inside, whether it stands, is open or lies in another.
         Real bound_of_place(Vec3 x, Real reach, Vec3 n, int node) const;
+        // The bound of the source of that cell there, and the probability with which `draw_lamp` gives it.
         SourceDrawn chance_of_lamp(Vec3 x, Real reach, Vec3 n, int cell, long* tested) const;
         long near(Vec3 lo, Vec3 hi, Vec3 n, Real span, std::vector<SourceItem>* sources) const;
         // The tree of the sources with extent, by branch: its box, and its two branches or, for one source, its cell.
         // The branch of an open node that holds one thing with light has the left one alone. The root is -1 where there
-        // is none.
+        // is none. `lamps`, `power`: how many it holds, however deep in nodes and whether these are open, and the power
+        // of the largest channel of all of them.
         struct Branch {
             Vec3 lo{}, hi{};
-            int left = -1, right = -1, cell = -1;
+            int left = -1, right = -1, cell = -1, lamps = 0;
+            Real power = 0;
         };
         int root() const { return lamps_.root; }
         std::size_t branches() const { return lamps_.nodes.size(); }
         Branch branch(int id) const {
             const Emitters& e = lamps_.nodes[static_cast<std::size_t>(id)];
-            return {e.lo, e.hi, e.left, e.right, e.source.cell};
+            return {e.lo, e.hi, e.left, e.right, e.source.cell, e.lamps, e.lamp_power};
         }
         Real bound_of_branch(int id, Vec3 x, Real reach, Vec3 n) const {
             return bound(lamps_.nodes[static_cast<std::size_t>(id)], x, reach, n);
@@ -89,6 +83,9 @@ namespace bolt {
             // anywhere in [lo, hi], sent on by what else is in a node.
             Vec3 lamp_lo{}, lamp_hi{};
             Real sent_on = 0;
+            // The sources with extent in it that are no nodes, and their power.
+            int lamps = 1;
+            Real lamp_power = 0;
             SourceItem source;
             int left = -1, right = -1;
         };
@@ -113,8 +110,6 @@ namespace bolt {
         // Down the lamps' tree from `id`, whose bound is `here`, by u; `probability` is multiplied on.
         bool descend(int id, Vec3 x, Real reach, Vec3 n, Real u, Real here, Real probability, SourceDrawn* drawn,
                      long* tested) const;
-        // From the lamp up; `probability` is that of the root.
-        SourceDrawn climb(Vec3 x, Real reach, Vec3 n, int cell, Real probability, long* tested) const;
         void take_empty_space(const UnifiedCell& cell, int c, std::vector<Emitters>* narrow);
         static void take_pencils(const UnifiedCell& cell, int c, std::vector<Emitters>* narrow,
                                  std::vector<SourceItem>* everywhere);
@@ -124,8 +119,7 @@ namespace bolt {
         std::unordered_map<int, int> node_of_;
         // By node of the world with lamps inside, its place.
         std::unordered_map<int, Emitters> places_;
-        // The sky and its bound; the sources without extent that light everything (a direction).
-        std::vector<SourceDrawn> skies_;
+        // The cells of the sky; the sources without extent that light everything (a direction).
         std::vector<int> sky_cells_;
         std::vector<SourceItem> everywhere_;
     };

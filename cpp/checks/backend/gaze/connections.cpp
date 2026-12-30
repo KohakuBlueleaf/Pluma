@@ -1,18 +1,16 @@
 // The connections of a face to a lamp (docs/gaze.md 7) where the lamp is far nearer than the face's pieces are wide and
-// stands behind another region: the light in the mean over many streams, the most that one draw brings, and the light of
-// ten thousand to a hundred million draws. And a far lamp beside a near one that a large face gets nothing from.
+// stands behind another region: the light in the mean over many streams, the most that one line of every piece brings, and the
+// light of ten thousand to a hundred million lines. And a far lamp beside a near one that a large face gets nothing from.
 #include "../../../src/backend/gaze/sources/points/connections.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
-#include <map>
 #include <memory>
 #include <string>
 #include <vector>
 
 #include "bolt/backend/carry/carrier.hpp"
-#include "bolt/backend/carry/source_index.hpp"
 #include "bolt/core/numerics.hpp"
 #include "bolt/core/squares.hpp"
 #include "bolt/core/sum.hpp"
@@ -82,7 +80,7 @@ namespace {
             region.cells = {FLOOR};
             region.joined[FLOOR] = 0;
             CellDemand& w = region.demand[FLOOR];
-            // The top alone, so that every draw is one of it.
+            // The top alone, so that every line is one of it.
             w.in.assign(a.entries.in_ref.size(), {});
             for (const int i : a.face_in[PLUS_Y]) {
                 w.in[static_cast<std::size_t>(i)] = {1, 1, 1};
@@ -114,47 +112,33 @@ namespace {
         return PI * RADIANCE * LAMP_SIDE * LAMP_SIDE * share;
     }
 
-    // What `draws` draws lay on the floor.
-    Connections laid(Scene* s, Real draws, std::uint64_t stream) {
+    // What about `lines` lines lay on the floor, one at least from each of its pieces; `worth`: what one stands for, instead.
+    Connections laid(Scene* s, Real lines, std::uint64_t stream, Real worth = 0) {
         GazeCounts g;
         g.look_side = 4;
         g.look_points = 2;
         g.lamp_share = 0.25;
-        g.source_price = PI * SIDE * SIDE / draws * (1 + numerics().check_two_level);
         g.stream = stream;
-        return connect(*s->world, s->region, NearLamps(*s->world, s->region, g), g);
+        const NearLamps lamps(*s->world, s->region, g);
+        Real demand = 0;
+        for (const LitFace& face : lamps.faces()) {
+            demand += face.demand;
+        }
+        g.source_price = demand / lines;
+        return connect(*s->world, s->region, lamps, g, worth);
     }
 
     // The light they bring.
-    Real found(Scene* s, Real draws, std::uint64_t stream) {
+    Real found(Scene* s, Real lines, std::uint64_t stream, Real worth = 0) {
         CompensatedSum all;
-        for (const Connections::Laid& c : laid(s, draws, stream).laid) {
+        for (const Connections::Laid& c : laid(s, lines, stream, worth).laid) {
             all.add(c.flux.x);
         }
         return all.value();
     }
 
-    // The same by in-entry.
-    std::map<int, Real> by_entry(Scene* s, Real draws, std::uint64_t stream) {
-        std::map<int, Real> light;
-        for (const Connections::Laid& c : laid(s, draws, stream).laid) {
-            light[c.in.entry] = c.flux.x;
-        }
-        return light;
-    }
-
-    // The entries that hold another light, by more than the rounding of a sum.
-    Real differ(const std::map<int, Real>& a, const std::map<int, Real>& b) {
-        Real count = std::abs(static_cast<Real>(a.size()) - static_cast<Real>(b.size()));
-        for (const auto& [entry, light] : a) {
-            const auto other = b.find(entry);
-            count += other == b.end() || std::abs(light - other->second) > numerics().check_two_level * light ? 1 : 0;
-        }
-        return count;
-    }
-
-    // Returns the most that one draw brought.
-    Real behind_a_region(Real height) {
+    // The light of the lamp at that height in the mean over streams, and the most that one line of every piece brings.
+    void behind_a_region(Real height) {
         Scene s(height);
         const Real expected = light_on_floor(height);
         constexpr int RUNS = 400, SINGLE = 40000;
@@ -173,33 +157,25 @@ namespace {
         hold(who + ": the light", std::abs(mean - expected) <= allowed, mean, "expected", expected, allowed);
         // A lamp of one radiance brings a surface at most that radiance times the hemisphere's solid angle.
         const Real bound = 2 * PI * RADIANCE * SIDE * SIDE, round = numerics().check_rows_class_mean * bound;
-        hold("  the most of one draw", most <= bound + round, most, "at most", bound, round);
-        return most;
+        hold("  the most of one line of every piece", most <= bound + round, most, "at most", bound, round);
     }
 
-    // The same floor where the beams found nearly all demand on one piece: the light of the others does not hang on a few
-    // draws. The pieces are drawn by area, so one draw brings no more than where the demand is even, and entry by entry the
-    // same number of draws brings the same light.
+    // The same floor where the beams found nearly all demand on one piece: the others have fewer lines, and these bring all of
+    // their light.
     void uneven_demand(Real height) {
         Scene s(height);
         const Asset& floor = s.world->asset(FLOOR);
         const EntryGroup& first = floor.entries.in_group[static_cast<std::size_t>(
             floor.entries.in_ref[static_cast<std::size_t>(floor.face_in[PLUS_Y][0])].piece)];
         for (const int i : floor.face_in[PLUS_Y]) {
-            const Real w = i >= first.first && i < first.first + first.count ? 1 : 1e-4;
+            const Real w = i >= first.first && i < first.first + first.count ? 1 : 0.01;
             s.region.demand[FLOOR].in[static_cast<std::size_t>(i)] = {w, w, w};
         }
         const Real expected = light_on_floor(height);
-        Real demand = 0;
-        for (const int i : floor.face_in[PLUS_Y]) {
-            demand += s.region.demand[FLOOR].in[static_cast<std::size_t>(i)].x * floor.entries.in_measure[static_cast<std::size_t>(i)];
-        }
-        // The count of draws follows the demand: as many as it would hold were it even.
-        const Real even = PI * SIDE * SIDE / demand;
-        constexpr int RUNS = 400, SINGLE = 40000;
+        constexpr int RUNS = 8000, SINGLE = 40000;
         Real sum = 0, squares = 0, most = 0;
         for (int k = 1; k <= RUNS; ++k) {
-            const Real all = found(&s, 1000 * even, static_cast<std::uint64_t>(k));
+            const Real all = found(&s, 1000, static_cast<std::uint64_t>(k));
             sum += all;
             squares += all * all;
         }
@@ -208,65 +184,46 @@ namespace {
         }
         const Real mean = sum / RUNS, error = std::sqrt(std::max<Real>(0, squares / RUNS - mean * mean) / (RUNS - 1));
         const Real allowed = STANDARD_ERRORS * error + numerics().check_two_level * expected;
-        hold("the demand on one piece of the floor, the others 1e-4 of it: the light", std::abs(mean - expected) <= allowed, mean,
+        hold("the demand on one piece of the floor, the others .01 of it: the light", std::abs(mean - expected) <= allowed, mean,
              "expected", expected, allowed);
         const Real bound = 2 * PI * RADIANCE * SIDE * SIDE, round = numerics().check_rows_class_mean * bound;
-        hold("  the most of one draw", most <= bound + round, most, "at most", bound, round);
-        Scene flat(height);
-        const Real others = differ(by_entry(&s, 1000 * even, 1), by_entry(&flat, 1000, 1));
-        hold("  entries whose light is not that of an even demand", others == 0, others, "expected", 0, 0);
+        hold("  the most of one line of every piece", most <= bound + round, most, "at most", bound, round);
     }
 
-    // More demand adds draws after those a face has: between n and n + 1 of them only the entry of the last one changes,
-    // though there are three lamps to draw from.
-    void one_more_draw(Real height) {
-        Scene s(height, LAMP_LO, LAMP_SIDE, 0, true, 3);
-        Real most = 0;
-        for (const Real n : {Real(100), Real(777), Real(1000)}) {
-            for (std::uint64_t stream = 1; stream <= 16; ++stream) {
-                std::map<int, Real> before = by_entry(&s, n, stream);
-                Real changed = 0;
-                for (const auto& [entry, flux] : by_entry(&s, n + 1, stream)) {
-                    const Real by = std::abs((n + 1) * flux - n * before[entry]);
-                    changed += by > numerics().check_two_level * n * flux ? 1 : 0;
-                }
-                most = std::max(most, changed);
-            }
-        }
-        hold("one more draw: the entries that change", most <= 1, most, "at most", 1, 0);
-    }
-
-    // Many draws bring the light that few bring: none is lost in a sum. The square of a draw is in the mean at most
-    // `most` times its mean.
-    void many_draws(Real height, Real most) {
-        Scene s(height);
+    // Many lines bring the light that few bring: none is lost in a sum. The scatter of few is measured over streams; that of
+    // more is at most smaller by the root of their number.
+    void many_lines(Real height) {
+        constexpr int RUNS = 400;
+        constexpr Real FEW = 1e4;
         const Real expected = light_on_floor(height);
-        for (const Real draws : {Real(1e4), Real(1e6), Real(1e8)}) {
-            const Real got = found(&s, draws, 5);
-            const Real allowed = STANDARD_ERRORS * std::sqrt(most * expected / draws) + numerics().check_rows_class_mean * expected;
-            hold("  by " + std::to_string(static_cast<long>(draws)) + " draws", std::abs(got - expected) <= allowed, got, "expected",
+        Scene s(height);
+        Real sum = 0, squares = 0;
+        for (int k = 1; k <= RUNS; ++k) {
+            const Real got = found(&s, FEW, static_cast<std::uint64_t>(k));
+            sum += got / RUNS;
+            squares += got * got / RUNS;
+        }
+        const Real scatter = std::sqrt(std::max<Real>(0, squares - sum * sum) * RUNS / (RUNS - 1));
+        for (const Real lines : {FEW, Real(1e6), Real(1e8)}) {
+            const Real got = found(&s, lines, 5);
+            const Real allowed = STANDARD_ERRORS * scatter * std::sqrt(FEW / lines) + numerics().check_rows_class_mean * expected;
+            hold("  by " + std::to_string(static_cast<long>(lines)) + " lines", std::abs(got - expected) <= allowed, got, "expected",
                  expected, allowed);
         }
     }
 
-    // A lamp whose emitter fills little of its region, .1 wide of 2.1, seen by an asked face 3 under it: the draws go to
-    // the piece that shines, so 2,000 of them scatter by no more than those to a lamp that is all emitter.
+    // A lamp whose emitter fills little of its region, .1 wide of 2.1, over a face 3 under it: the lines go to
+    // the part that shines, so 2,000 of them scatter by no more than those to a lamp that is all emitter.
     void a_small_emitter() {
-        constexpr Real REGION = 2.1, HEIGHT = 3, DRAWS = 2000;
+        constexpr Real REGION = 2.1, HEIGHT = 3, LINES = 2000;
         constexpr int RUNS = 64;
         Real of_all = 0;
         for (const Real wide : {REGION, Real(0.5), Real(0.1)}) {
             const Real edge = (1 - wide / REGION) / 2;
             Scene s(HEIGHT, {-REGION / 2, -REGION / 2}, REGION, edge, false);
-            const Port in{FLOOR, s.world->asset(FLOOR).face_in[PLUS_Y][0]};
-            s.region.asked.insert({FLOOR, PLUS_Y});
-            Relation& r = s.region.relations[in];
-            r.in = in;
-            r.by = Through::LINES;
-            r.seen.push_back({{LAMP - 1, 0}, 0});
             Real sum = 0, squares = 0;
             for (int k = 1; k <= RUNS; ++k) {
-                const Real all = found(&s, DRAWS, static_cast<std::uint64_t>(k)) / (wide * wide);
+                const Real all = found(&s, LINES, static_cast<std::uint64_t>(k)) / (wide * wide);
                 sum += all;
                 squares += all * all;
             }
@@ -279,56 +236,57 @@ namespace {
     }
 
     // A lamp close over the floor that shines up, and one far off that shines down: all light is of the second, and nothing
-    // tells a draw so. A face as a whole is as near to the first as it can be, but few of its places are: with the lamp drawn
-    // at the place x by the bounds b there, the square of a draw is in the mean 1 + mean (b_near / b_far) times that of its
-    // light, whatever the first is to the face as a whole.
+    // says so beforehand. Each has lines of its own, so the first takes none from the second: the light is right, and scatters as
+    // it does without the first, which is as strong as a hundredth of its width allows, so that it throws next to no shadow.
     void a_far_lamp() {
-        constexpr Real WIDE = 0.4, LOW = 0.05;
+        constexpr Real WIDE = 0.4, LOW = 0.05, SMALL = 0.01;
         constexpr Vec3 FAR{12, 8, 0};
-        Scene s;
-        const auto add = [&](HandmadeCell h, Vec3 lo, Vec3 hi) { s.cells.push_back(at(std::move(h), lo, hi)); };
-        add(diffuse_slab({SIDE / 2, 0.1, SIDE / 2}, N, K, PLUS_Y, {0.5, 0.5, 0.5}, SlabParts::BOTH, {2, 2, 4, 1}), {-3, -0.2, -3}, {3, 0, 3});
-        const Vec3 half{WIDE / 2, 0.1, WIDE / 2};
-        for (const auto& [face, lo] : {std::pair(3, Vec3{-WIDE / 2, LOW, -WIDE / 2}), std::pair(MINUS_Y, FAR)}) {
-            add(bolt::lamp(half, N, K, face, {0, 0}, {1, 1}, {RADIANCE, RADIANCE, RADIANCE}), lo, lo + Real(2) * half);
-            s.cells.back().source.bounds.radiance = RADIANCE;
-        }
-        s.begin();
-        const SourceIndex index(*s.carrier);
-        constexpr int M = 200, SINGLE = 400000;
-        Real light = 0, ratio = 0;
+        constexpr int M = 200, RUNS = 4000;
+        Real light = 0;
         for (int k = 0; k < M * M; ++k) {
             const Vec2 u{(k % M + Real(0.5)) / M, (k / M + Real(0.5)) / M};
             light += PI * RADIANCE * WIDE * WIDE * share_down({FAR.x + WIDE * u.x, FAR.y, FAR.z + WIDE * u.y}) / (M * M);
-            const Vec3 x{SIDE * (u.x - Real(0.5)), 0, SIDE * (u.y - Real(0.5))};
-            ratio += index.bound_of_lamp(x, 0, {0, 1, 0}, 1) / index.bound_of_lamp(x, 0, {0, 1, 0}, 2) / (M * M);
         }
-        Real sum = 0, squares = 0, fourths = 0;
-        for (int k = 1; k <= SINGLE; ++k) {
-            const Real one = found(&s, 1, static_cast<std::uint64_t>(k));
-            sum += one / SINGLE;
-            squares += one * one / SINGLE;
-            fourths += one * one * one * one / SINGLE;
+        Real worth = 0, alone = 0;
+        for (const bool both : {false, true}) {
+            Scene s;
+            const auto add = [&](HandmadeCell h, Vec3 lo, Vec3 hi) { s.cells.push_back(at(std::move(h), lo, hi)); };
+            add(diffuse_slab({SIDE / 2, 0.1, SIDE / 2}, N, K, PLUS_Y, {0.5, 0.5, 0.5}, SlabParts::BOTH, {2, 2, 4, 1}), {-3, -0.2, -3}, {3, 0, 3});
+            const auto put = [&](int face, Vec3 lo, Real share) {
+                const Vec3 half = share / 2 * Vec3{WIDE, WIDE / 2, WIDE};
+                const Real radiance = RADIANCE / (share * share);
+                add(bolt::lamp(half, N, K, face, {0, 0}, {1, 1}, {radiance, radiance, radiance}), lo, lo + Real(2) * half);
+            };
+            put(MINUS_Y, FAR, 1);
+            if (both) {
+                put(PLUS_Y, {0, LOW, 0}, SMALL);
+            }
+            s.begin();
+            worth = both ? worth : laid(&s, 100, 1).lamps.line_worth;
+            Real sum = 0, squares = 0;
+            for (int k = 1; k <= RUNS; ++k) {
+                const Real all = found(&s, 100, static_cast<std::uint64_t>(k), worth);
+                sum += all / RUNS;
+                squares += all * all / RUNS;
+            }
+            const Real scatter = std::sqrt(std::max<Real>(0, squares - sum * sum)), error = scatter / std::sqrt(Real(RUNS));
+            hold(both ? "a far lamp beside a near one that gives nothing: the light" : "a far lamp: the light",
+                 std::abs(sum - light) <= STANDARD_ERRORS * error, sum, "expected", light, STANDARD_ERRORS * error);
+            alone = both ? alone : scatter;
+            if (both) {
+                hold("  its scatter over that without the near one", scatter <= Real(1.1) * alone, scatter / alone, "at most", Real(1.1), 0);
+            }
         }
-        const Real error = std::sqrt(std::max<Real>(0, squares - sum * sum) / SINGLE);
-        hold("a far lamp beside a near one that gives nothing: the light", std::abs(sum - light) <= STANDARD_ERRORS * error, sum, "expected",
-             light, STANDARD_ERRORS * error);
-        const Real allowed = STANDARD_ERRORS * std::sqrt(std::max<Real>(0, fourths - squares * squares) / SINGLE) / (light * light);
-        // (Not even over the floor, what comes from there adds a little.)
-        const Real most = Real(1.5) * (1 + ratio);
-        hold("  the square of a draw over that of the light", squares / (light * light) <= most + allowed, squares / (light * light), "at most",
-             most, allowed);
     }
 }  // namespace
 
 int main() {
     a_far_lamp();
-    const Real most = behind_a_region(0.5);
-    many_draws(0.5, most);
+    behind_a_region(0.5);
+    many_lines(0.5);
     behind_a_region(0.05);
     behind_a_region(0.005);
     uneven_demand(0.05);
-    one_more_draw(0.5);
     a_small_emitter();
     std::printf("%d failed\n", failures);
     return failures == 0 ? 0 : 1;

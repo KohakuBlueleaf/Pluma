@@ -16,15 +16,18 @@ namespace bolt::gaze {
 
     class SeenPolygon {
     public:
-        SeenPolygon(const FaceGeometry& face, const Polygon& polygon, Vec3 x);
+        SeenPolygon() = default;
+        SeenPolygon(const FaceGeometry& face, const Polygon& polygon, Vec3 x) { look_at(face, polygon, x); }
+        // Another one, in the memory of the last.
+        void look_at(const FaceGeometry& face, const Polygon& polygon, Vec3 x);
 
         Real solid_angle() const { return up_to_.empty() ? Real(0) : up_to_.back(); }
         // The point (face coordinates) that the numbers give; the solid angle must be above 0.
         Vec2 at(Real t, Vec2 u) const;
 
     private:
-        const FaceGeometry* face_;
-        const Polygon* polygon_;
+        const FaceGeometry* face_ = nullptr;
+        const Polygon* polygon_ = nullptr;
         Vec3 x_;
         // The triangles of the fan from the first corner: twice the area times the distance of the plane, and the
         // solid angle of them and those before.

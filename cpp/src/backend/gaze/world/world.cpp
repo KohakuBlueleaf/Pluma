@@ -512,18 +512,8 @@ namespace bolt::gaze {
         return state_->common->cut(c).places;
     }
 
-    bool World::draw_source(Vec3 x, Real reach, Vec3 n, Real u, SourceDrawn* drawn) const {
-        long tested = 0;
-        const bool found = state_->common->sources.draw(x, reach, n, u, drawn, &tested);
+    void World::count_sources_tested(long tested) const {
         state_->common->sources_tested += tested;
-        return found;
-    }
-
-    World::SourceDrawn World::chance_of(Vec3 x, Real reach, Vec3 n, int cell) const {
-        long tested = 0;
-        const SourceDrawn found = state_->common->sources.chance(x, reach, n, cell, &tested);
-        state_->common->sources_tested += tested;
-        return found;
     }
 
     void World::sources_near(Vec3 lo, Vec3 hi, Vec3 n, Real span, std::vector<SourceItem>* sources) const {

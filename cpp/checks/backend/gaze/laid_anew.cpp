@@ -139,7 +139,7 @@ namespace {
         for (int k = 0; k < RUNS; ++k) {
             const GazeCounts g = gaze_counts(static_cast<std::uint64_t>(k) + 1);
             gaze::Region region = after;
-            Sources s = entry_sources(*open.world, before, g);
+            Sources s = entry_sources(*open.world, before, g, 0);
             anew = lay_changed(*open.world, before, &region, g, &s);
             relations = region.relations.size();
             gap = std::max(gap, gap_of(s));
@@ -232,9 +232,8 @@ namespace {
             return sum;
         }
 
-        // The flux of the lamp on the floor: the integral of h^2 / r^4 over both.
-        static Real exact() {
-            constexpr int M = 48;
+        // The flux of the lamp on the floor: the integral of h^2 / r^4 over both, by the midpoints of M^4 parts.
+        static Real by_midpoints(int M) {
             Real sum = 0;
             for (int i = 0; i < M * M; ++i) {
                 const Real x = SIDE * (i % M + Real(0.5)) / M, z = SIDE * (i / M + Real(0.5)) / M;
@@ -245,6 +244,11 @@ namespace {
                 }
             }
             return SIDE * SIDE * sum / (static_cast<Real>(M * M) * static_cast<Real>(M * M));
+        }
+        // Two of these without the error that goes as 1 / M^2.
+        static Real exact() {
+            static const Real flux = (4 * by_midpoints(48) - by_midpoints(24)) / 3;
+            return flux;
         }
 
         void changes(const std::string& what, bool all_before, bool clear_before, bool clear_after) {
@@ -259,7 +263,7 @@ namespace {
                 const GazeCounts g = gaze_counts(static_cast<std::uint64_t>(k) + 1);
                 const gaze::Region before = all_before ? region(all, clear_before, g) : region(half, clear_before, g);
                 gaze::Region after = region(all, clear_after, g);
-                Sources s = entry_sources(*world, before, g);
+                Sources s = entry_sources(*world, before, g, 0);
                 lay_changed(*world, before, &after, g, &s);
                 if (clear_after) {
                     on_clear += on(CLEAR, s);
@@ -312,11 +316,11 @@ int main() {
     const GazeCounts g = gaze_counts(1);
     for (const bool with : {false, true}) {
         gaze::Region region = with ? asked : unasked;
-        Sources late = entry_sources(*open.world, {}, g);
+        Sources late = entry_sources(*open.world, {}, g, 0);
         lay_changed(*open.world, {}, &region, g, &late);
         hold(with ? "a cell that joined since, asked: the same bits as from the start"
                   : "a cell that joined since, not asked: the same bits as from the start",
-             same(late, entry_sources(*open.world, region, g)) ? 1 : 0, 1, 0);
+             same(late, entry_sources(*open.world, region, g, 0)) ? 1 : 0, 1, 0);
     }
     Screened screened;
     screened.changes("a lamp past a region not in the solve: connections, less the closed form", true, false, false);

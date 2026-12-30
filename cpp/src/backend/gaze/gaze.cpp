@@ -298,6 +298,13 @@ namespace bolt::gaze {
              r.looks.segments, r.looks.events);
         line(&text, "sources: %zu taken, %ld connections, %ld lines, %ld segments", s.taken.size(), s.connections,
              s.lines, s.segments);
+        const auto percent = [](Real part, Real whole) { return whole > 0 ? shown(100 * part / whole) : 0; };
+        line(&text,
+             "sources: %ld lines of faces to lamps, %ld of them to lamps near their piece, each for at most %.3g; of "
+             "the "
+             "lamps' worth %.2f %% in branches with one line, %.2f %% at lamps to which none went",
+             s.lamps.lines, s.lamps.near_lines, shown(s.lamps.line_worth), percent(s.lamps.shared, s.lamps.worth),
+             percent(s.lamps.without, s.lamps.worth));
         // (The lines of sources without extent, a lamp's own among them, are always sent once, after the waves.)
         if (frame.sources_begun_at < 0) {
             line(&text, "sources: begun after the last wave of %d; 0 pieces of faces laid anew", r.waves);

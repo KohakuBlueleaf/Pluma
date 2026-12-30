@@ -200,10 +200,9 @@ namespace {
     // On the cells' faces: the irradiance of each lamp at points of the face with nothing in the way (its
     // `toward` on a lattice) over its bound for the face.
     void test_sources(const Carrier& carrier, gaze::World& world, int cells) {
-        constexpr int SIDE = 24, POINTS = 3, DRAWS = 512;
+        constexpr int SIDE = 24, POINTS = 3;
         double worst = 0;
-        double drift = 0;
-        long faces = 0, pairs = 0, unlisted = 0, listed = 0, narrow = 0;
+        long faces = 0, pairs = 0, unbounded = 0, narrow = 0;
         for (int c = 0; c < cells; ++c) {
             const UnifiedCell& cell = carrier.cell(c);
             for (const FaceGeometry& f : cell.geometry.faces) {
@@ -219,22 +218,9 @@ namespace {
                     box_lo = {std::min(box_lo.x, p.x), std::min(box_lo.y, p.y), std::min(box_lo.z, p.z)};
                     box_hi = {std::max(box_hi.x, p.x), std::max(box_hi.y, p.y), std::max(box_hi.z, p.z)};
                 }
-                std::map<int, double> bound, said, hits;
-                for (int k = 0; k < DRAWS; ++k) {
-                    gaze::World::SourceDrawn d;
-                    if (world.draw_source(centre, reach, n, (static_cast<Real>(k) + Real(0.5)) / DRAWS, &d)) {
-                        bound[d.source.cell] = double(d.bound);
-                        said[d.source.cell] = double(d.probability);
-                        hits[d.source.cell] += 1.0 / DRAWS;
-                    }
-                }
-                for (const auto& [l, share] : hits) {
-                    drift = std::max(drift, std::fabs(share - said[l]));
-                }
                 std::vector<gaze::World::SourceItem> without_extent;
                 world.narrow_toward(box_lo, box_hi, &without_extent);
                 narrow += static_cast<long>(without_extent.size());
-                listed += static_cast<long>(bound.size());
                 ++faces;
                 for (int l = 0; l < cells; ++l) {
                     const UnifiedCell& lamp = carrier.cell(l);
@@ -267,18 +253,17 @@ namespace {
                     }
                     if (brightest > 0) {
                         ++pairs;
-                        unlisted += bound.count(l) ? 0 : 1;
-                        worst = std::max(worst, bound.count(l) ? brightest / bound[l] : 0.0);
+                        const double bound = double(world.source_index().bound_of_lamp(centre, reach, n, l));
+                        unbounded += bound > 0 ? 0 : 1;
+                        worst = std::max(worst, bound > 0 ? brightest / bound : 0.0);
                     }
                 }
             }
         }
         const double all = double(std::max(1L, faces));
-        std::printf(
-            "index of the sources: %.2f drawn a face; %ld pairs of a face and a lamp with light, %ld never drawn in "
-            "%d, the largest irradiance over its bound %.4f; a draw's frequency less its probability at most %.2e; "
-            "without extent %.2f a face\n",
-            double(listed) / all, pairs, unlisted, DRAWS, worst, drift, double(narrow) / all);
+        std::printf("index of the sources: %ld pairs of a face and a lamp with light, %ld of them with the bound 0, "
+                    "the largest irradiance over its bound %.4f; without extent %.2f a face\n",
+                    pairs, unbounded, worst, double(narrow) / all);
     }
 
     // The assets made by a world over the cells as `move` places them, every one asked for.

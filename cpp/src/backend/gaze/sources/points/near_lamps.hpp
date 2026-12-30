@@ -24,8 +24,6 @@ namespace bolt::gaze {
         bool asked = false;
         Real demand = 0;  // D(face)
         std::vector<LitPiece> pieces;
-        // The lamps' cells that a look from the face met first or that a line of it met without a turn.
-        std::set<int> seen;
     };
 
     class NearLamps {
@@ -38,8 +36,6 @@ namespace bolt::gaze {
         bool near(Port in, int lamp) const;
 
     private:
-        void find_seen(const Region& region);
-
         World& world_;
         std::vector<LitFace> faces_;
         // By cell and piece, where there is any.

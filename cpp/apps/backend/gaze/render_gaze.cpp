@@ -10,13 +10,13 @@
 // before it by another camera, made in the same process from nothing but the assets of the cells met so far. Its files
 // have _v1, _v2, ... in their names.
 // The keys of the solve that starts from the measurement are in `gaze_keys` below, with the values taken where they are
-// not given. quality=fast|normal|fine sets three of them together, `held`, `price` and `lineprice` (`QUALITIES`); one
-// of the three that is given by hand is taken as given, and the run says which came from where. Every other key is
-// read_scene's (apps/common/read_keys.hpp). Four of those have another value here where they are not given, so that the
-// two solves are read alike: reader=ray, lampdraws=16 (the lamps by place, not every lamp of the world), and what the
-// gaze does not make: order=0 (no correction of the solved light), shell=1 (no differences, by which a line is
-// stopped). The lamps' maps (arrival=map, as in read_scene) are made once a frame, after the sources, for the lamps the
-// read takes each for itself, as many as their use in the picture pays (`mapside`, `mapprice`).
+// not given. quality=fast|normal|fine sets four of them together, `held`, `price`, `lineprice` and `sourceprice`
+// (`QUALITIES`); one of the four that is given by hand is taken as given, and the run says which came from where. Every
+// other key is read_scene's (apps/common/read_keys.hpp). Four of those have another value here where they are not
+// given, so that the two solves are read alike: reader=ray, lampdraws=16 (the lamps by place, not every lamp of the
+// world), and what the gaze does not make: order=0 (no correction of the solved light), shell=1 (no differences, by
+// which a line is stopped). The lamps' maps (arrival=map, as in read_scene) are made once a frame, after the sources,
+// for the lamps the read takes each for itself, as many as their use in the picture pays (`mapside`, `mapprice`).
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -61,6 +61,7 @@ namespace {
           {"held", "0.03"},
           {"price", "10"},
           {"lineprice", "0.1"},
+          {"sourceprice", "0.04"},
           {"mapside", "1"},
           {"cutside", "24"},
           {"quillside", "12"},
@@ -71,6 +72,7 @@ namespace {
           {"held", "0.01"},
           {"price", "10"},
           {"lineprice", "0.1"},
+          {"sourceprice", "0.01"},
           {"mapside", "2"},
           {"cutside", "24"},
           {"quillside", "16"},
@@ -81,6 +83,7 @@ namespace {
           {"held", "0.003"},
           {"price", "10"},
           {"lineprice", "0.01"},
+          {"sourceprice", "0.0025"},
           {"mapside", "4"},
           {"cutside", "96"},
           {"quillside", "16"},
@@ -104,7 +107,8 @@ namespace {
              "groups of a set all go on, and their tables give and take exactly)"},
             {"groupevents", 'i', "1024", "groups: the most events of a line inside a group"},
             {"quality", 'w', "normal",
-             "fast | normal | fine: sets apart, held, price, lineprice, mapside, cutside, quillside and quillparts "
+             "fast | normal | fine: sets apart, held, price, lineprice, sourceprice, mapside, cutside, quillside, "
+             "quillparts "
              "where they "
              "are not "
              "given"},
@@ -155,7 +159,8 @@ namespace {
             {"leastreach", 'r', "4",
              "reader=quill: the pixels that a place is read far at the least, however near its surroundings are"},
             {"facing", 'r', "0.9", "reader=quill: the least cosine between the normals of an event and of its place"},
-            {"sourceprice", 'r', "1e-2", "the demand one connection to a source stands for"},
+            {"sourceprice", 'r', "quality",
+             "the demand on the faces for which there is a line to the lamps and one to the sky"},
             {"lampshare", 'r', "0.25", "the share of the hemisphere a lamp must span to be taken from the look"},
             {"linesteps", 'i', "256", "the most answers of a line"},
             {"target", 'r', "0.03", "the share of its line's weight below which a sharp branch goes on by a draw"},

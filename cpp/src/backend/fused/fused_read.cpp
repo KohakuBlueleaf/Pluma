@@ -827,6 +827,8 @@ namespace bolt::fused {
                                     {"lines", looks.lines},
                                     {"segments", looks.segments}});
         line("sources to the faces", {{"connections", sources.connections},
+                                      {"lines to lamps", sources.lamps.lines},
+                                      {"of them to near lamps", sources.lamps.near_lines},
                                       {"lines", sources.lines},
                                       {"of them divided for others", sources.divided},
                                       {"segments", sources.segments}});

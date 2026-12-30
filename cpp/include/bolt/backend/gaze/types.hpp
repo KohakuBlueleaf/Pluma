@@ -119,8 +119,8 @@ namespace bolt::gaze {
         int look_side = 0;
         // The points a side of a grid cell of the face that look along each direction.
         int look_points = 0;
-        // The demand one connection to a source stands for, and the share of a face's hemisphere (by solid angle)
-        // that a lamp must span to be taken from the look (section 7).
+        // The demand on the faces for which there is one line to the lamps and one connection to the sky; and the share
+        // of a face's hemisphere (by solid angle) that a lamp must span to be taken from the look (section 7).
         Real source_price = 0;
         Real lamp_share = 0;
         // The most answers of a line and of each of its branches (between two perfect mirrors no weight

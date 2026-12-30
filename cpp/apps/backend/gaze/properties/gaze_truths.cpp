@@ -14,8 +14,8 @@
 //   samples, width, height   the path tracer's; samples 0: not run; trace: its stream
 //   faces    1: a line for every known face, besides the one for the case
 //   legal    1: legal() on every cell first
-//   price (a list), held (a list, from the first price), line_price, source_price, beam, beam_side, look, lamp_share,
-//   tries, branch, waves, stream
+//   price (a list), held (a list, from the first price), line_price, source_price, beam, beam_side, look,
+//   lamp_share, tries, branch, waves, stream
 //            the gaze's counts (docs/gaze.md 3 to 7); one store of assets is kept over the prices
 // Nothing is judged here: the lines are read as numbers.
 #include <algorithm>

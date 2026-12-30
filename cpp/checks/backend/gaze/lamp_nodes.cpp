@@ -207,7 +207,7 @@ namespace {
 
     // Ten lamps of the street, and each node in turn closed and then open, with all that it lies in open and all others closed:
     // the draws that did not go to the node go to the same lamps with the same probability and the same rest of the number, those
-    // that did go to what it holds, and the lamps keep their order, what the node holds in its place.
+    // that did go to what it holds.
     void opened_in_place() {
         std::vector<UnifiedCell> cells = street(10);
         const ScaleTree tree = add_nodes({2, 4, 8, 8, 1, 1024, 9}, &cells);
@@ -219,7 +219,7 @@ namespace {
         };
         AssetStore store;
         World shut(pointers_to(cells), tree, FieldBuildCounts{}, 1, store), wide(pointers_to(cells), tree, FieldBuildCounts{}, 1, store);
-        long nodes = 0, single = 0, elsewhere = 0, inside = 0, moved = 0, strayed = 0, disordered = 0;
+        long nodes = 0, single = 0, elsewhere = 0, inside = 0, moved = 0, strayed = 0;
         for (int node = 0; node < static_cast<int>(cells.size()); ++node) {
             if (!tree.is_node(node) || !cells[static_cast<std::size_t>(node)].source.present()) {
                 continue;
@@ -240,7 +240,7 @@ namespace {
                 const Vec3 n = normalize(Vec3{u(4) - Real(0.5), u(5) - Real(0.3), u(6) - Real(0.5)});
                 SourceDrawn a, b;
                 long tested = 0;
-                const bool found = before.draw(x, Real(0.1), n, u(7), &a, &tested), still = after.draw(x, Real(0.1), n, u(7), &b, &tested);
+                const bool found = before.draw_lamp(x, Real(0.1), n, u(7), &a, &tested), still = after.draw_lamp(x, Real(0.1), n, u(7), &b, &tested);
                 if (found && a.source.cell == node) {
                     ++inside;
                     strayed += still && !in_node(b.source.cell, node) ? 1 : 0;
@@ -249,20 +249,11 @@ namespace {
                     moved += found != still || (found && (a.source.cell != b.source.cell || a.probability != b.probability || a.within != b.within)) ? 1 : 0;
                 }
             }
-            for (int c = 0; c < static_cast<int>(cells.size()); ++c) {
-                for (int d = 0; after.holds(c) && d < static_cast<int>(cells.size()); ++d) {
-                    const int of_c = in_node(c, node) ? node : c, of_d = in_node(d, node) ? node : d;
-                    if (after.holds(d) && of_c != of_d) {
-                        disordered += (after.place(c) < after.place(d)) != (before.place(of_c) < before.place(of_d)) ? 1 : 0;
-                    }
-                }
-            }
         }
         std::printf("ten lamps, %ld nodes opened in turn, %ld of them with one thing with light in it: %ld draws went elsewhere, %ld into the node\n", nodes, single, elsewhere, inside);
         hold("  a node was opened, and draws went there and elsewhere", nodes > 0 && elsewhere > 0 && inside > 0 ? 1 : 0, 1, 0);
         hold("  the draws elsewhere that changed", static_cast<Real>(moved), 0, 0);
         hold("  the draws of the node that left it", static_cast<Real>(strayed), 0, 0);
-        hold("  the pairs of lamps that changed their order", static_cast<Real>(disordered), 0, 0);
     }
 
 }  // namespace
