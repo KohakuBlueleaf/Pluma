@@ -143,7 +143,6 @@ namespace bolt::setup {
             kind.lattice.l_u = static_cast<int>(key("lu"));
             kind.lattice.emitter_points = static_cast<int>(key("ep"));
             kind.lattice.report = key("breport") != 0;
-            kind.lattice.balance_sweeps = static_cast<int>(key("bsweeps"));
             kind.lattice.loss_share = rk.real("bloss");
             kind.lattice.loss_rounds = static_cast<int>(key("bmore"));
             kind.lattice.fine_reference = static_cast<int>(key("bfine"));

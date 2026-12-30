@@ -52,8 +52,8 @@ namespace bolt::interface_build {
         // Which squares of a raster have their centre behind. A block of squares takes on, from the block it is a half
         // of, the cuts that are the nearest to some place in it: with d the distance of its middle from the nearest cut
         // and r of its middle from its corners, no place in it is farther than d + r from its nearest cut, and none is
-        // nearer than e - r to a cut that is e from the middle. Where the block lies on one side of all these cuts, every
-        // square of it does.
+        // nearer than e - r to a cut that is e from the middle. Where the block lies on one side of all these cuts,
+        // every square of it does.
         class Sides {
         public:
             // The centre of the square (i, j) is first + (i step.x, j step.y).

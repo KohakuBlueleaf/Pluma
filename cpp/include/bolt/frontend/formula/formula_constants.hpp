@@ -9,28 +9,19 @@ namespace bolt {
 
     namespace formula_constants {
 
-        // The most sweeps of the balance of the tables (the program's key `bsweeps`) when none is
-        // asked: a power of two of the checkpoints below, enough for the cells that converge (they
-        // end in a few hundred sweeps) and a bound on the work of those that converge only like 1/k;
-        // it fixes the accuracy of the candidate and no legality, since to any count the cell hands
-        // out a valid table.
-        constexpr int BALANCE_SWEEPS_DEFAULT = 1024;
+        // THE BALANCE of a part of a cell's tables (docs/implementation/unified_cell.md 5.5). A round that lowers the
+        // part's loss by no more than this share of its measure is the last: a tenth of the loss that a cell may have
+        // before it asks for more lines (LOSS_SHARE_DEFAULT), so that what a further round could bring back is small
+        // beside what is let pass.
+        constexpr Real ROUND_GAIN = 1e-4;
 
-        // The sweeps stop when every row is within this of its exact measure: the rounding of the
-        // rows' sums, below which a sweep changes nothing.
-        constexpr Real BALANCE_TOLERANCE = 1e-12;
+        // The inner solution of Newton's step ends when its error is this share of what it was: the next round has
+        // another system, and a closer solution would be spent on one that is soon left.
+        constexpr Real NEWTON_INNER = 0.2;
 
-        // The first checkpoint of the sweeps (then each doubling): where the residual's decrease is
-        // read and the candidate of least loss of each component is kept; the residual's first
-        // decrease is read no earlier, because the first sweeps are not yet a rate.
-        constexpr int BALANCE_FIRST_CHECK = 16;
-
-        // The sweeps stop as flat when doubling them lowers the total loss of the kept candidates
-        // (the part of the measure the common sub-measure refuses: what the cell hands out) by less
-        // than this share of the measure: below a ten-thousandth of the light a cell handles a
-        // sweep's gain is not worth its cost (a support with no total support converges like 1/k,
-        // the residual halving per doubling at twice the cost, and its loss no longer moves).
-        constexpr Real BALANCE_GAIN = 1e-4;
+        // How often at the most each element of a part may go over to the side it has less weight with: the sides
+        // decide how fast the turns go and nothing else.
+        constexpr int CUT_PASSES = 10;
 
         // A cell of which the balance refuses more than this share of its measure asks for more lines (the programs'
         // key `bloss`), so often at the most (`bmore`): the refused part is light the cell only ever loses.
@@ -39,9 +30,8 @@ namespace bolt {
         // The elements that lose the most and hold this part of the cell's loss together get them, for the loss lies in
         // few of them (docs/implementation/unified_cell.md 5.5: what it keeps and what it costs).
         constexpr Real LOSS_HELD = 0.9;
-        // The most sweeps of a balance after which elements may still ask for more lines: enough to see that a cell
-        // loses.
-        constexpr int LOSS_LOOK = 64;
+        // The turns of a balance after which elements may still ask for more lines: enough to see that a cell loses.
+        constexpr int LOOK_TURNS = 16;
 
         // A hit nearer than this share of the cell's length (its faces' longest axis) along a line that
         // starts on a surface is that surface itself where the surface is another plane's (a contact at

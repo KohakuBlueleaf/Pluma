@@ -1803,20 +1803,72 @@ family whose end is a tiny state of its own density `n / e` weighs at most `e / 
 large family's weight.
 
 **The candidate `J`** is `G` (the two ends' sums of a pair taken as their mean, the sink's weights
-`sigma`) after at most `FormulaCounts::balance_sweeps` sweeps (key `bsweeps`, default in
-`formula_constants.hpp`) of the damped symmetric scaling written on the EDGE weights in the
-logarithm, in step: `u_a = (1/2) log(e_a / r_a)` with `r_a` the row with the sink,
-`log J_ab += u_a + u_b`, `log sigma_a += u_a`, the rows by a stable log-sum-exp (no end factor is
-accumulated: nothing can overflow).
+`sigma`), scaled by one factor an element: `J_ab = f_a G_ab f_b`, `sigma_a` times `f_a`. Wanted are
+factors by which every row, `r_a = sum_b J_ab + sigma_a`, is the element's exact measure `e_a`. They
+are the least point of the convex function `1/2 sum_ab J_ab + sum_a sigma_a - sum_a e_a log f_a`,
+whose slope in `log f_a` is `r_a - e_a`. Each connected component of the support graph, a PART, is
+balanced by itself. Every change is made on the logarithms of the edges, where a pair's two factors
+add up, and the rows are read from them over their largest term: no factor and no edge leaves the
+type's range.
 
-The sweeps stop at rows within `BALANCE_TOLERANCE`, when no factor moves by more than the solve's
-own stop (`settled`), or by the residual's decrease at the checkpoints 16, 32, 64, ...
-(`not decreasing`: not below the residual the sweeps began with; `flat`: the doubling of the sweeps
-lowered the loss of the kept candidates, the part of the measure the common sub-measure refuses, by
-less than `BALANCE_GAIN` of the measure), else at the limit; the five ends are counted per cell.
+*The turn.* The elements of a part are put on two sides: in turn along the edges from the first one,
+then each goes over to the side it has less weight with, until none gains by it by more than the
+rounding of its row, in ten passes at most. The rows of one side are made exact while the other side
+is held, then those of the other. Of a row the part `i` lies inside the element's own side and the
+part `x` goes to the other side and to the sink; all of a side move together, so the factor solves
 
-At each checkpoint the loss of the common sub-measure below is computed per connected component of
-the support graph and the candidate of least loss is kept (the raw table among them).
+    f^2 i + f x = e        (f = e / x where i = 0, the root of e / i where x = 0).
+
+Since `2 f_a f_b <= f_a^2 + f_b^2`, no turn raises the function above, whatever the sides: the cut
+decides how fast it goes and nothing else. A turn of both sides costs one product of the table with a
+vector.
+
+*Why turns alone are slow.* Let `P` be the table with its rows made one, and `l` its eigenvalues. A
+part whose elements lie on two sides that see only each other has `l` in pairs `+-l`, and a turn
+leaves `l^2` of such an error: hardly less than all of it where `|l|` is near 1, that is where light
+passes from one end of a part to the other by many elements. The work lies in parts that are nearly
+two-sided: with each part counted by the products it takes, 1 to 7 % of the weight lies inside a side
+(six scenes).
+
+*Newton's step.* With `d` the change of `log f`, `R` the rows on the diagonal and `J` the candidate,
+
+    (R (1 + m) + J) d = e - r,        m = sum_a |e_a - r_a| / sum_a e_a.
+
+- `m` is the share of the part's measure that is still off balance. Many supports allow no exact
+  scaling (some elements are met only by lines from elements of less measure): there the system
+  without `m` has no bounded solution, the steps grow without end and the rest of the part stands
+  still. With it no error is divided by less than `m`. As the balance is reached `m` goes to zero
+  and the step becomes Newton's own.
+- In a part of exactly two sides without a sink the factors of the sides may move against each
+  other and change no edge. `e - r` is taken without its component along that motion; where the
+  measures of the sides differ, this part of the error is no scaling's to remove. `m` is taken of
+  what is left.
+- The system is symmetric and positive. It is solved by conjugate gradients with its diagonal as the
+  preconditioner, a product of the table with a vector a step, until the residual is `.2`
+  (`NEWTON_INNER`) of what it was, or for as many steps as the part has elements, after which they
+  are done in exact numbers. The next round has another system, so a closer solution is spent on one
+  that is soon left: with `.1` the products rise by a quarter to two fifths, scene by scene, and the
+  loss falls by 1 to 6 % (by 16 % in `blog_spheres`, where it is least). An edge too small for the
+  type's normal numbers counts as zero in the system; it keeps its logarithm.
+- The step is `t d` with `t = log(1 + w) / w`, `w` the largest growth `d_a + d_b` of an edge or `d_a`
+  of a sink, and `t = 1` where nothing grows. The system reckons that an edge grows to `1 + w` times
+  what it was, while `d` whole would make it `e^w`: so the edge that grows most grows as reckoned. An
+  edge that shrinks shortens no step.
+
+*A round* is a step and one turn after it, which makes the rows right again that the step left
+furthest off. The first round is a turn alone. After each the loss of the hand-out below is computed
+for the part, and the candidate of least loss is kept, `G` itself among them: a part of which `G`
+loses nothing stays as it is.
+
+*The end.* A part is done when a round lowers its loss by not more than `1e-4` (`ROUND_GAIN`) of the
+part's OWN measure, or when its whole loss is not more than that. It is a tenth of the loss above
+which a cell asks for more lines where nothing else is set (`LOSS_SHARE_DEFAULT`), so what a further
+round could bring back is small beside what is let pass; it does not follow `loss_share`, which may
+be set to 0 or so high that no cell asks. The rule asks for the light and not for the rows, so it
+also ends a part that has no balance, whose rows never come right. Being of the part's own measure,
+it does not leave the many small parts of a cell unbalanced. The rounds have no other end and no
+count: a part goes on only while each brings back such a share, and there is no more than the whole
+measure to bring back.
 
 **The hand-out from the kept candidate.** `D_ab = e_a J_ab / r_a`, the sink
 `h_a = e_a sigma_a / r_a`, `H_ab = min(D_ab, D_ba)` and the quadrature LOSS
@@ -1833,10 +1885,14 @@ loss, never back to the source and never to another edge.
 - Where the exact balance holds `H` is the balanced table and `l = 0`. The sink and the loss are two
   books (the cell's ledger prints the loss as its own line, `QUADRATURE LOSS`; the back end's ledger
   counts the missing share of a column as absorbed).
-- Whether a balance exists is not claimed from a residual that stops falling (a lamp's bipartite
-  support converges like `1/k`: not converged, not infeasible); only a bipartite component (no sink,
-  no odd cycle) whose two sides' targets differ is PROVEN to have none (any symmetric table has the
-  same total on both sides; counted).
+- Whether a balance exists is not claimed from rows that stay off: an element may be far from its
+  measure because the rounds ended before it was reached. Only a part of two sides (no sink, no odd
+  cycle) whose measures differ is PROVEN to have none (any symmetric table has the same total on
+  both sides; counted), and its loss is at least the difference.
+- *What no iteration brings back.* Of the loss at the end 85 to 98 % in five scenes, and 73 % in
+  `blog_spheres`, is still there after 200 rounds of every part. It is the lines': an element was
+  met too seldom, or only from elements that have too little to give it. Only more lines bring it
+  back.
 
 **The first moments follow the weights.** The moment of an accepted pair is the raw moment times
 `H_ab / G_ab`, the refused part and the sink carry their own, and for every source the moments of
@@ -1870,9 +1926,8 @@ line on no state, stores the same total of branches and budgets whatever the shi
 
 Each throws, none clips.
 
-**The numbers** (`formula_constants.hpp`): the sweeps' default, `BALANCE_TOLERANCE`,
-`BALANCE_FIRST_CHECK`, `BALANCE_GAIN` and the tests' tolerance (units of the last place per term),
-one sentence each.
+**The numbers** (`formula_constants.hpp`): `NEWTON_INNER`, `ROUND_GAIN`, `CUT_PASSES`, `LOOK_TURNS`
+and the tests' tolerance (units of the last place per term), one sentence each.
 
 **The measurement (key `breport`)** prints for each cell and by class of element (in-entries,
 surface states, boxes), no element left out: the row sum over the measure, with the largest
@@ -1908,26 +1963,12 @@ or leave a state of no measure.
     measure. Where the counts change, only the `q` of that element changes: its own lines are new,
     and every other line with an end on it is weighed again by the new sum (`Collector::weigh_by`).
     No line is weighed by a count its ends do not have.
-  - *The balance before elements may ask is cut short*, at the 64th sweep (`LOSS_LOOK`): by then it
-    is seen whether a cell loses. A cell that loses no more than the share is balanced to the end
+  - *The balance before elements may ask is cut short*: 16 turns (`LOOK_TURNS`) and no step, by which
+    it is seen whether a cell loses. A cell that loses no more than the share is balanced to the end
     with the same lines, one that asked with the new ones; each balance begins from the lines' own
     table.
-  - *The later balances sweep on factors.* From one checkpoint to the next only the elements'
-    factors `f` move: `r_a = f_a (sigma_a + sum_b J_ab f_b)`, `f_a` times the root of `e_a / r_a`.
-    It is the same sweep with a sum of products for an edge in the place of an exponential and a
-    logarithm; at the checkpoint the factors go back into the edges' logarithms, where a pair's two
-    add up, and begin again from one. A part of the support graph whose two sides have different
-    measures and no sink has no exact scaling, and its factors grow by the same ratio at every
-    sweep: in single precision they would leave the finite range within some hundred sweeps. So they
-    go back into the logarithms as soon as one passes `numerics().balance_factor_range`, the fourth
-    root of the type's range, and no sweep is made twice. An edge or a sink too small for the type's
-    normal numbers counts as zero in such a stretch where all of a row's together, times the most
-    that two factors can make of them, are less than the rounding of its measure; it keeps its
-    logarithm. Where they are more, or a number leaves the range within one sweep, the rest of the
-    stretch is made by the logarithms (`balance_by_logarithms` counts these sweeps: none in six
-    scenes; the check `factor_sweeps`).
-  - A cell that does not ask has the tables it had, but for the rounding of these sweeps. Nothing is
-    scaled up to hide a loss, and no pair gets what another was refused.
+  - A cell that does not ask keeps the lines it had. Nothing is scaled up to hide a loss, and no pair
+    gets what another was refused.
   - *Why these counts.* Five scenes, four streams each: the picture's mean rises by .17 to .76 %
     when every element asks that loses more than a share of its own measure, the same with a share
     of 2e-4, 1e-3 and 5e-3; with 2e-2 a part of it is lost. A second round (the directions) moved it
@@ -1953,8 +1994,10 @@ or leave a state of no measure.
     depends on how many they are: each element's lines go into a list of its own; each sort of sum
     (the pairs, the sink, the arrivals, the law's lines) is added up by one thread in the elements'
     order; each column of the tables, of the material's matrix and of the operator is made from its
-    own entries alone. What is held at once is therefore, for every cell at work, the lists of all
-    its elements beside their sums.
+    own entries alone. A pass of the balance over a small table takes microseconds, less than handing
+    it to other threads and waiting for them: a table, or a part of a larger one, of fewer than
+    65,536 entries (`SLOTS_TOGETHER`) is balanced by one thread, parts beside each other. What is
+    held at once is, for every cell at work, the lists of all its elements beside their sums.
   `breport=1` prints for each cell the lines at first, how many elements asked, the lines made and
   standing, and the loss before and after.
 

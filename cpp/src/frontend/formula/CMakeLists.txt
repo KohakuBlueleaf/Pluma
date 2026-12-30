@@ -1,7 +1,7 @@
 # frontend/formula: the cell in its mathematical form (docs/implementation/unified_cell.md 5.5).
 bolt_module(frontend/formula bolt_unified bolt_geometry bolt_material bolt_scene)
 
-bolt_folders(frontend/formula cell cell/events geometry law lines lines/content operator patches patches/shape tables)
+bolt_folders(frontend/formula cell cell/events geometry law lines lines/content operator patches patches/shape tables tables/balance)
 
 # The property program of the reconstruction (apps/frontend/formula/properties/): identities with an exit code.
 bolt_property(frontend/formula/properties patch_reconstruction bolt_frontend_formula bolt_frontend_triangles
@@ -19,5 +19,6 @@ bolt_check(frontend/formula lamp_sides bolt_frontend_formula bolt_frontend_trian
 # The check of the scale (checks/frontend/formula/): a scene with its lengths multiplied by a power of two gives the same tables, in single precision.
 bolt_check_single(frontend/formula scaled_tables bolt_frontend_formula bolt_frontend_triangles bolt_backend_assembly bolt_scene)
 
-# The check of the balance's sweeps on factors (checks/frontend/formula/): where a factor leaves the finite range of single precision the logarithms go on.
-bolt_check_single(frontend/formula factor_sweeps bolt_frontend_formula bolt_frontend_triangles bolt_backend_assembly bolt_scene)
+# The check of the balance (checks/frontend/formula/): tables with a known scaling and tables without one, in both types.
+bolt_check(frontend/formula part_balance bolt_frontend_formula)
+bolt_check_single(frontend/formula part_balance_single bolt_frontend_formula)

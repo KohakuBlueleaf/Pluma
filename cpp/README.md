@@ -336,7 +336,7 @@ registered with `bolt_check` and run by `ctest`:
 | `material` | `medium_law`, `rough_law`, `rough_values`, `glass_law`, `frosted_law`, `opacity_law`, `clearcoat_law`, `shading_law`, `normal_map_law` | the laws of the materials: reciprocity, energy and the sampling density against quadrature |
 | `pathtracer` | `displaced_medium` | the medium that a closed glass displaces in the path tracer |
 | `frontend/triangles` | `event_at`, `glass_in_medium`, `lamp_pieces`, `source_forms` | the event of a line that is known to meet a piece; the medium that a closed glass displaces; the connection to a lamp of several pieces; a source's light in every form its cell gives |
-| `frontend/formula` | `closed_loss`, `direction_tent`, `factor_sweeps`, `lamp_sides`, `open_directions`, `own_albedo`, `patches_face`, `scaled_tables`, `wide_line` | the tables of the formula kind: the loss of their balance and its closing, the tent over directions, a lamp's pencils against its lines, light joined across open states, a patch's own reflectance and shape, a scene in another unit, the one line of a wide response |
+| `frontend/formula` | `closed_loss`, `direction_tent`, `lamp_sides`, `open_directions`, `own_albedo`, `part_balance`, `part_balance_single`, `patches_face`, `scaled_tables`, `wide_line` | the tables of the formula kind: the loss of their balance and its closing, the tent over directions, a lamp's pencils against its lines, light joined across open states, a patch's own reflectance and shape, a scene in another unit, the one line of a wide response |
 | `frontend/group` | `alike_groups`, `group_answers` | a group's answers against the closed forms of one convex body; groups that share their lines |
 | `backend/interface` | `slit` | the pieces of a face that a slit parts |
 | `backend/lamp` | `image_turns`, `mirror_image`, `turned_light` | a sun's light by one flat mirror and by two; a lamp's light by a mirroring ball |
@@ -545,7 +545,6 @@ the chosen read (`read=lines` or `read=lookup`) are refused.
 | `lu` | `4` | the formula kind's law's lattice (not given: K, so that the law's draws fill the direction squares) |
 | `ep` | `4` | the kind's emitters are P x P cone pencils a piece (0: lines) |
 | `breport` | `0` | 1: each formula cell prints the measurement of its tables (row sums, furnace, pair gap, refused part) |
-| `bsweeps` | `1024` | the most sweeps of the formula kind's balance of its tables |
 | `bloss` | `0.001` | a formula cell of which the balance refuses more than this share gives its worst elements more lines |
 | `bmore` | `1` | so often at the most: twice the places a side, then twice the directions, and so on (0: never) |
 | `certify` | `1` | 1: a formula cell certifies its plain diffuse surface points (Ability::DIFFUSE_SURFACE_POINT); 0: no certificate, the cell as it was |

@@ -46,14 +46,14 @@ namespace bolt::detail {
     void declare(const FormulaState& state, UnifiedCell* cell) {
         const Medium* const medium = state.medium;
         // What this kind adds to the cell under it: its counts, and the medium, which that cell was made without.
-        const auto& [l_p, l_d, l_u, emitter_points, order, direction_tent, deposit, report, balance_sweeps, loss_share,
-                     loss_rounds, fine_reference, certify] = state.counts;
+        const auto& [l_p, l_d, l_u, emitter_points, order, direction_tent, deposit, report, loss_share, loss_rounds,
+                     fine_reference, certify] = state.counts;
         for (std::uint64_t* id : {&cell->declaration.content, &cell->declaration.form}) {
             const auto add = [id](std::uint64_t w) { *id = mix64(*id ^ w); };
             add(0x666f726d756c61ULL);
-            for (const int i : {l_p, l_d, l_u, emitter_points, order, direction_tent ? 1 : 0, static_cast<int>(deposit),
-                                report ? 1 : 0, balance_sweeps, loss_rounds, fine_reference, certify ? 1 : 0,
-                                medium != nullptr ? 1 : 0}) {
+            for (const int i :
+                 {l_p, l_d, l_u, emitter_points, order, direction_tent ? 1 : 0, static_cast<int>(deposit),
+                  report ? 1 : 0, loss_rounds, fine_reference, certify ? 1 : 0, medium != nullptr ? 1 : 0}) {
                 add(static_cast<std::uint64_t>(i));
             }
             add(bits_of(loss_share));

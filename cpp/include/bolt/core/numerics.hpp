@@ -385,10 +385,6 @@ namespace bolt {
         // Two cells are one for the gaze's store of assets when their own-frame lengths differ by at most this
         // times the largest world coordinate either was made from: what moving a cell rounds.
         Real moved_length;
-        // The sweeps of a formula cell's balance go on by the elements' factors while these lie within this and one
-        // over it; then the factors are put back into the edges' logarithms and begin again from one. The fourth root
-        // of the type's range: an edge times its two factors moves by the square root of the range at the most.
-        Real balance_factor_range;
         // Rounding: the carried walk takes a pass for one that keeps the line's direction
         // (the length of the difference of the two unit directions, absolute).
         Real carry_pass_straight;

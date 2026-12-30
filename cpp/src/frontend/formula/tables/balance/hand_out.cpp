@@ -27,21 +27,7 @@ namespace bolt::detail::tables {
 
     void Balance::hand_out(const Places& places) {
         for (int s = 0; s < nodes_; ++s) {
-            log_r_[static_cast<std::size_t>(s)] =
-                active_[static_cast<std::size_t>(s)] ? log_row(best_j_, best_s_, s) : NEG;
-        }
-        Real edge_lo = 1.0, edge_hi = 1.0;
-        for (std::size_t slot = 0; slot < slot_count_; ++slot) {
-            if (log_j0_[slot] > NEG && best_j_[slot] > NEG) {
-                const Real f = std::exp(best_j_[slot] - log_j0_[slot]);
-                edge_lo = std::min(edge_lo, f);
-                edge_hi = std::max(edge_hi, f);
-            }
-        }
-        tau_.balance_factor_min = edge_lo;
-        tau_.balance_factor_max = edge_hi;
-        for (int c = 0; c < component_count_; ++c) {
-            tau_.balance_components_raw += best_at_[static_cast<std::size_t>(c)] == 0 ? 1 : 0;
+            log_r_[static_cast<std::size_t>(s)] = active_[static_cast<std::size_t>(s)] ? log_row(s) : NEG;
         }
         Real off = 0.0, total = 0.0, residual_weighted_total = 0.0;
         for (int s = 0; s < nodes_; ++s) {
@@ -94,12 +80,12 @@ namespace bolt::detail::tables {
             const int t = graph_.to[static_cast<std::size_t>(slot)];
             const int back = graph_.rev[static_cast<std::size_t>(slot)];
             Real h = 0.0, d = 0.0;
-            if (best_j_[static_cast<std::size_t>(slot)] > NEG) {
-                d = std::exp(best_j_[static_cast<std::size_t>(slot)] - lr);
+            if (log_j_[static_cast<std::size_t>(slot)] > NEG) {
+                d = std::exp(log_j_[static_cast<std::size_t>(slot)] - lr);
                 const Real dba =
-                    back >= 0 && active_[static_cast<std::size_t>(t)] && best_j_[static_cast<std::size_t>(back)] > NEG
+                    back >= 0 && active_[static_cast<std::size_t>(t)] && log_j_[static_cast<std::size_t>(back)] > NEG
                         ? sums_.exact[static_cast<std::size_t>(t)] / e *
-                              std::exp(best_j_[static_cast<std::size_t>(back)] - log_r_[static_cast<std::size_t>(t)])
+                              std::exp(log_j_[static_cast<std::size_t>(back)] - log_r_[static_cast<std::size_t>(t)])
                         : Real(0.0);
                 h = std::min(d, dba);
             }
@@ -128,9 +114,8 @@ namespace bolt::detail::tables {
         for (std::size_t k = 0; k < col.out.size(); ++k) {
             hand(first + arrive_count + static_cast<int>(k), &col.out_tau[k], &col.out_mom[k]);
         }
-        const Real sink_share = best_s_[static_cast<std::size_t>(s)] > NEG
-                                    ? std::exp(best_s_[static_cast<std::size_t>(s)] - lr)
-                                    : Real(0.0);
+        const Real sink_share =
+            log_s_[static_cast<std::size_t>(s)] > NEG ? std::exp(log_s_[static_cast<std::size_t>(s)] - lr) : Real(0.0);
         Moment sink_moment{};
         if (sums_.sink[static_cast<std::size_t>(s)] > 0.0) {
             for (std::size_t q = 0; q < MOMENT_COMPONENTS; ++q) {

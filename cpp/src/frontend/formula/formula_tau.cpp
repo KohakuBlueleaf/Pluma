@@ -2,7 +2,7 @@
 
 #include <utility>
 
-#include "tables/balance.hpp"
+#include "tables/balance/balance.hpp"
 #include "lines/entry_lines.hpp"
 #include "lines/content/in_order.hpp"
 #include "tables/material_matrix.hpp"
@@ -62,15 +62,15 @@ namespace bolt::detail {
 
     Tau compute_tau(const UnifiedCell& lines, const Scene& scene, const PatchSet& patches,
                     const std::vector<Piece>& pieces, const CellEntries& entries, const FormulaCounts& counts,
-                    const LobeBudgetFn* lobe, const EventAtFn* at, KeptLines* kept_lines) {
+                    const LobeBudgetFn* lobe, const EventAtFn* at, KeptLines* kept_lines, Balanced balanced) {
         const TabledCell cell{lines, scene, patches, pieces, entries, counts, lobe, at};
         KeptLines::Lines* const kept = kept_lines != nullptr ? kept_lines->lines_.get() : nullptr;
         Tau tau;
         const Places places(cell);
         const Elements elements(cell, kept);
         Sums sums = sum_up(cell, follow_lines(cell, places, elements, kept, &tau), &tau);
-        Balance balance(cell, sums, elements.later(), &tau);
-        balance.sweep();
+        Balance balance(cell, sums, &tau);
+        balance.make(balanced);
         balance.hand_out(places);
         if (counts.report) {
             tau.report = balance.report();

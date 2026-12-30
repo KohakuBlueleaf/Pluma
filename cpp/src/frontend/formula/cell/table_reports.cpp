@@ -18,8 +18,7 @@ namespace bolt::detail {
     void FormulaState::report_tables(const Tau& tau, const PatchSet& set) const {
         std::fprintf(
             stderr,
-            "formula tables of cell '%s' (%d in-entries, %d states): sweeps %d, stop %d, by the logarithms "
-            "%d, "
+            "formula tables of cell '%s' (%d in-entries, %d states): rounds of the balance %d, "
             "residual %.3e -> %.3e; "
             "support components %ld (%ld kept the raw table, %ld proven unequal%s%s); quadrature loss / "
             "sum e "
@@ -40,11 +39,11 @@ namespace bolt::detail {
             "rest being R) to leaving states %.3e, lost %.3e; of the material loss: on a side with no "
             "patch %.3e, in no square %.3e (arrival weight); meetings of a state's line with its own plane "
             "(a rounding artefact, excluded): %ld\n%s",
-            name.c_str(), entries->in_count(), set.leaving_count(), tau.balance_sweeps, tau.balance_stop,
-            tau.balance_by_logarithms, double(tau.balance_residual_before), double(tau.balance_residual),
-            tau.balance_components, tau.balance_components_raw, tau.balance_components_unequal,
-            tau.balance_note.empty() ? "" : ": ", tau.balance_note.c_str(),
-            double(tau.quad_measure > 0 ? tau.quad_loss / tau.quad_measure : Real(0)), double(tau.quad_loss_worst),
+            name.c_str(), entries->in_count(), set.leaving_count(), tau.balance_rounds,
+            double(tau.balance_residual_before), double(tau.balance_residual), tau.balance_components,
+            tau.balance_components_raw, tau.balance_components_unequal, tau.balance_note.empty() ? "" : ": ",
+            tau.balance_note.c_str(), double(tau.quad_measure > 0 ? tau.quad_loss / tau.quad_measure : Real(0)),
+            double(tau.quad_loss_worst),
             double(tau.material_weight > 0 ? tau.material_excess / tau.material_weight : Real(0)),
             double(tau.material_weight > 0 ? tau.material_shortfall / tau.material_weight : Real(0)),
             double(tau.material_weight > 0 ? tau.material_loss / tau.material_weight : Real(0)),

@@ -88,6 +88,8 @@ Each of these is a refusal the code makes where it is met.
   one line a side a coarse texture is met at few places: the polished floor of `reading_room` reflects 2.3 % less
   and the ground of `arcade` 2.5 % less than with four lines a side. The law is linear in the base colour, so its two
   parts could be summed apart and the patch's own mean put in at the end, for twice the sums at every arrival; that is not built.
+- **Light lost where a cell's lines are few.** Most of the light that a cell's tables still lose after their balance (85 to
+  98 % of it in five scenes, 73 % in `blog_spheres`) is the lines' and not the balance's: only more lines bring it back.
 - **Under a coat.** The base's budgets under a clear coat are capped where the tables' interpolation passes the law's
   bound: the interpolation put the sum of the coat's lobe and the base's budgets above 1 by up to 4e-5 where the base
   albedo is 1 (a white metal under a full coat at a grazing arrival), so the base's budgets are scaled to the room the
@@ -222,7 +224,9 @@ The read takes one solution and makes a picture of it; what the solution does no
   In `reading_room` the memory is 4.8 GB whole, and 3 % more at 24 and 4 % more at 96.
 
   What is left is 12 points by patch, and in the picture 6 with Quill and 9 with Flight in the real colours at 24. The faces are
-  divided and the patches are not: a patch that lies partly in a wall still counts whole.
+  divided and the patches are not: a patch that lies partly in a wall still counts whole. Counting each patch by its open part, with
+  every wall of the scene known, would bring only about .6 points of 100 with Quill in the real colours (8 streams), and cuts know less
+  than that, so the patches are not divided.
 
 - **What the cuts do not find.** Counted by the winding number of the one-sided surfaces (over 1/2 is inside), the cuts mark 44 % of
   the area of Sponza's faces that lies in walls that are not closed (a raster of 32 squares a side). Another 44 % lies on parts that

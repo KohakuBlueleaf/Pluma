@@ -123,23 +123,14 @@ namespace bolt {
             // narrow density (lines), summed over the arrivals the law was asked at; their sum is the
             // law's mass at them.
             Real mass_branches = 0.0, mass_wide = 0.0, mass_narrow = 0.0;
-            // The balance of the tables (formula_tau.cpp): the sweeps, the largest relative
+            // The balance of the tables (tables/balance): the most rounds of a part, the largest relative
             // residual of a row sum against the element's exact measure before and after, the
-            // factors' range, and the elements with no line at all (no row to scale).
-            // `balance_stop`: why the sweeps ended, 0 every row within rounding of its exact measure,
-            // 1 settled (a sweep moved no factor by more than the solve's own stop: the rest is the
-            // residual, an element infeasible against the lines, `balance_residual`), 2 FLAT (the
-            // residual changed by no more than that stop while the sweeps doubled; the factors reached
-            // stand and the residual is reported), 3 NO SOLUTION (the scaling diverges: the residual is
-            // not below the one the sweeps began with, or a factor is not a finite positive number;
-            // the factors are all 1, the tables as the lines made them, and `balance_note` says why).
-            // `balance_unscaled_*` count the elements with a target and no line (no row: they take no
+            // factors' range over the edges, and the elements with no line at all (no row to scale):
+            // `balance_unscaled_*` count the elements with a target and no line (they take no
             // part); `balance_unmatched_mass` is the absolute sum of the active rows' distances from
             // their targets.
-            int balance_sweeps = 0, balance_stop = 0;
-            // The sweeps that were to be made on the elements' factors and that a row needed the logarithms for.
-            int balance_by_logarithms = 0;
-            // Why the cell has no solution (balance_stop 3), said once for the cell.
+            int balance_rounds = 0;
+            // Of the first part PROVEN to have no exact scaling, why; empty where there is none.
             std::string balance_note;
             // The measurement of the tables as they are handed out (FormulaCounts::report).
             std::string report;
@@ -169,10 +160,8 @@ namespace bolt {
             std::vector<Real> in_mixed;
             // The worst sum of a column of B_x and of B_z (largest channel).
             Real b_x_worst = 0.0, b_z_worst = 0.0;
-            // The components of the support graph the balance declared (no solution) and the elements
-            // in them: they keep the tables as the lines made them.
             // The components of the support graph, those that kept the raw table as their candidate
-            // (no sweep lowered their loss) and those PROVEN to have no exact scaling (no sink, no
+            // (no round lowered their loss) and those PROVEN to have no exact scaling (no sink, no
             // odd cycle, the targets of the two sides differ); the quadrature loss, in measure,
             // its total, the largest share of an element's measure and the measure it is of.
             long balance_components = 0, balance_components_raw = 0, balance_components_unequal = 0;
@@ -192,6 +181,9 @@ namespace bolt {
             long matter_ends = 0, open_ends = 0;
             Real matter_weight = 0.0, open_weight = 0.0, below_weight = 0.0;
         };
+
+        // How far the tables are balanced: as far as it pays, or only so far that it is seen whether the cell loses.
+        enum class Balanced { TO_THE_END, LOOK };
 
         // The lines of a cell's elements, each with the two ends of its gaps, so that some elements can have more of
         // them while the lines of the others stand and are only weighed again (docs/implementation/unified_cell.md 5.5
@@ -214,7 +206,7 @@ namespace bolt {
         private:
             friend Tau compute_tau(const UnifiedCell&, const Scene&, const PatchSet&, const std::vector<Piece>&,
                                    const CellEntries&, const FormulaCounts&, const LobeBudgetFn*, const EventAtFn*,
-                                   KeptLines*);
+                                   KeptLines*, Balanced);
             std::unique_ptr<Lines> lines_;
         };
 
@@ -223,7 +215,8 @@ namespace bolt {
         // lines there, a later one makes only those anew that were asked for.
         Tau compute_tau(const UnifiedCell& lines, const Scene& scene, const PatchSet& patches,
                         const std::vector<Piece>& pieces, const CellEntries& entries, const FormulaCounts& counts,
-                        const LobeBudgetFn* lobe = nullptr, const EventAtFn* at = nullptr, KeptLines* kept = nullptr);
+                        const LobeBudgetFn* lobe = nullptr, const EventAtFn* at = nullptr, KeptLines* kept = nullptr,
+                        Balanced balanced = Balanced::TO_THE_END);
 
     }  // namespace detail
 

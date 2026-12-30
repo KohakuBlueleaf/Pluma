@@ -204,8 +204,6 @@ namespace bolt::setup {
              "the kind's emitters are P x P cone pencils a piece (0: lines)"},
             {"breport", 'i', "0",
              "1: each formula cell prints the measurement of its tables (row sums, furnace, pair gap, refused part)"},
-            {"bsweeps", 'i', text_of(kind.lattice.balance_sweeps),
-             "the most sweeps of the formula kind's balance of its tables"},
             {"bloss", 'r', text_of_real(kind.lattice.loss_share),
              "a formula cell of which the balance refuses more than this share gives its worst elements more lines"},
             {"bmore", 'i', text_of(kind.lattice.loss_rounds),
@@ -392,11 +390,11 @@ namespace bolt::setup {
     // later writer adds to the table is a read key unless it is listed here).
     inline bool is_frame_key(const std::string& k) {
         static const char* const names[] = {
-            "out",     "tag",     "ref",    "cam",     "kind",    "skyd",    "lp",    "ld",          "lu",
-            "ep",      "sources", "handon", "deposit", "breport", "bsweeps", "bloss", "bmore",       "bfine",
-            "certify", "order",   "tent",   "n",       "K",       "hm",      "lamp",  "lampd",       "rounds",
-            "events",  "steps",   "stream", "eshare",  "edepth",  "ejoin",   "emax",  "arrangement", "share",
-            "batch",   "diag",    "cost",   "compare", "solve",   "tc",      "nk",    "cutside"};
+            "out",   "tag",     "ref",     "cam",     "kind",    "skyd",  "lp",          "ld",     "lu",
+            "ep",    "sources", "handon",  "deposit", "breport", "bloss", "bmore",       "bfine",  "certify",
+            "order", "tent",    "n",       "K",       "hm",      "lamp",  "lampd",       "rounds", "events",
+            "steps", "stream",  "eshare",  "edepth",  "ejoin",   "emax",  "arrangement", "share",  "batch",
+            "diag",  "cost",    "compare", "solve",   "tc",      "nk",    "cutside"};
         return std::find(std::begin(names), std::end(names), k) != std::end(names);
     }
 
@@ -544,7 +542,6 @@ namespace bolt::setup {
                                        {"lu", 1, 1000},
                                        {"ep", 0, 1000},
                                        {"breport", 0, 1},
-                                       {"bsweeps", 0, 1000000},
                                        {"bmore", 0, 8},
                                        {"bfine", 0, 100000},
                                        {"certify", 0, 1},

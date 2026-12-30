@@ -272,7 +272,6 @@ namespace {
         formula("formula: order", [](FormulaCounts& f) { f.order = 1; });
         formula("formula: tent", [](FormulaCounts& f) { f.direction_tent = false; });
         formula("formula: deposit", [](FormulaCounts& f) { f.deposit = FormulaCounts::Deposit::HIT; });
-        formula("formula: sweeps of the balance", [](FormulaCounts& f) { f.balance_sweeps += 1; });
         formula("formula: certificate", [](FormulaCounts& f) { f.certify = false; });
     }
 

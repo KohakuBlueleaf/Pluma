@@ -101,10 +101,6 @@ namespace bolt {
         // `breport`): by class of element the row sum over the measure, the geometric furnace, the
         // two directions' gap and the refused part.
         bool report = false;
-        // The most sweeps of the balance of the tables (the program's key `bsweeps`): the damped
-        // symmetric scaling of the edge weights, stopped earlier by the residual's decrease
-        // (formula_constants.hpp says what the default is and what it controls).
-        int balance_sweeps = formula_constants::BALANCE_SWEEPS_DEFAULT;
         // Above which share of its measure lost by the balance a cell gives more lines to the elements that lose the
         // most, and how often at the most: twice the places a side, then twice the directions, and so on (0: never).
         Real loss_share = formula_constants::LOSS_SHARE_DEFAULT;
@@ -168,27 +164,20 @@ namespace bolt {
         long moment_values = 0;
         // The response's mass by part (branches, wide density, narrow density).
         LedgerReal mass_branches = 0.0, mass_wide = 0.0, mass_narrow = 0.0;
-        // The balance of the tables: the most sweeps a cell took, the largest relative residual of
+        // The balance of the tables: the most rounds a part of a cell took, the largest relative residual of
         // a row against its exact measure before and after, the factors' range and the elements with
         // no line (entries, patch states).
-        int balance_sweeps = 0;
+        int balance_rounds = 0;
         LedgerReal balance_weighted = 0.0;
         LedgerReal balance_before = 0.0, balance_after = 0.0, balance_min = 1.0, balance_max = 1.0;
         long balance_unscaled_entries = 0, balance_unscaled_states = 0;
-        // The mass the rows of the kept candidates do not match (absolute, summed over the cells) and
-        // the cells whose sweeps did not decrease the residual (the candidates of least loss stand).
+        // The mass the rows of the kept candidates do not match (absolute, summed over the cells).
         LedgerReal balance_unmatched = 0.0;
         // The seconds of the cells' AFTER-solve `arrival` callback (the slopes of the patches, the correction's
         // arrivals): the sum over the cells and the longest of one cell, and how many ran. The back end times a stage,
         // not a cell's callback inside it: a callback that does not return looks like the solve that does not.
         Real arrival_seconds = 0.0, arrival_worst_seconds = 0.0;
         long arrival_callbacks = 0;
-        long balance_no_solution = 0;
-        // The cells by the reason their balance's sweeps ended (formula_tau.hpp, `balance_stop`):
-        // within rounding, settled (a sweep moved no factor by more than the solve's own stop: the
-        // rest is the residual), flat (the residual no longer changes while the sweeps double); the
-        // cells whose residual did not decrease are `balance_no_solution`.
-        long balance_rounded = 0, balance_settled = 0, balance_flat = 0, balance_limit = 0;
         // THE QUADRATURE LOSS the tables hand out beside the sink (formula_tau.hpp): the refused
         // part of the two directions' estimates, summed in measure over the cells, the measure the
         // elements have, the largest share of one element's measure, and the components of the

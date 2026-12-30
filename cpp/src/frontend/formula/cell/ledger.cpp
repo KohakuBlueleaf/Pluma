@@ -31,7 +31,7 @@ namespace bolt::detail {
         l.ex_values += made->ex;
         l.ez_values += made->ez;
         l.stored_values += made->stored;
-        l.balance_sweeps = std::max(l.balance_sweeps, tau.balance_sweeps);
+        l.balance_rounds = std::max(l.balance_rounds, tau.balance_rounds);
         l.balance_weighted = std::max<LedgerReal>(l.balance_weighted, tau.balance_residual_weighted);
         l.balance_before = std::max<LedgerReal>(l.balance_before, tau.balance_residual_before);
         l.material_weight += tau.material_weight;
@@ -56,11 +56,6 @@ namespace bolt::detail {
         l.balance_unscaled_entries += tau.balance_unscaled_entries;
         l.balance_unscaled_states += tau.balance_unscaled_states;
         l.balance_unmatched += tau.balance_unmatched_mass;
-        l.balance_no_solution += tau.balance_stop == 3 ? 1 : 0;
-        l.balance_rounded += tau.balance_stop == 0 ? 1 : 0;
-        l.balance_settled += tau.balance_stop == 1 ? 1 : 0;
-        l.balance_flat += tau.balance_stop == 2 ? 1 : 0;
-        l.balance_limit += tau.balance_stop == 4 ? 1 : 0;
         l.unreached_states += tau.unreached_states;
         l.dropped_slivers += set.dropped_slivers();
         l.mass_branches += tau.mass_branches;
