@@ -39,6 +39,9 @@ namespace bolt::detail::tables {
         std::string report() const;
 
         const SlotGraph& graph() const { return graph_; }
+        // The parts by their elements, and the rounds that each took.
+        const std::vector<std::vector<int>>& parts() const { return parts_; }
+        const std::vector<int>& rounds() const { return rounds_; }
 
     private:
         void take_logarithms();
@@ -86,6 +89,7 @@ namespace bolt::detail::tables {
         // The elements the hand-out acts on: a target and a row (a line at all).
         std::vector<char> active_;
         std::vector<std::vector<int>> parts_;
+        std::vector<int> rounds_;
     };
 
 }  // namespace bolt::detail::tables

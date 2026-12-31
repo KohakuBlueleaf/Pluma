@@ -5,9 +5,11 @@
 #include <algorithm>
 #include <chrono>
 #include <future>
+#include <iterator>
 #include <memory>
 
 #include "../in_parallel.hpp"
+#include "lamps/met_lamps.hpp"
 
 namespace bolt::gaze {
 
@@ -83,6 +85,84 @@ namespace bolt::gaze {
             }
         }
 
+        // The part of the region whose pieces `takes` names, by cell; its relations and blocks are lent by the whole
+        // one until `give_back`.
+        template <class Takes> long take_part(World& world, Region* whole, const Takes& takes, Region* part) {
+            part->joined = whole->joined;  // which cells bring what they let through
+            part->first_of_group.swap(whole->first_of_group);
+            part->cuts.swap(whole->cuts);
+            long pieces = 0;
+            for (const int cell : whole->cells) {
+                const std::vector<int>& of_cell = takes(cell);
+                if (of_cell.empty()) {
+                    continue;
+                }
+                const Asset& asset = world.asset(cell);
+                pieces += static_cast<long>(of_cell.size());
+                part->cells.push_back(cell);
+                CellDemand& demand = part->demand.emplace(cell, no_demand(asset)).first->second;
+                const std::vector<Colour>& all = whole->demand.at(cell).in;
+                for (const int p : of_cell) {
+                    const Face face{cell, asset.entries.pieces[static_cast<std::size_t>(p)].face};
+                    if (whole->asked.count(face) > 0) {
+                        part->asked.insert(face);
+                    }
+                    const EntryGroup& group = asset.entries.in_group[static_cast<std::size_t>(p)];
+                    for (int i = group.first; i < group.first + group.count; ++i) {
+                        demand.in[static_cast<std::size_t>(i)] = all[static_cast<std::size_t>(i)];
+                        part->relations.insert(whole->relations.extract(part->row_of({cell, i})));
+                    }
+                }
+            }
+            return pieces;
+        }
+
+        void give_back(Region* part, Region* whole) {
+            whole->relations.merge(part->relations);
+            whole->first_of_group.swap(part->first_of_group);
+            whole->cuts.swap(part->cuts);
+        }
+
+        // The pieces of a cell that `lay_changed` does not lay anew.
+        std::vector<int> other_pieces(const Asset& asset, const std::vector<int>& changed) {
+            std::vector<int> others;
+            for (int p = 0; p < static_cast<int>(asset.entries.pieces.size()); ++p) {
+                if (!std::binary_search(changed.begin(), changed.end(), p)) {
+                    others.push_back(p);
+                }
+            }
+            return others;
+        }
+
+        // Of `met` the lamps that `sources` did not know of: the light of these for all pieces but the changed, which
+        // have been laid with them.
+        void lay_late(World& world, Region* region, const std::map<int, std::vector<int>>& changed,
+                      const std::set<int>& met, const GazeCounts& counts, Sources* sources) {
+            std::set<int> late;
+            std::set_difference(met.begin(), met.end(), sources->met.begin(), sources->met.end(),
+                                std::inserter(late, late.end()));
+            if (late.empty()) {
+                return;
+            }
+            std::map<int, std::vector<int>> others;
+            for (const int cell : region->cells) {
+                if (region->demand.count(cell) > 0) {
+                    others[cell] = other_pieces(world.asset(cell), changed.at(cell));
+                }
+            }
+            const std::vector<int> none;
+            Region rest;
+            take_part(
+                world, region,
+                [&](int cell) -> const std::vector<int>& {
+                    const auto found = others.find(cell);
+                    return found == others.end() ? none : found->second;
+                },
+                &rest);
+            add_late(world, rest, counts, late, sources);
+            give_back(&rest, region);
+        }
+
     }  // namespace
 
     long lay_changed(World& world, const Region& before, Region* region, const GazeCounts& counts, Sources* sources) {
@@ -93,58 +173,41 @@ namespace bolt::gaze {
                 changed[k] = changed_pieces(world.asset(cell), cell, before, *region);
             }
         });
-        // A region of these pieces alone; its relations are lent by the whole one.
-        Region part;
-        part.joined = region->joined;  // which cells bring what they let through
-        part.first_of_group.swap(region->first_of_group);
-        part.cuts.swap(region->cuts);
-        long pieces = 0;
+        std::map<int, std::vector<int>> of_cell;
         for (std::size_t k = 0; k < changed.size(); ++k) {
-            if (changed[k].empty()) {
-                continue;
-            }
-            const int cell = region->cells[k];
-            const Asset& asset = world.asset(cell);
-            pieces += static_cast<long>(changed[k].size());
-            part.cells.push_back(cell);
-            CellDemand& demand = part.demand.emplace(cell, no_demand(asset)).first->second;
-            const std::vector<Colour>& whole = region->demand.at(cell).in;
-            for (const int p : changed[k]) {
-                const Face face{cell, asset.entries.pieces[static_cast<std::size_t>(p)].face};
-                if (region->asked.count(face) > 0) {
-                    part.asked.insert(face);
-                }
-                const EntryGroup& group = asset.entries.in_group[static_cast<std::size_t>(p)];
-                for (int i = group.first; i < group.first + group.count; ++i) {
-                    demand.in[static_cast<std::size_t>(i)] = whole[static_cast<std::size_t>(i)];
-                    part.relations.insert(region->relations.extract(part.row_of({cell, i})));
-                }
-            }
+            of_cell[region->cells[k]] = std::move(changed[k]);
         }
+        // What the whole region has met now; it is known to the pieces laid anew, which may be near more.
+        Sources so_far;
+        so_far.lamps.line_worth = sources->lamps.line_worth;
+        so_far.met = met_lamps(world.source_index(), *region, {});
+        so_far.met.insert(sources->met.begin(), sources->met.end());
+        Region part;
+        const long pieces =
+            take_part(world, region, [&](int cell) -> const std::vector<int>& { return of_cell.at(cell); }, &part);
+        Sources anew;
+        if (pieces > 0) {
+            anew = entry_sources(world, part, counts, &so_far);
+            sources->lamps.line_worth = anew.lamps.line_worth;
+        }
+        give_back(&part, region);
+        lay_late(world, region, of_cell, pieces > 0 ? anew.met : so_far.met, counts, sources);
         if (pieces == 0) {
-            part.first_of_group.swap(region->first_of_group);
-            part.cuts.swap(region->cuts);
             return 0;
         }
-        const Sources anew = entry_sources(world, part, counts, sources->lamps.line_worth);
-        region->relations.merge(part.relations);
-        region->first_of_group.swap(part.first_of_group);
-        region->cuts.swap(part.cuts);
-        for (std::size_t k = 0; k < changed.size(); ++k) {
-            if (changed[k].empty()) {
+        for (const auto& [cell, of] : of_cell) {
+            if (of.empty()) {
                 continue;
             }
-            const int cell = region->cells[k];
             const Asset& asset = world.asset(cell);
-            replace(asset, cell, changed[k], anew.laid, &sources->laid);
+            replace(asset, cell, of, anew.laid, &sources->laid);
             for (std::size_t h = 0; counts.history && h < SOLVED; ++h) {
-                replace(asset, cell, changed[k], anew.apart[h], &sources->apart[h]);
+                replace(asset, cell, of, anew.apart[h], &sources->apart[h]);
             }
         }
         sources->taken.insert(anew.taken.begin(), anew.taken.end());
         sources->by_lines.insert(anew.by_lines.begin(), anew.by_lines.end());
         sources->connections += anew.connections;
-        sources->lamps.line_worth = anew.lamps.line_worth;
         sources->lamps.add(anew.lamps);
         sources->looks.add(anew.looks);
         return pieces;
@@ -167,7 +230,7 @@ namespace bolt::gaze {
             beside = world.beside();
             laid = std::async(threads > 1 ? std::launch::async : std::launch::deferred, [&, threads] {
                 omp_set_num_threads(threads);  // a thread of its own begins with the program's count
-                return entry_sources(*beside, before, counts, 0);
+                return entry_sources(*beside, before, counts, nullptr);
             });
         });
         lit.region_seconds = seconds(start);
@@ -182,13 +245,13 @@ namespace bolt::gaze {
             if (lit.region.opened_since) {
                 // They were laid in a world that stands no more.
                 lit.begun_at = -1;
-                lit.sources = entry_sources(world, lit.region, counts, 0);
+                lit.sources = entry_sources(world, lit.region, counts, nullptr);
             } else {
                 world.take(*beside);
                 lit.pieces_anew = lay_changed(world, before, &lit.region, counts, &lit.sources);
             }
         } else {
-            lit.sources = entry_sources(world, lit.region, counts, 0);
+            lit.sources = entry_sources(world, lit.region, counts, nullptr);
         }
         add_lines(world, lit.region, counts, &lit.sources);
         lit.sources_seconds = seconds(ended);

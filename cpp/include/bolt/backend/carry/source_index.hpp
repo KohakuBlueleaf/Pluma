@@ -62,6 +62,13 @@ namespace bolt {
             const Emitters& e = lamps_.nodes[static_cast<std::size_t>(id)];
             return {e.lo, e.hi, e.left, e.right, e.source.cell, e.lamps, e.lamp_power};
         }
+        // The branch that a source with extent is (-1: the cell is none), and the one a branch hangs from (-1: the
+        // root).
+        int branch_of(int cell) const {
+            const auto found = node_of_.find(cell);
+            return found == node_of_.end() ? -1 : found->second;
+        }
+        int branch_above(int id) const { return lamps_.parent[static_cast<std::size_t>(id)]; }
         Real bound_of_branch(int id, Vec3 x, Real reach, Vec3 n) const {
             return bound(lamps_.nodes[static_cast<std::size_t>(id)], x, reach, n);
         }

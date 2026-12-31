@@ -6,8 +6,8 @@
 
 namespace bolt::gaze {
 
-    // `line_worth` as `connect` has it.
+    // `met`, `line_worth` as `connect` has them.
     Connections connect_lamps(World& world, const Region& region, const std::vector<StartFace>& faces,
-                              const GazeCounts& counts, Real line_worth);
+                              const std::set<int>& met, const GazeCounts& counts, Real line_worth);
 
 }  // namespace bolt::gaze

@@ -19,6 +19,8 @@ namespace bolt::detail::tables {
         const LobeBudgetFn* lobe;
         const EventAtFn* at;
         const CellGeometry& geometry = lines.geometry;
+        // Whether the lines note what they found for FormulaTables.
+        bool noting = counts.tables != nullptr && counts.tables->wanted;
         int K = lines.geometry.K, nin = entries.in_count(), nA = patches.arriving_count(), nL = patches.leaving_count();
 
         // The elements: the in-entries, then the leaving states.

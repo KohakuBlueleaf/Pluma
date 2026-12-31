@@ -275,10 +275,19 @@ namespace bolt::gaze {
             apply_broad(asset->broad, nullptr, asset->emitted_again, &asset->emitted_apart[SCATTERED], nullptr);
         }
 
+        void keep_laid(const Sets& first, const Sets& met, Asset* asset) {
+            if (asset->parts) {
+                asset->parts->laid_out = asset->emitted_out;
+                asset->parts->laid = first;
+                asset->parts->laid_again = met;
+            }
+        }
+
         // The same of a lamp by its own lines: all of it is what its cell scattered of them.
         void scatter_own_lines(const UnifiedCell& cell, int number, const FieldBuildCounts& builder, Asset* asset) {
             Sets first = zero_sets(asset->broad);
             follow_own_lines(cell, builder, asset, &first);
+            keep_laid(first, zero_sets(asset->broad), asset);
             sum_rings(asset->rings, &first);
             asset->emitted_private =
                 settled(asset->broad, asset->rings, std::move(first), number, "what its own lines laid");
@@ -346,6 +355,7 @@ namespace bolt::gaze {
                 }
             };
             each([&](std::size_t s, std::size_t k) { own[s][k] = own[s][k] - met[s][k]; });
+            keep_laid(first, met, asset);
             asset->emitted_apart[DIRECT] = asset->emitted_out;
             asset->emitted_again = again_in_rings(asset->rings, own);
             sum_rings(asset->rings, &first);
@@ -422,6 +432,12 @@ namespace bolt::gaze {
         asset->rays = asset->bound.rays;
         const std::size_t own = asset->broad.blocks.size();
         const std::vector<Real> leaving = add_turned(cell.geometry, builder, asset.get());
+        if (builder.keep_parts) {
+            asset->parts = std::make_shared<AssetParts>();
+            asset->parts->turned.assign(asset->broad.blocks.begin() + static_cast<std::ptrdiff_t>(own),
+                                        asset->broad.blocks.end());
+            asset->parts->leaving = leaving;
+        }
         const Shut shut = shut_in(&asset->broad, LEAST_WAY_OUT);
         std::vector<Block> turned(asset->broad.blocks.begin() + static_cast<std::ptrdiff_t>(own),
                                   asset->broad.blocks.end());

@@ -218,7 +218,7 @@ namespace {
             entries += s.entries(c).in_count();
         }
         const long rows = static_cast<long>(r.relations.size());
-        Sources sources = entry_sources(*s.world, r, g, 0);
+        Sources sources = entry_sources(*s.world, r, g, nullptr);
         for (int c = 0; c < s.count(); ++c) {
             const Asset& a = s.world->asset(c);
             std::vector<Colour>& out = sources.laid[c].out;
@@ -763,7 +763,7 @@ namespace {
                 if (level >= 0) {
                     s.ask(&r, {0, PLUS_Y}, level, g);
                 }
-                const std::vector<Colour> in = entry_sources(*s.world, r, g, 0).laid.at(0).in;
+                const std::vector<Colour> in = entry_sources(*s.world, r, g, nullptr).laid.at(0).in;
                 Real flux = 0;
                 for (const int i : s.world->asset(0).face_in[PLUS_Y]) {
                     const auto n = static_cast<std::size_t>(i);

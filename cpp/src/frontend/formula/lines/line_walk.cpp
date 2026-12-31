@@ -36,6 +36,9 @@ namespace bolt::detail::tables {
         const Real sum = q_origin + elements_.density(from) + elements_.density(to);
         c.gap = static_cast<int>(c.gaps.size());
         c.gaps.push_back({q_origin, from, to, sum});
+        if (cell_.noting) {
+            c.line_of_gap.push_back(c.lines - 1);
+        }
         return 1.0 / sum;
     }
 

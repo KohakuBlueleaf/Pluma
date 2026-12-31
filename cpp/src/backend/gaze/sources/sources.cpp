@@ -10,6 +10,7 @@
 #include "../demand/entry_groups.hpp"
 #include "../demand/operator_levels.hpp"
 #include "../in_parallel.hpp"
+#include "lamps/met_lamps.hpp"
 #include "lines/narrow_lines.hpp"
 #include "points/near_lamps.hpp"
 
@@ -201,18 +202,19 @@ namespace bolt::gaze {
                 return levels;
             }
 
-            void connected(const NearLamps& lamps, const GazeCounts& counts, Real line_worth) {
-                const Connections found = connect(world_, region_, lamps, counts, line_worth);
-                for (const Connections::Laid& laid : found.laid) {
-                    Apart sky{};
-                    sky[DIRECT] = laid.sky;
-                    lay(laid.in, laid.flux, laid.sky);
-                    lay_apart(laid.in, laid.apart, sky);
+            void connected(const NearLamps& lamps, const GazeCounts& counts, const Sources* so_far) {
+                out_.met = met_lamps(world_.source_index(), region_, lamps.faces());
+                if (so_far != nullptr) {
+                    out_.met.insert(so_far->met.begin(), so_far->met.end());
                 }
-                out_.connections += found.tested;
-                out_.lamps = found.lamps;
-                out_.taken.insert(found.taken.begin(), found.taken.end());
-                out_.by_lines.insert(found.by_lines.begin(), found.by_lines.end());
+                const Real worth = so_far != nullptr ? so_far->lamps.line_worth : Real(0);
+                lay_all(connect(world_, region_, lamps, out_.met, counts, worth));
+            }
+
+            void late(const NearLamps& lamps, const GazeCounts& counts, const std::set<int>& met) {
+                lay_all(connect_late(world_, region_, lamps, met, counts, out_.lamps.line_worth));
+                out_.met.insert(met.begin(), met.end());
+                out_.met_late += static_cast<long>(met.size());
             }
 
             void narrow(const GazeCounts& counts) {
@@ -320,6 +322,20 @@ namespace bolt::gaze {
             Sources take_all() { return std::move(out_); }
 
         private:
+            void lay_all(const Connections& found) {
+                for (const Connections::Laid& laid : found.laid) {
+                    Apart sky{};
+                    sky[DIRECT] = laid.sky;
+                    lay(laid.in, laid.flux, laid.sky);
+                    lay_apart(laid.in, laid.apart, sky);
+                }
+                out_.connections += found.tested;
+                out_.lamps.line_worth = found.lamps.line_worth;
+                out_.lamps.add(found.lamps);
+                out_.taken.insert(found.taken.begin(), found.taken.end());
+                out_.by_lines.insert(found.by_lines.begin(), found.by_lines.end());
+            }
+
             // The cells of the world that a line may meet, and of those in the solve the places of their entries.
             class MetCells {
             public:
@@ -645,18 +661,25 @@ namespace bolt::gaze {
     }  // namespace
 
     Sources find_sources(World& world, const Region& region, const GazeCounts& counts) {
-        Sources sources = entry_sources(world, region, counts, 0);
+        Sources sources = entry_sources(world, region, counts, nullptr);
         add_lines(world, region, counts, &sources);
         return sources;
     }
 
-    Sources entry_sources(World& world, const Region& region, const GazeCounts& counts, Real line_worth) {
+    Sources entry_sources(World& world, const Region& region, const GazeCounts& counts, const Sources* so_far) {
         Laying laying(world, region, counts, {});
         const NearLamps lamps(world, region, counts);
         laying.seen(lamps);
         laying.looked_at(lamps, counts);
-        laying.connected(lamps, counts, line_worth);
+        laying.connected(lamps, counts, so_far);
         return laying.take_all();
+    }
+
+    void add_late(World& world, const Region& region, const GazeCounts& counts, const std::set<int>& late,
+                  Sources* sources) {
+        Laying laying(world, region, counts, std::move(*sources));
+        laying.late(NearLamps(world, region, counts), counts, late);
+        *sources = laying.take_all();
     }
 
     void add_lines(World& world, const Region& region, const GazeCounts& counts, Sources* sources) {

@@ -205,10 +205,17 @@ namespace {
         GazeCounts g = counts();
         g.history = true;
         g.source_price = 0.01;
+        // No look and no line comes to the plate's region here, and it is not near: it is given as met.
+        Sources known;
+        known.met = {LAMP};
+        long others = 0;
         Real sum = 0, squares = 0;
         for (int k = 1; k <= RUNS; ++k) {
             g.stream = static_cast<std::uint64_t>(k);
-            const Sources s = find_sources(world, wanted, g);
+            const long unmet = static_cast<long>(entry_sources(world, wanted, g, nullptr).met.size());
+            Sources s = entry_sources(world, wanted, g, &known);
+            add_lines(world, wanted, g, &s);
+            others += unmet;
             Real all = 0;
             const auto at = s.apart[SCATTERED].find(FLOOR);
             for (std::size_t i = 0; at != s.apart[SCATTERED].end() && i < at->second.in.size(); ++i) {
@@ -245,7 +252,7 @@ namespace {
         // (An entry of the lamp's cell is a mean over a bin and a direction square.)
         constexpr Real ENTRY = 0.1;
         const Real allowed = STANDARD_ERRORS * error + ENTRY * expected;
-        const bool good = std::abs(mean - expected) <= allowed && world.asset(LAMP).emits_by_lines;
+        const bool good = std::abs(mean - expected) <= allowed && others == 0 && world.asset(LAMP).emits_by_lines;
         std::printf("%-58s glow %.6f  expected %.6f  allowed %.1e%s\n", "a white sheet upright beside the plate", double(mean),
                     double(expected), double(allowed), good ? "" : "  FAILED");
         return good ? 0 : 1;

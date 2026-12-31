@@ -51,7 +51,14 @@ namespace bolt::detail::tables {
         // one of those the matrix is the mean over: its weight would stay in the denominator and the column
         // would lose that light with no entry in the ledger): it is added when the answer is known, never added
         // and taken out again (the net of the two is rounding, relative to the magnitudes that were added).
-        const auto book = [&]() { c.booked.push_back({arrival.state, arrival.w, arrival.from_entry, c.gap}); };
+        const auto book = [&]() {
+            c.booked.push_back({arrival.state, arrival.w, arrival.from_entry, c.gap});
+            if (cell_.noting) {
+                c.noted.push_back({arrival.piece, arrival.side, arrival.patch,
+                                   arrival.entering ? -1 : arrival.start_piece, arrival.point, arrival.travel,
+                                   length(arrival.point - arrival.other)});
+            }
+        };
         const Patch& P = cell_.patches.patch(arrival.patch);
         if (P.uniform) {
             book();

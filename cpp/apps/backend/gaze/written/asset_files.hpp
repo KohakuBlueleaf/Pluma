@@ -110,6 +110,101 @@ namespace bolt::written {
         std::vector<std::pair<int, Colour>> field, laid;
     };
 
+    // By receiver of the asset the items of these blocks.
+    inline std::vector<std::vector<std::pair<int, Colour>>> rows_of(const std::vector<Block>& blocks,
+                                                                    const Numbering& numbering, int outs) {
+        std::vector<std::vector<std::pair<int, Colour>>> rows(
+            static_cast<std::size_t>(numbering.in() + numbering.hidden() + outs));
+        for (const Block& block : blocks) {
+            const SparseBlock s = triplets_of(block);
+            for (std::size_t k = 0; k < s.vals.size(); ++k) {
+                rows[static_cast<std::size_t>(numbering.of(block.to, s.rows[k]))].push_back(
+                    {numbering.of(block.from, s.cols[k]), s.vals[k]});
+            }
+        }
+        return rows;
+    }
+
+    // What the assets are put together from beside the cells' own parts (AssetParts), their own light and their rings.
+    struct PartRows {
+        ByReceiver turned;
+        Reals leaving{1}, laid{6}, laid_out{3}, light{6}, light_out{9}, ring_sum{1};
+        Ints by_lines{1}, ring{4}, ring_unknown{1}, neighbour_first{1}, neighbour{1};
+        Reals neighbour_length{1};
+        void add(const gaze::Asset& a, int number, const Numbering& numbering) {
+            const int outs = a.entries.out_count();
+            auto rows = rows_of(a.parts->turned, numbering, outs);
+            turned.add_rows(rows);
+            by_lines.add(a.emits_by_lines ? 1 : 0);
+            for (const Real v : a.parts->leaving) {
+                leaving.add(v);
+            }
+            add_two(a.parts->laid, a.parts->laid_again, numbering.hidden(), &laid);
+            add_two(a.emitted_private, a.emitted_again, numbering.hidden(), &light);
+            const auto at = [](const std::vector<Colour>& of, int o) {
+                return of.empty() ? Colour{} : of[static_cast<std::size_t>(o)];
+            };
+            for (int o = 0; o < outs; ++o) {
+                laid_out.add(at(a.parts->laid_out, o));
+                for (const std::vector<Colour>& apart : a.emitted_apart) {
+                    light_out.add(at(apart, o));
+                }
+            }
+            for (const gaze::Ring& r : a.rings) {
+                for (const int v :
+                     {number, r.channel, static_cast<int>(ring_unknown.count()), static_cast<int>(ring_sum.count())}) {
+                    ring.add(v);
+                }
+                for (const int k : r.unknowns) {
+                    ring_unknown.add(numbering.of({SetKind::PRIVATE, r.set}, k));
+                }
+                for (const Real v : r.sums) {
+                    ring_sum.add(v);
+                }
+            }
+            for (const std::vector<EntryNeighbour>& of_piece : a.entries.neighbours) {
+                neighbour_first.add(static_cast<int>(neighbour.count()));
+                for (const EntryNeighbour& n : of_piece) {
+                    neighbour.add(n.piece);
+                    neighbour_length.add(n.length);
+                }
+            }
+        }
+        void write(const std::string& folder) {
+            const std::string at = folder + "/asset.";
+            turned.write(at + "turned");
+            leaving.write(at + "turned_leaving.npy");
+            by_lines.write(at + "laid_by_lines.npy");
+            laid.write(at + "laid.npy");
+            laid_out.write(at + "laid_out.npy");
+            light.write(at + "light.npy");
+            light_out.write(at + "light_out.npy");
+            for (const int v : {-1, 0, static_cast<int>(ring_unknown.count()), static_cast<int>(ring_sum.count())}) {
+                ring.add(v);
+            }
+            ring.write(at + "ring.npy");
+            ring_unknown.write(at + "ring_unknown.npy");
+            ring_sum.write(at + "ring_sum.npy");
+            neighbour_first.add(static_cast<int>(neighbour.count()));
+            neighbour_first.write(at + "face_neighbour_first.npy");
+            neighbour.write(at + "face_neighbour.npy");
+            neighbour_length.write(at + "face_neighbour_length.npy");
+        }
+
+    private:
+        static void add_two(const std::vector<std::vector<Colour>>& a, const std::vector<std::vector<Colour>>& b,
+                            int count, Reals* to) {
+            const std::size_t before = to->count();
+            for (std::size_t s = 0; s < a.size(); ++s) {
+                for (std::size_t k = 0; k < a[s].size(); ++k) {
+                    to->add(a[s][k]);
+                    to->add(b[s][k]);
+                }
+            }
+            to->items.resize((before + static_cast<std::size_t>(count)) * to->width);
+        }
+    };
+
     // The assets of the cells the world was asked for: `asset.*`; by cell the number of its asset (-1: none).
     inline void write_assets(const std::string& folder, gaze::World& world, std::size_t regions) {
         const std::string at = folder + "/asset.";
@@ -119,6 +214,7 @@ namespace bolt::written {
         Reals place_reals(14), triangle(9), private_measure(3), in_measure(1), out(9);
         ByReceiver matrix, through, field, laid;
         PieceRows pieces;
+        PartRows parts;
         for (const int c : world.held()) {
             if (static_cast<std::size_t>(c) >= regions) {
                 continue;
@@ -137,16 +233,9 @@ namespace bolt::written {
                 asset.add(v);
             }
             pieces.add(a.entries);
-            std::vector<std::vector<std::pair<int, Colour>>> rows(
-                static_cast<std::size_t>(numbering.in() + numbering.hidden() + outs));
-            for (const Block& block : a.broad.blocks) {
-                const SparseBlock s = triplets_of(block);
-                for (std::size_t k = 0; k < s.vals.size(); ++k) {
-                    rows[static_cast<std::size_t>(numbering.of(block.to, s.rows[k]))].push_back(
-                        {numbering.of(block.from, s.cols[k]), s.vals[k]});
-                }
-            }
+            auto rows = rows_of(a.broad.blocks, numbering, outs);
             matrix.add_rows(rows);
+            parts.add(a, found->second, numbering);
             std::vector<std::vector<std::pair<int, Colour>>> passes(static_cast<std::size_t>(outs));
             for (std::size_t k = 0; k < a.through.vals.size(); ++k) {
                 passes[static_cast<std::size_t>(a.through.rows[k])].push_back({a.through.cols[k], a.through.vals[k]});
@@ -221,6 +310,7 @@ namespace bolt::written {
         cell.write(at + "of_cell.npy");
         asset.write(at + "header.npy");
         pieces.write(folder + "/asset.face");
+        parts.write(folder);
         matrix.write(at + "operator");
         through.write(at + "through");
         field.write(at + "arrival_field");

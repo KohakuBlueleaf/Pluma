@@ -37,6 +37,7 @@
 #pragma once
 
 #include "bolt/frontend/formula/formula_constants.hpp"
+#include "bolt/frontend/formula/formula_tables.hpp"
 #include "bolt/frontend/common/event_place.hpp"
 #include "bolt/frontend/common/lobe_kernel.hpp"
 #include "bolt/frontend/common/whole_line.hpp"
@@ -113,6 +114,8 @@ namespace bolt {
         // key `certify`): 1 sets the flag and the callback where the cell is made with an `EventPlaceFn`, 0 leaves
         // both unset, the cell as it was.
         bool certify = true;
+        // Where the cell leaves what its tables are made of (null: nobody asks).
+        std::shared_ptr<FormulaTables> tables = nullptr;
     };
 
     // Why the formula kind does not take this region's content ("" when it does): only a

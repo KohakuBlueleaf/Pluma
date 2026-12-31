@@ -190,7 +190,11 @@ The read takes one solution and makes a picture of it; what the solution does no
   .16 in place of .20 to .24. But in rooms where the light changes strongly within a node the picture gets worse
   (`reading_room` 1.6 levels in place of 1.2, `workshop` 1.5 in place of 1.3), and the error scatters twice as much from
   draw to draw.
-- **A bright thing that is small and no lamp.** Every piece has lines to every lamp, and to nothing else: what a face gets from
+- **A lamp that nothing met.** The solve takes the lamps that the looks and lines of its region came to or that are near a piece
+  (`gaze.md` 7); any other gives no light in a frame that misses it. In a district that is .001 % of what the lamps' lines bring, in one 8
+  times as large .021 % and at most .034 %. It would be more where a lamp lies behind a hole that is much smaller than the looks tell apart
+  and is strong enough to matter there.
+- **A bright thing that is small and no lamp.** Every piece has lines to every lamp met, and to nothing else: what a face gets from
   another lit surface comes by the lines of its looks, which go by direction and know nothing of what is bright. What these lines of one
   frame miss beside the lamps is .02 to .24 % of the light in five scenes (Sponza in the sun and by lanterns, the reading room, the
   arcade, a hall), under 1 % of the variance of a face's light. It would be as bad as it was with a small lamp where a surface is both small as seen from the face and far

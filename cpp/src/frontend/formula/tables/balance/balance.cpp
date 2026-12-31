@@ -208,6 +208,7 @@ namespace bolt::detail::tables {
         for (std::size_t p = 0; p < made.size(); ++p) {
             const bool unequal = made[p].apart > numerics().solve_stop;
             tau_.balance_rounds = std::max(tau_.balance_rounds, made[p].rounds);
+            rounds_.push_back(made[p].rounds);
             tau_.balance_factor_min = std::min(tau_.balance_factor_min, made[p].factor_min);
             tau_.balance_factor_max = std::max(tau_.balance_factor_max, made[p].factor_max);
             tau_.balance_components_raw += made[p].given ? 1 : 0;

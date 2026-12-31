@@ -207,7 +207,8 @@ namespace bolt::gaze {
     AssetKey asset_key(const UnifiedCell& cell, const CellEntries& entries, const FieldBuildCounts& counts) {
         Parts of;
         of.word(cell.declaration.form != 0 ? cell.declaration.form : cell.declaration.content);
-        const auto& [l_p, l_d, max_events, stream, share, hand_on, further_lines, private_places] = counts;
+        const auto& [l_p, l_d, max_events, stream, share, hand_on, further_lines, private_places, keep_parts] = counts;
+        static_cast<void>(keep_parts);  // what is kept beside it changes no asset
         for (const int i : {l_p, l_d, max_events, further_lines, private_places ? 1 : 0, static_cast<int>(share),
                             static_cast<int>(hand_on), cell.geometry.K, cell.callbacks.express ? 1 : 0,
                             cell.callbacks.express_source ? 1 : 0, static_cast<int>(cell.declaration.gives)}) {

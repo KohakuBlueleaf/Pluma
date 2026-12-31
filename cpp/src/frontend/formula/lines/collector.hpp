@@ -42,6 +42,12 @@ namespace bolt::detail::tables {
         bool from_entry = false;
         int gap = -1;
     };
+    // Where an arrival was, for FormulaTables.
+    struct Noted {
+        int piece = 0, side = 1, patch = 0, left = -1;
+        Vec3 point{}, travel{};
+        Real length = 0.0;
+    };
     struct Weighed {
         enum class Into { RAYS, LAW_X, LAW } into = Into::RAYS;
         int state = 0;
@@ -65,6 +71,9 @@ namespace bolt::detail::tables {
         // Of an element, until it is taken: its arrivals the law answers, the weights of its response's lines,
         // and the rounding allowance of each response.
         std::vector<Booked> booked;
+        // Where the tables' making is noted: by gap the number of its line, by booked arrival its place.
+        std::vector<long> line_of_gap;
+        std::vector<Noted> noted;
         std::vector<Weighed> weighed;
         std::vector<std::pair<int, Real>> allowances;
         std::vector<Real> arrived, arrived_x, arrived_z;

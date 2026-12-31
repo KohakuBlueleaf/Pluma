@@ -1,13 +1,13 @@
-// Which lines a piece of a face has to the lamps (docs/gaze.md 7, COVER): every lamp is covered once, one worth more
-// than the price by lines of its own, the weak ones of a branch of the index together by one.
+// Which lines a piece of a face has to the lamps met (docs/gaze.md 7, COVER): every one is covered once, one worth more
+// than the price by lines of its own, the weak ones of a branch of their tree together by one.
 #pragma once
 
 #include <cstdint>
 #include <set>
 #include <vector>
 
-#include "bolt/backend/carry/source_index.hpp"
 #include "bolt/backend/gaze/sources.hpp"
+#include "met_lamps.hpp"
 
 namespace bolt::gaze {
 
@@ -34,14 +34,13 @@ namespace bolt::gaze {
 
     class LampCover {
     public:
-        explicit LampCover(const SourceIndex& index);
+        explicit LampCover(const MetTree& lamps) : lamps_(lamps) {}
 
         // The size of a branch at a place (docs/gaze.md 7, SIZE): what its lamps would send there at the nearest, with
         // nothing in the way. Never less than those of its two sides together.
         static Real size_of(const SourceIndex::Branch& branch, const LitPlace& at);
         // From a point to the box of a branch.
         static Real distance(const SourceIndex::Branch& branch, Vec3 x);
-        const std::vector<SourceIndex::Branch>& lamps() const { return lamps_; }
         // The lines of a place where a unit of light is worth `worth`, with `price` what one line may stand for.
         // `stream`, `key`: of the numbers that belong to the place.
         void lines(const LitPlace& at, const Unserved& none, Real worth, Real price, std::uint64_t stream,
@@ -53,10 +52,7 @@ namespace bolt::gaze {
     private:
         Real size(int branch, const LitPlace& at, const Unserved& none, long* tested) const;
 
-        int root_;
-        std::vector<SourceIndex::Branch> branches_, lamps_;
-        // By branch what its number hangs on: its box and how many lamps it holds.
-        std::vector<std::uint64_t> key_;
+        const MetTree& lamps_;
     };
 
 }  // namespace bolt::gaze

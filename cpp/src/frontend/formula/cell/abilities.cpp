@@ -47,7 +47,8 @@ namespace bolt::detail {
         const Medium* const medium = state.medium;
         // What this kind adds to the cell under it: its counts, and the medium, which that cell was made without.
         const auto& [l_p, l_d, l_u, emitter_points, order, direction_tent, deposit, report, loss_share, loss_rounds,
-                     fine_reference, certify] = state.counts;
+                     fine_reference, certify, tables] = state.counts;
+        static_cast<void>(tables);  // who asks for the tables changes nothing of them
         for (std::uint64_t* id : {&cell->declaration.content, &cell->declaration.form}) {
             const auto add = [id](std::uint64_t w) { *id = mix64(*id ^ w); };
             add(0x666f726d756c61ULL);

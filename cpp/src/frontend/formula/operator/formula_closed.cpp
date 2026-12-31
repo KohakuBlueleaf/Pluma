@@ -14,10 +14,11 @@ namespace bolt {
                              const std::vector<Piece>& pieces, const CellEntries& entries, const FormulaCounts& counts,
                              const LobeBudgetFn* lobe, const EventAtFn* at) {
             KeptLines kept;
+            const bool keeps = counts.loss_rounds > 0 || (counts.tables != nullptr && counts.tables->wanted);
             ClosedTau out;
             const auto made = [&](Balanced balanced) {
-                return compute_tau(lines, scene, patches, pieces, entries, counts, lobe, at,
-                                   counts.loss_rounds > 0 ? &kept : nullptr, balanced);
+                return compute_tau(lines, scene, patches, pieces, entries, counts, lobe, at, keeps ? &kept : nullptr,
+                                   balanced);
             };
             // While elements may still ask, the balance is made no longer than it takes to see whether the cell loses.
             bool whole = counts.loss_rounds == 0;

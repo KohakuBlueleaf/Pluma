@@ -36,6 +36,16 @@ namespace bolt::gaze {
 
     struct LazyLevels;
 
+    // What an asset is put together from beside the cell's own part, where it is kept: the blocks of the light that
+    // sharp surfaces turn and by in-entry the share of it that leaves, as they were made; the cell's own light as it is
+    // first laid on the out-entries and by private set, and of the latter what had an event before.
+    struct AssetParts {
+        std::vector<Block> turned;
+        std::vector<Real> leaving;
+        std::vector<Colour> laid_out;
+        std::vector<std::vector<Colour>> laid, laid_again;
+    };
+
     struct Asset {
         CellEntries entries;
         // The blocks without the KEPT ones, with the light the cell's sharp surfaces turn onto its broad
@@ -95,6 +105,8 @@ namespace bolt::gaze {
         MadeCost made;
         // Its operator for blocks of its unknowns (operator_levels.hpp), made when it is first asked for.
         std::shared_ptr<const LazyLevels> levels;
+        // FieldBuildCounts::keep_parts (else null).
+        std::shared_ptr<AssetParts> parts;
     };
 
     // A region in the world: its faces' planes (outward normals), and the faces' polygons one after another,

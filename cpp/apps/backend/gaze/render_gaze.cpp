@@ -392,6 +392,7 @@ namespace {
         builder.stream = rf.stream;
         builder.further_lines = g.whole("further");
         builder.private_places = g.whole("privateblocks") != 0;
+        builder.keep_parts = g.value.at("cells") != "none";
         return builder;
     }
 
@@ -477,7 +478,7 @@ namespace {
             if (asked && last) {
                 written::write_cells(folder,
                                      {*rf.scene, rf.cells, rf.region_count, rf.camera, g.whole("cellspixel"),
-                                      g.whole("cellstables"), builder},
+                                      g.whole("cellstables"), builder, rf.tables},
                                      world, *asked);
             }
             if (k + 1 == g.whole("frames") && !made.place_list.empty()) {
@@ -603,6 +604,9 @@ namespace {
             inputs = make_read_inputs(rf, rk, false);
             std::printf("seconds: frame %.3f\n", static_cast<double>(rf.frame->seconds));
         } else {
+            if (g.value.at("cells") != "none") {
+                rf.tables = std::make_shared<FormulaTables>();
+            }
             cut_cells(rf, name, w, h, rk);
             close_named_groups(g, &rf);
             leave_out_passes(g, &rf.cells);

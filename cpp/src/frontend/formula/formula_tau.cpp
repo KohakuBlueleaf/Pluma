@@ -6,6 +6,7 @@
 #include "lines/entry_lines.hpp"
 #include "lines/content/in_order.hpp"
 #include "tables/material_matrix.hpp"
+#include "tables/note_tables.hpp"
 #include "lines/state_lines.hpp"
 #include "tables/sums.hpp"
 #include "tables/table_tests.hpp"
@@ -69,6 +70,7 @@ namespace bolt::detail {
         const Places places(cell);
         const Elements elements(cell, kept);
         Sums sums = sum_up(cell, follow_lines(cell, places, elements, kept, &tau), &tau);
+        std::vector<Real> weights = cell.noting ? weights_of_slots(tau) : std::vector<Real>{};
         Balance balance(cell, sums, &tau);
         balance.make(balanced);
         balance.hand_out(places);
@@ -77,6 +79,9 @@ namespace bolt::detail {
         }
         fill_matrix(cell, &sums, &tau);
         find_mixed(cell, &tau);
+        if (cell.noting && kept != nullptr) {
+            note_tables(cell, *kept, sums, balance, tau, std::move(weights), counts.tables.get());
+        }
         const std::string fault = first_fault(cell, sums, balance.graph(), tau);
         if (tau.table_fault.empty()) {
             tau.table_fault = fault;

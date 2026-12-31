@@ -10,6 +10,7 @@
 #include "bolt/core/keyed.hpp"
 #include "bolt/core/squares.hpp"
 #include "lamp_cover.hpp"
+#include "met_lamps.hpp"
 #include "shining_sides.hpp"
 #include "../points/seen_polygon.hpp"
 #include "../points/shares.hpp"
@@ -112,9 +113,9 @@ namespace bolt::gaze {
                          static_cast<std::uint64_t>(piece.lit->piece));
         }
 
-        // What all lamps are worth at all pieces together (COVER). The middle piece stands for its face, but for the
-        // lamps that are nearer to it than the face reaches from it: these every piece is asked about.
-        Real worth_of_all(const std::vector<std::vector<FromPiece>>& faces, const LampCover& cover, long* tested) {
+        // What the lamps met are worth at all pieces together (COVER). The middle piece stands for its face, but for
+        // the lamps that are nearer to it than the face reaches from it: these every piece is asked about.
+        Real worth_of_all(const std::vector<std::vector<FromPiece>>& faces, const MetTree& lamps, long* tested) {
             struct OfFace {
                 Real worth = 0;
                 long tested = 0;
@@ -138,7 +139,8 @@ namespace bolt::gaze {
                         own.worth += worth * LampCover::size_of(lamp, at.place);
                     }
                 };
-                for (const SourceIndex::Branch& lamp : cover.lamps()) {
+                for (const int id : lamps.lamps()) {
+                    const SourceIndex::Branch& lamp = lamps.branch(id);
                     if (LampCover::distance(lamp, middle.place.x) > reach) {
                         add(middle, all, lamp);
                         continue;
@@ -445,14 +447,19 @@ namespace bolt::gaze {
     }  // namespace
 
     Connections connect_lamps(World& world, const Region& region, const std::vector<StartFace>& faces,
-                              const GazeCounts& counts, Real line_worth) {
+                              const std::set<int>& met, const GazeCounts& counts, Real line_worth) {
         Connections out;
+        const MetTree lamps(world.source_index(), met);
+        if (lamps.root() < 0) {
+            out.lamps.line_worth = line_worth;
+            return out;
+        }
         std::vector<std::vector<FromPiece>> pieces(faces.size());
         in_parallel(faces.size(), [&](std::size_t n) { pieces[n] = pieces_of(region, faces[n]); });
-        const LampCover cover(world.source_index());
+        const LampCover cover(lamps);
         Real worth = line_worth;
         if (!(worth > 0)) {
-            const Real all = worth_of_all(pieces, cover, &out.lamps.tested);
+            const Real all = worth_of_all(pieces, lamps, &out.lamps.tested);
             worth = all > 0 ? all * counts.source_price / demand_of_all(faces) : Real(0);
         }
         out.lamps.line_worth = worth;

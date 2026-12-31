@@ -48,6 +48,9 @@ namespace bolt {
         // Whether what a cell says of the places of its private unknowns (PrivateSet::places) is kept: by it they are
         // taken in blocks; without it each stands by itself. Program key `privateblocks`.
         bool private_places = true;
+        // Whether an asset of the gaze keeps the parts it was put together from (AssetParts): for the files of the
+        // cells.
+        bool keep_parts = false;
     };
 
     // One exit of a line of the build from the cell, handed on to the stages that carry the

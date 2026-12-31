@@ -1,9 +1,7 @@
 #include "lamp_cover.hpp"
 
 #include <algorithm>
-#include <bit>
 #include <cmath>
-#include <type_traits>
 
 #include "bolt/core/keyed.hpp"
 #include "bolt/core/squares.hpp"
@@ -15,32 +13,7 @@ namespace bolt::gaze {
         // Kept apart from the other numbers of the frame.
         constexpr std::uint64_t STREAM_COVER = 0x1d8af6c2b39e5047ULL;
 
-        // The bits of a real, of 0 the same whatever its sign.
-        std::uint64_t bits_of(Real r) {
-            using Word = std::conditional_t<sizeof(Real) == sizeof(std::uint32_t), std::uint32_t, std::uint64_t>;
-            return std::bit_cast<Word>(r + Real(0));
-        }
-
-        std::uint64_t key_of(const SourceIndex::Branch& b) {
-            std::uint64_t key = mix64(static_cast<std::uint64_t>(b.lamps));
-            for (int a = 0; a < 3; ++a) {
-                key = mix64(key ^ bits_of(b.lo[a]));
-                key = mix64(key ^ bits_of(b.hi[a]));
-            }
-            return key;
-        }
-
     }  // namespace
-
-    LampCover::LampCover(const SourceIndex& index) : root_(index.root()) {
-        for (std::size_t k = 0; k < index.branches(); ++k) {
-            branches_.push_back(index.branch(static_cast<int>(k)));
-            key_.push_back(key_of(branches_.back()));
-            if (branches_.back().left < 0) {
-                lamps_.push_back(branches_.back());
-            }
-        }
-    }
 
     Real LampCover::distance(const SourceIndex::Branch& b, Vec3 x) {
         const auto out = [&](int a) { return std::max({b.lo[a] - x[a], x[a] - b.hi[a], Real(0)}); };
@@ -64,7 +37,7 @@ namespace bolt::gaze {
         if (branch < 0) {
             return 0;
         }
-        const SourceIndex::Branch& b = branches_[static_cast<std::size_t>(branch)];
+        const SourceIndex::Branch& b = lamps_.branch(branch);
         if (b.left < 0 && none.has(b.cell)) {
             return 0;
         }
@@ -83,8 +56,7 @@ namespace bolt::gaze {
     void LampCover::lines(const LitPlace& at, const Unserved& none, Real worth, Real price, std::uint64_t stream,
                           std::uint64_t key, std::vector<LampLines>* lines, LampLedger* ledger) const {
         const auto own = [&](int branch) {
-            return branch < 0 ? Real(0)
-                              : keyed_uniform(stream, STREAM_COVER, key, key_[static_cast<std::size_t>(branch)]);
+            return branch < 0 ? Real(0) : keyed_uniform(stream, STREAM_COVER, key, lamps_.key(branch));
         };
         struct Standing {
             int branch;
@@ -99,8 +71,8 @@ namespace bolt::gaze {
                 return std::clamp(goes_left(u) ? u / share : (u - share) / (1 - share), Real(0), Real(1));
             }
         };
-        std::vector<Standing> standing{{root_, size(root_, at, none, &ledger->tested), 0}};
-        standing.back().u = own(root_);
+        std::vector<Standing> standing{{lamps_.root(), size(lamps_.root(), at, none, &ledger->tested), 0}};
+        standing.back().u = own(lamps_.root());
         while (!standing.empty()) {
             const Standing here = standing.back();
             standing.pop_back();
@@ -108,7 +80,7 @@ namespace bolt::gaze {
             if (!(stands_for > 0)) {
                 continue;
             }
-            const SourceIndex::Branch* b = &branches_[static_cast<std::size_t>(here.branch)];
+            const SourceIndex::Branch* b = &lamps_.branch(here.branch);
             if (b->left < 0) {
                 ledger->worth += stands_for;
                 lines->push_back({b->cell, std::max(1L, static_cast<long>(std::ceil(stands_for / price))), 1, here.u});
@@ -136,7 +108,7 @@ namespace bolt::gaze {
                 const bool left = fork.goes_left(u);
                 chance *= left ? fork.share : 1 - fork.share;
                 u = fork.rest(u);
-                b = &branches_[static_cast<std::size_t>(left ? b->left : b->right)];
+                b = &lamps_.branch(left ? b->left : b->right);
             }
             ledger->without += stands_for * (1 - chance);
             if (chance > 0) {

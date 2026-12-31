@@ -64,6 +64,8 @@ namespace bolt::setup {
         CarryCamera camera;
         std::vector<UnifiedCell> cells;  // the cells when no frame was run (e = 0, read=lines)
         std::size_t region_count = 0;
+        // Where the formula cells leave what their tables are made of (FormulaCounts::tables; null: nobody asks).
+        std::shared_ptr<FormulaTables> tables;
         std::unique_ptr<FrameResult> frame;
         // What a Flight read takes of the frame's light; null where the frame was not made for one.
         std::unique_ptr<const front::Complement> complement;
@@ -156,6 +158,7 @@ namespace bolt::setup {
                                                           : DepositSetting::FOOTPRINT;
             kind.lattice.order = static_cast<int>(key("order"));
             kind.lattice.direction_tent = key("tent") != 0;
+            kind.lattice.tables = rf.tables;
             const auto grid = key("nk") ? balanced_counts(*scene, n, K) : std::vector<CellCounts>{};
             UnifiedScene unified = unified_scene(scene, n, K, grid, kind);
             std::string kinds;

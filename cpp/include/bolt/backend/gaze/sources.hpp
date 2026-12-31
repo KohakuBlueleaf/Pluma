@@ -46,8 +46,8 @@ namespace bolt::gaze {
         Colour power{};
     };
 
-    // Of the lines to the lamps (docs/gaze.md 7, COVER): what one may stand for; the worth of all lamps at the pieces,
-    // of it that in branches with one line, and of that what stands for lamps the line did not go to.
+    // Of the lines to the lamps (docs/gaze.md 7, COVER): what one may stand for; the worth of all lamps met at the
+    // pieces, of it that in branches with one line, and of that what stands for lamps the line did not go to.
     struct LampLedger {
         Real line_worth = 0, worth = 0, shared = 0, without = 0;
         // The lines, those to lamps near their piece, and the boxes tested.
@@ -77,6 +77,10 @@ namespace bolt::gaze {
         long connections = 0, lines = 0, divided = 0, segments = 0;
         NarrowLedger narrow;
         LampLedger lamps;
+        // The lamps the region has met, which are all that the lines to the lamps know of; and how many of them only
+        // after the sources had begun.
+        std::set<int> met;
+        long met_late = 0;
         // The lamps found whose light no entry holds: their own lines bring it.
         std::set<int> by_lines;
         // The looks of the pieces that were not asked at their near lamps.
@@ -111,8 +115,12 @@ namespace bolt::gaze {
 
     // Its two parts: what comes to the in-entries (looks, connections, the sky), piece by piece, and after it what
     // the lines of sources without extent bring, which are aimed at all of the region.
-    // `line_worth`: what a line to a lamp may stand for; 0: what counts.source_price makes it in this region.
-    Sources entry_sources(World& world, const Region& region, const GazeCounts& counts, Real line_worth);
+    // `so_far`: of the region this one is a part of, for the lamps it has met and for what a line to a lamp may stand
+    // for; null: what counts.source_price makes that in this region.
+    Sources entry_sources(World& world, const Region& region, const GazeCounts& counts, const Sources* so_far);
+    // Lays on what is laid the light of lamps that `sources` did not know of, and counts them as met.
+    void add_late(World& world, const Region& region, const GazeCounts& counts, const std::set<int>& late,
+                  Sources* sources);
     void add_lines(World& world, const Region& region, const GazeCounts& counts, Sources* sources);
 
 }  // namespace bolt::gaze

@@ -139,7 +139,7 @@ namespace {
         for (int k = 0; k < RUNS; ++k) {
             const GazeCounts g = gaze_counts(static_cast<std::uint64_t>(k) + 1);
             gaze::Region region = after;
-            Sources s = entry_sources(*open.world, before, g, 0);
+            Sources s = entry_sources(*open.world, before, g, nullptr);
             anew = lay_changed(*open.world, before, &region, g, &s);
             relations = region.relations.size();
             gap = std::max(gap, gap_of(s));
@@ -251,7 +251,16 @@ namespace {
             return flux;
         }
 
-        void changes(const std::string& what, bool all_before, bool clear_before, bool clear_after) {
+        // Puts into the region an entry of the clear region that sees the lamp.
+        void met_late(gaze::Region* region) {
+            Relation& r = region->relations[{CLEAR, 0}];
+            r.in = {CLEAR, 0};
+            r.seen.push_back({{LAMP, 0}, 1});
+        }
+
+        // `late`: the lamp is met after the sources have begun.
+        void changes(const std::string& what, bool all_before, bool clear_before, bool clear_after, bool late = false) {
+            bool hold_met = true;
             const auto half = [](int piece) { return piece % 2 == 0; };
             const auto all = [](int) { return true; };
             Real sum = 0, squares = 0, passed = 0, on_clear = 0;
@@ -261,10 +270,20 @@ namespace {
             };
             for (int k = 0; k < RUNS; ++k) {
                 const GazeCounts g = gaze_counts(static_cast<std::uint64_t>(k) + 1);
-                const gaze::Region before = all_before ? region(all, clear_before, g) : region(half, clear_before, g);
+                gaze::Region before = all_before ? region(all, clear_before, g) : region(half, clear_before, g);
                 gaze::Region after = region(all, clear_after, g);
-                Sources s = entry_sources(*world, before, g, 0);
+                // (No look comes to the lamp past the clear region while that is not in the solve.)
+                Sources known;
+                known.met = late ? std::set<int>{} : std::set<int>{LAMP};
+                for (auto& [in, relation] : before.relations) {
+                    std::erase_if(relation.emitted, [&](const EmissionMet& met) { return late && met.cell == LAMP; });
+                }
+                Sources s = entry_sources(*world, before, g, &known);
+                if (late) {
+                    met_late(&after);
+                }
                 lay_changed(*world, before, &after, g, &s);
+                hold_met = hold_met && s.met.count(LAMP) == 1 && s.met_late == (late ? 1 : 0);
                 if (clear_after) {
                     on_clear += on(CLEAR, s);
                     for (const Colour& c : s.laid.at(CLEAR).onward) {
@@ -275,6 +294,7 @@ namespace {
             }
             const Real m = sum / RUNS, e = std::sqrt(std::max<Real>(0, squares / RUNS - m * m) / (RUNS - 1));
             hold(what, m, 0, STANDARD_ERRORS * e + numerics().check_two_level * exact());
+            hold("  the lamp is met, and late where it is", hold_met ? 1 : 0, 1, 0);
             if (clear_after) {
                 hold("  the lamp's light lies on the region's faces", on_clear > 0 ? 1 : 0, 1, 0);
                 hold("  and of it the region passes on", passed / RUNS, 0, 0);
@@ -316,11 +336,11 @@ int main() {
     const GazeCounts g = gaze_counts(1);
     for (const bool with : {false, true}) {
         gaze::Region region = with ? asked : unasked;
-        Sources late = entry_sources(*open.world, {}, g, 0);
+        Sources late = entry_sources(*open.world, {}, g, nullptr);
         lay_changed(*open.world, {}, &region, g, &late);
         hold(with ? "a cell that joined since, asked: the same bits as from the start"
                   : "a cell that joined since, not asked: the same bits as from the start",
-             same(late, entry_sources(*open.world, region, g, 0)) ? 1 : 0, 1, 0);
+             same(late, entry_sources(*open.world, region, g, nullptr)) ? 1 : 0, 1, 0);
     }
     Screened screened;
     screened.changes("a lamp past a region not in the solve: connections, less the closed form", true, false, false);
@@ -328,6 +348,8 @@ int main() {
     screened.changes("past a region in the solve: connections, less the closed form", true, true, true);
     screened.changes("  and on pieces laid anew", false, true, true);
     screened.changes("past a region that joined since: what connections had brought stays", true, false, true);
+    screened.changes("the lamp met after the sources began, less the closed form", true, false, false, true);
+    screened.changes("  and with pieces laid anew", false, false, false, true);
     screened.changes("  and on pieces laid anew besides", false, false, true);
     hold("entries of the floor that took what comes through in the field", screened.by_field > 0 ? 1 : 0, 1, 0);
     std::printf("%d failed\n", failures);

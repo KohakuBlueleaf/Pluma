@@ -12,6 +12,7 @@
 #include "asked_files.hpp"
 #include "asset_files.hpp"
 #include "cell_files.hpp"
+#include "formula_files.hpp"
 
 namespace bolt::written {
 
@@ -24,6 +25,8 @@ namespace bolt::written {
         // Every so-many-th pixel's line is followed through the world; so many cells are taken as tables.
         int pixel_step = 1, tables = 0;
         FieldBuildCounts builder;
+        // Where the formula cells leave what their tables are made of.
+        std::shared_ptr<FormulaTables> formula;
     };
 
     inline void write_cells(const std::string& folder, const Given& given, gaze::World& world, Asked& asked) {
@@ -62,6 +65,7 @@ namespace bolt::written {
         write_reached(folder, of_regions, given.camera, given.pixel_step, lines);
         write_assets(folder, world, given.regions);
         write_tables(folder, world, given.cells, given.regions, given.builder, given.tables, lines);
+        write_formula(folder, world, given.cells, given.regions, given.formula);
         std::printf("cells: %zu cells written to %s\n", given.cells.size(), folder.c_str());
     }
 

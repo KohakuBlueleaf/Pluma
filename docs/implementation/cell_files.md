@@ -69,6 +69,36 @@ operator, places, elements of the arriving light, in-entries.
 | `asset.place`, `.place_reals`, `.place_neighbour`, `.place_triangle` | first unknown, count, surface, first neighbour, first triangle; middle, u, v, normal, longer side, area |
 | `asset.face_piece*`, `.face_polygon*` | the pieces of its faces: face, grid cell, first in-entry, first out-entry, first polygon; area; the polygons' corners in (s, t) |
 
+**What an asset was put together from**, beside the cell's own part, and what stands beside its operator:
+
+| array | what it is |
+| --- | --- |
+| `asset.turned_*`, `.turned_leaving` | the light that sharp surfaces turn, as items by receiver, before closed-in light is taken out and rings are summed; by in-entry the share of it that leaves |
+| `asset.laid`, `.laid_out`, `.laid_by_lines` | the cell's own light as it is first laid: by private unknown, and of that what had an event before; by out-entry; by asset whether its lamp's lines laid it (all of it is scattered then) |
+| `asset.light`, `.light_out` | the same settled: by private unknown, and of that what had an event since; by out-entry in three parts by history |
+| `asset.ring`, `.ring_unknown`, `.ring_sum` | a ring: asset, channel, first unknown, first sum; its unknowns; its sums, row by row |
+| `asset.face_neighbour*` | by piece of a face (`_first`) the neighbours, and the length of the edge |
+
+## How a formula cell's part was made
+
+Every asset's cell is expressed once more, on the same entries, and leaves its tables (`FormulaTables`); it is the same making, so the
+numbers are the asset's to the bit. Of alike cells it is the one that made the asset: another's place differs by a rounding, some of
+its lines pass the other side of an edge, and its operator differs by up to some 1e-4 of its sum.
+
+An *element* is an in-entry, or a leaving state after them; a *destination* an arriving state, or an out-entry after them. All are the
+cell's own numbers. `formula.header`, by asset: in-entries, states, then where in the other arrays it begins: elements, parts, pairs,
+arrivals, states; the cell that made it.
+
+| array | a row |
+| --- | --- |
+| `formula.element`, `.element_reals` | how many times as many places and directions a side its lines have in the end (above 1: it asked for more); its part of the table. Its measure, the shares of the sink and of the loss |
+| `formula.part` | asset, rounds of the balance |
+| `formula.slot_*` | by element (`_first`) its transfers: `_to` the destination; `_reals` the weight of its lines there, the share handed out |
+| `formula.pair`, `.pair_weight` | a stretch of a line between two ends: the element whose line found it, the line's number there (-1: it leaves below its own surface), the element, the destination (-1: the sink). Its reverse has the same weight and is not written |
+| `formula.arrival`, `.arrival_reals` | what arrives at a surface: found by which element, arriving state, piece, side, patch, the piece it left (-1: none, or it came in by a face), whether from an in-entry; point, direction of travel, length of the stretch, weight |
+| `formula.state`, `.state_reals` | by arriving state its patch and the leaving state that is its reverse; the weight that arrived from in-entries and from inside, the share of the former that goes on by lines |
+| `formula.matrix_entries_*`, `.matrix_inside_*` | by arriving state (`_first`) the material's matrix for the light from in-entries, and from inside: `_to` the leaving state, `_share` |
+
 ## The questions
 
 | question | asked | answered |

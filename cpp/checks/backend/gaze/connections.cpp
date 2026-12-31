@@ -125,7 +125,13 @@ namespace {
             demand += face.demand;
         }
         g.source_price = demand / lines;
-        return connect(*s->world, s->region, lamps, g, worth);
+        std::set<int> met;
+        for (std::size_t c = 0; c < s->cells.size(); ++c) {
+            if (s->world->source_index().holds(static_cast<int>(c))) {
+                met.insert(static_cast<int>(c));
+            }
+        }
+        return connect(*s->world, s->region, lamps, met, g, worth);
     }
 
     // The light they bring.

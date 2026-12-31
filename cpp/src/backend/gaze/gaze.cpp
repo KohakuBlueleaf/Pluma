@@ -299,6 +299,8 @@ namespace bolt::gaze {
         line(&text, "sources: %zu taken, %ld connections, %ld lines, %ld segments", s.taken.size(), s.connections,
              s.lines, s.segments);
         const auto percent = [](Real part, Real whole) { return whole > 0 ? shown(100 * part / whole) : 0; };
+        line(&text, "sources: %zu lamps met of %zu, %ld of them after the sources had begun", s.met.size(),
+             world.source_index().lamps(), s.met_late);
         line(&text,
              "sources: %ld lines of faces to lamps, %ld of them to lamps near their piece, each for at most %.3g; of "
              "the "
