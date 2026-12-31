@@ -48,6 +48,10 @@ namespace bolt::front {
         Point point(const LampImage& image, Vec3 x, Vec2 u) const;
 
         int mirror_cell(const LampImage& image) const { return mirrors_[static_cast<std::size_t>(image.mirror)].cell; }
+        // By number: the polygon of a mirror with its normal, its `radiance` the reflectance; and its cell.
+        std::size_t mirrors() const { return mirrors_.size(); }
+        const EvenFlat& face(std::size_t mirror) const { return mirrors_[mirror].face; }
+        int cell_of(std::size_t mirror) const { return mirrors_[mirror].cell; }
         Colour reflectance(const LampImage& image) const {
             return mirrors_[static_cast<std::size_t>(image.mirror)].face.radiance;
         }

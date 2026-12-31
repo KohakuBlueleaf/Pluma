@@ -141,6 +141,8 @@ namespace bolt::gaze {
         // The light that no line of a read finds is given apart (gaze::unfound_light): how finely the places it comes
         // from are kept apart, in cells of direction a side of a cube's face; 0: it is not wanted.
         int unfound_directions = 0;
+        // Whether the region keeps what its last waves began with (Region::from), for a comparison.
+        bool keep_waves = false;
         // The key of every keyed number of the frame.
         std::uint64_t stream = 0;
     };

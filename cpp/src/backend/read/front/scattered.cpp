@@ -51,6 +51,10 @@ namespace bolt::front {
 
     Scattered::~Scattered() = default;
 
+    std::vector<KeptChart> Scattered::kept_charts() const {
+        return charts_->kept();
+    }
+
     bool Scattered::takes_questions(int cell) const {
         return static_cast<std::size_t>(cell) < projections_.size() && projections_[static_cast<std::size_t>(cell)];
     }

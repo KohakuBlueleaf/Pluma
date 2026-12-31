@@ -2,12 +2,19 @@
 // land stand records; the solve serves them in its own steps, and the picture is made from the records alone.
 #pragma once
 
+#include <memory>
 #include <string>
+#include <unordered_map>
+#include <vector>
 
 #include "bolt/backend/fused/lamp_maps.hpp"
 #include "bolt/backend/fused/turned_lines.hpp"
 #include "bolt/backend/gaze/gaze.hpp"
 #include "bolt/backend/read/camera/camera_read.hpp"
+#include "bolt/backend/read/flight_read.hpp"
+#include "bolt/backend/read/front/heard.hpp"
+#include "bolt/backend/read/front/lamps/known_lamps.hpp"
+#include "bolt/backend/read/front/lamps/sky_seen.hpp"
 #include "bolt/backend/read/front/places/places.hpp"
 #include "bolt/backend/read/reader.hpp"
 
@@ -25,6 +32,31 @@ namespace bolt::fused {
         MapCounts maps;
         TurnedLampCounts turned;
         front::PlaceCounts places;  // for Quill
+        // Whether Flight keeps what it did (FusedRead::kept).
+        bool keep = false;
+    };
+
+    // What the Flight read of a frame did, step by step, for whoever holds another realisation of it against this one
+    // (docs/implementation/cell_files.md); the first repetition's.
+    struct KeptRead {
+        // By block of 64 pixels: where the beams landed, their records, and what was told while they were served.
+        std::vector<front::Landing> landings;
+        std::vector<front::Record> records;
+        std::vector<front::Heard> heard;
+        // The groups of the events. (Its lists, polygons and mirrors stay good, not what it asks the cells for.)
+        std::unique_ptr<const front::KnownLamps> known;
+        std::unordered_map<int, std::vector<int>> lamps_seen;
+        // Where the sky stands open, by cell of an event, and the grid of its parts.
+        std::vector<front::SkySeen::Told> sky_seen;
+        BroadParts sky_seen_parts;
+        // By cell, the scattered light by arriving state, and all light: that arrives, and that lines laid on the
+        // squares of a side (the products "arrival_field" and "leaving_landed").
+        front::Complement scattered;
+        std::vector<std::vector<Colour>> arriving, leaving;
+        // The light that no line of an event finds, where the frame has some.
+        std::unique_ptr<const Unfound> unfound;
+        std::vector<KeptChart> charts;
+        KeptCalibration calibration;
     };
 
     struct Seconds {
@@ -57,6 +89,7 @@ namespace bolt::fused {
         // For Quill: its places, as text, and each as (pixel, x, y, z, radius, fine).
         std::string places;
         std::vector<Real> place_list;
+        std::unique_ptr<KeptRead> kept;
         std::string report() const;
     };
 

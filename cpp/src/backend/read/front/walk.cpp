@@ -26,8 +26,41 @@ namespace bolt::front {
             run_ = static_cast<int>(out_.runs.size());
             out_.runs.push_back(
                 {next.from, next.divisor, static_cast<std::uint32_t>(out_.steps.size()), run_ + 1, next.marks});
+            begins(next);
             follow(next);
         }
+    }
+
+    void World::Walk::begins(const Packet& p) {
+        if (st_.heard == nullptr) {
+            return;
+        }
+        HeardLine line;
+        line.event = st_.heard->event;
+        line.run = run_;
+        line.from = p.from;
+        line.marks = p.marks;
+        line.cell = p.cell;
+        line.handle = p.handle;
+        line.origin = p.point;
+        line.direction = p.direction;
+        line.weight = p.weight;
+        line.divisor = p.divisor;
+        st_.heard->lines.push_back(line);
+    }
+
+    void World::Walk::comes_to(HeardLine::End end, int i, const Answer& a, std::size_t row) {
+        if (st_.heard == nullptr || st_.heard->lines.empty() ||
+            st_.heard->lines.back().end != HeardLine::End::NOTHING) {
+            return;
+        }
+        HeardLine& line = st_.heard->lines.back();
+        line.end = end;
+        line.end_cell = i;
+        line.side = a.visibility.side;
+        line.key = a.visibility.key;
+        line.point = cell(i).placement.to_world(a.point);
+        line.row = static_cast<int>(row);
     }
 
     void World::Walk::follow(Packet p) {
@@ -120,6 +153,7 @@ namespace bolt::front {
             if (a.kind == Answer::Kind::EVENT) {
                 p.crossing_ahead = false;
                 view_index = -1;
+                comes_to(HeardLine::End::EVENT, i, a, out_.weights.size() - row_first);
                 if (!event(p, line, a, row_first)) {
                     return;
                 }
@@ -138,6 +172,7 @@ namespace bolt::front {
                 continue;
             }
             if (a.kind == Answer::Kind::EMIT) {
+                comes_to(HeardLine::End::EMISSION, i, a, 0);
                 emitted(p, i, hit_share(p, i) * a.radiance);
             } else if (a.unresolved.x > 0.0 || a.unresolved.y > 0.0 || a.unresolved.z > 0.0) {
                 // Ended by the cell's work budget (a line trapped in glass): counted, with the weight it still carried.
@@ -176,6 +211,10 @@ namespace bolt::front {
         }
         // The line has left every region: it is the empty space's, whose ray part gives the environment.
         leaves(p);
+        if (st_.heard != nullptr && !st_.heard->lines.empty() &&
+            st_.heard->lines.back().end == HeardLine::End::NOTHING) {
+            st_.heard->lines.back().end = HeardLine::End::WORLD;
+        }
         const int e = w_.empty_;
         if (e >= 0 && cell(e).rays.present()) {
             const UnifiedCell& empty = cell(e);

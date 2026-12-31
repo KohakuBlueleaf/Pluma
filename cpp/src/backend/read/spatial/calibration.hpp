@@ -62,6 +62,14 @@ namespace bolt {
         void fill(std::span<const BroadReceiver> receivers, ReadStats& stats);
         // Adds to the light of every receiver what the nodes about it say that C lacks there.
         void apply(std::span<BroadReceiver> receivers, ReadStats& stats) const;
+        // Calls `f` with every node and its key: the cell, the chart and the place in its lattice.
+        template <class F> void each(F&& f) const {
+            for (const auto& part : parts_) {
+                for (const auto& [key, node] : part) {
+                    f(key, node);
+                }
+            }
+        }
 
     private:
         // The cell, the chart and the place in its lattice.

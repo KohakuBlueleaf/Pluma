@@ -115,6 +115,32 @@ namespace bolt {
         return &of;
     }
 
+    std::vector<KeptChart> SurfaceCharts::kept() const {
+        std::vector<KeptChart> out;
+        for (std::size_t c = 0; c < made_.size(); ++c) {
+            if (!made_[c]) {
+                continue;
+            }
+            for (const auto& [id, fit] : made_[c]->charts) {
+                KeptChart chart{static_cast<int>(c), id, fit.pitch, fit.origin, fit.metric, {}, {}, {}, {}};
+                for (std::size_t j = 0; j < 3; ++j) {
+                    chart.low[j] = fit.grid.low[j];
+                    chart.size[j] = fit.grid.size[j];
+                }
+                for (const Node& n : fit.grid.nodes) {
+                    chart.nodes.push_back({n.mass, n.centre, n.mean, n.limit, n.gradient});
+                }
+                for (const auto& [state, of] : made_[c]->of_state) {
+                    if (of == &fit) {
+                        chart.states.push_back(state);
+                    }
+                }
+                out.push_back(std::move(chart));
+            }
+        }
+        return out;
+    }
+
     SurfaceCharts::Answer SurfaceCharts::value(int cell, int arriving, Vec3 x, Colour* irradiance,
                                                ReadStats& stats) const {
         const Made* const of = fitted(cell, stats);

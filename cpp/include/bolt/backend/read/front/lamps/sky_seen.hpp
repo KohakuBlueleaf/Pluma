@@ -52,6 +52,18 @@ namespace bolt::front {
         // A draw by those chances.
         SourceToward toward(const Source& source, Vec3 x, Vec2 u, const Chances& chances) const;
 
+        // What `chances` looks up at the places of a cell: its lattice, and by place the parts and what comes from
+        // each. Not told of a cell none of whose draws would go by it.
+        struct Told {
+            int cell = -1;
+            Vec3 lo{};
+            std::array<int, 3> count{};
+            std::array<Real, 3> per_length{};
+            Real least_open = 1;
+            std::vector<std::vector<std::pair<int, Real>>> light;
+        };
+        Told told(int e) const;
+
     private:
         struct Direction {
             int part = -1;

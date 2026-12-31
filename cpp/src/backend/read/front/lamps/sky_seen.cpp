@@ -217,6 +217,24 @@ namespace bolt::front {
         return place.light;
     }
 
+    SkySeen::Told SkySeen::told(int e) const {
+        const Cell& seen = cell(e);
+        Told out{e, seen.lo, seen.count, seen.per_length, seen.least_open, {}};
+        for (std::size_t p = 0; !seen.any.empty() && p < seen.places.size(); ++p) {
+            const std::size_t across = static_cast<std::size_t>(seen.count[2]),
+                              row = p / across % static_cast<std::size_t>(seen.count[1]),
+                              layer = p / across / static_cast<std::size_t>(seen.count[1]);
+            const std::array<std::size_t, 3> at{layer, row, p % across};
+            std::array<Real, 3> x{};
+            for (std::size_t d = 0; d < 3; ++d) {
+                x[d] = seen.lo[static_cast<int>(d)] +
+                       (seen.per_length[d] > 0 ? (static_cast<Real>(at[d]) + Real(0.5)) / seen.per_length[d] : Real(0));
+            }
+            out.light.push_back(open_at(e, seen, {x[0], x[1], x[2]}));
+        }
+        return out;
+    }
+
     bool SkySeen::chances(int e, Vec3 x, Vec3 normal, int draws, Chances* out) const {
         const Cell& seen = cell(e);
         if (seen.any.empty() || by_seen(seen.least_open) * static_cast<Real>(draws) < 1) {

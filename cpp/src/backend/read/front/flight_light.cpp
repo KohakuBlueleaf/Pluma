@@ -1,5 +1,7 @@
 #include "bolt/backend/read/front/flight_light.hpp"
 
+#include "bolt/backend/read/front/heard.hpp"
+
 #include <span>
 #include <utility>
 #include <vector>
@@ -35,6 +37,10 @@ namespace bolt::front {
         }
         int entries = 0;
         const bool given = scattered_.at(record, read, light, &entries, stats);
+        if (stats.heard != nullptr) {
+            stats.heard->scattered.resize(record.scattered.size());
+            stats.heard->scattered[static_cast<std::size_t>(&read - record.scattered.data())] = *light;
+        }
         if (given) {
             ++stats.lookup_events;
             stats.row_entries += entries;

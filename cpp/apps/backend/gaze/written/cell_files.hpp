@@ -92,7 +92,7 @@ namespace bolt::written {
 
     // The scene's triangles (world coordinates), materials and textures.
     inline void write_surfaces(const std::string& folder, const Scene& scene) {
-        Reals corners(9), uv(6), normals(9);
+        Reals corners(9), uv(6), normals(9), tangents(12);
         Ints two_sided(1);
         for (const Triangle& t : scene.triangles) {
             for (int k = 0; k < 3; ++k) {
@@ -100,15 +100,20 @@ namespace bolt::written {
                 uv.add(t.uv[static_cast<std::size_t>(k)]);
                 normals.add(t.normal[static_cast<std::size_t>(k)]);
             }
+            for (std::size_t k = 0; k < 3; ++k) {
+                tangents.add(t.tangent[k]);
+            }
+            tangents.add(Vec3{t.tangent_w[0], t.tangent_w[1], t.tangent_w[2]});
             two_sided.add(t.two_sided ? 1 : 0);
         }
         corners.write(folder + "/scene.corners.npy");
         uv.write(folder + "/scene.uv.npy");
         normals.write(folder + "/scene.normals.npy");
+        tangents.write(folder + "/scene.tangents.npy");
         two_sided.write(folder + "/scene.two_sided.npy");
 
-        Ints flags(8);
-        Reals numbers(15);
+        Ints flags(8), cover(1);
+        Reals numbers(15), more(3);
         for (const Material& m : scene.materials) {
             flags.add(m.mirror ? 1 : 0);
             flags.add(m.gltf ? 1 : 0);
@@ -127,9 +132,13 @@ namespace bolt::written {
             numbers.add(m.attenuation);
             numbers.add(m.coat.factor);
             numbers.add(m.coat.roughness);
+            cover.add(m.opacity.texture);
+            more.add(Vec3{m.normal.scale, m.opacity.cutoff, m.opacity.factor});
         }
         flags.write(folder + "/scene.material.npy");
         numbers.write(folder + "/scene.material_reals.npy");
+        cover.write(folder + "/scene.material_cover.npy");
+        more.write(folder + "/scene.material_more.npy");
 
         Ints textures(7), texels(1);
         for (const Texture& t : scene.textures) {
@@ -140,8 +149,8 @@ namespace bolt::written {
             for (int y = 0; y < t.image.height; ++y) {
                 for (int x = 0; x < t.image.width; ++x) {
                     std::int32_t word = 0;
-                    for (int c = 0; c < std::min(t.image.channels, 3); ++c) {
-                        word |= static_cast<std::int32_t>(t.image.at(x, y, c)) << (8 * c);
+                    for (int c = 0; c < std::min(t.image.channels, 4); ++c) {
+                        word |= static_cast<std::int32_t>(static_cast<std::uint32_t>(t.image.at(x, y, c)) << (8 * c));
                     }
                     texels.add(word);
                 }

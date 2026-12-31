@@ -167,6 +167,12 @@ namespace bolt {
         SurfaceMetric metric{};
         Vec3 map(Vec3 x) const { return metric.lattice(x, pitch); }
     };
+    // What the charts of a cell's surfaces are cut from, by patch: its chart (-1: none), its surface, whether nothing
+    // can ever light it; and the patches beside it, a list one after another.
+    struct ChartPatches {
+        std::vector<int> chart, surface, first{0}, beside;
+        std::vector<char> dark;
+    };
     struct Abilities {
         // The set flags, one bit an Ability.
         std::uint32_t flags = 0;
@@ -207,6 +213,8 @@ namespace bolt {
         // The charts whose coordinates a dark strip stretches, at the given physical spacing of nodes, each by its id
         // and its metric (the one the chart's own cubature uses); a chart with no such strip is not in the list.
         std::function<std::vector<std::pair<int, SurfaceMetric>>(Real)> receiver_barriers;
+        // For another realisation of the charts.
+        std::function<ChartPatches()> chart_patches;
 
         bool has(Ability a) const { return (flags >> static_cast<unsigned>(a)) & 1u; }
         void set(Ability a) { flags |= 1u << static_cast<unsigned>(a); }

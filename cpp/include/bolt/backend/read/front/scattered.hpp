@@ -3,6 +3,7 @@
 // It reads front::Complement and asks no line; of the cells it takes their charts, made at the first question.
 #pragma once
 
+#include <array>
 #include <memory>
 #include <span>
 #include <vector>
@@ -15,7 +16,24 @@
 
 namespace bolt {
     class SurfaceCharts;
-}
+
+    // The fit of the light over the nodes of a chart, as it was read: the lattice's first node and its size, and by
+    // node its polynomial in the offset from `origin` in units of the spacing.
+    struct KeptChart {
+        struct Node {
+            Real mass = 0;
+            std::array<Real, 3> centre{}, mean{}, limit{};
+            std::array<std::array<Real, 3>, 3> gradient{};
+        };
+        int cell = -1, id = -1;
+        Real pitch = 0;
+        Vec3 origin{};
+        SurfaceMetric metric;
+        std::array<int, 3> low{}, size{};
+        std::vector<Node> nodes;
+        std::vector<int> states;  // the arriving states it holds
+    };
+}  // namespace bolt
 
 namespace bolt::front {
 
@@ -49,6 +67,8 @@ namespace bolt::front {
         // What a record keeps to read at an event: by the question, else by the row. `entries`: how many weights of the
         // row were read.
         bool at(const Record& record, const ScatteredRead& read, Colour* light, int* entries, ReadStats& stats) const;
+        // The charts that were read.
+        std::vector<KeptChart> kept_charts() const;
 
     private:
         struct Projection;

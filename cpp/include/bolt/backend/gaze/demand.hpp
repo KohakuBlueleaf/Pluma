@@ -2,6 +2,7 @@
 #pragma once
 
 #include <functional>
+#include <limits>
 #include <map>
 #include <memory>
 #include <set>
@@ -20,6 +21,35 @@ namespace bolt::gaze {
     };
 
     struct AtCut;
+
+    // What one wave of demand did: the cells it went over, those that joined, the faces asked, how often a cell began
+    // again; whether anything of the region changed; the price after it.
+    struct DemandWave {
+        int moved = 0, joined = 0, asked = 0;
+        long begun_again = 0;
+        bool changed = false;
+        Real price = 0;
+        // Of the shortest window that proves something: its length, its r, and H with its bound. 0, infinite and -1:
+        // none does, or the wave did not ask.
+        int window = 0;
+        Real ratio = std::numeric_limits<Real>::infinity(), held = -1;
+        long multiply_adds = 0;
+    };
+
+    // What the first of the waves that change nothing of the region any more begins with: by cell what comes to it in
+    // that wave and what it holds with that, even inside every block; of a cell not in the solve only D of the whole.
+    struct WavesFrom {
+        struct OfCell {
+            bool joined = false, opens = false;
+            CellDemand coming, demand;
+            Colour brought{}, whole{};
+            // What a closed node with lamps costs those who see it in part, beside its demand (section 13).
+            Real in_part = 0;
+        };
+        int wave = -1;
+        Real price = 0;
+        std::map<int, OfCell> cells;
+    };
 
     struct Region {
         // The cells in the solve, in the order they joined, and the wave each joined in.
@@ -47,6 +77,10 @@ namespace bolt::gaze {
         int fixed_since = 0;
         // By wave: the r of section 6 of the shortest window that proves something; infinite where none does.
         std::vector<Real> ratios;
+        // By wave, of a region told apart by the rule of section 13; and with GazeCounts::keep_waves the state from
+        // which the last ones go.
+        std::vector<DemandWave> by_wave;
+        std::shared_ptr<const WavesFrom> from;
         // The bound of what was still on its way when the waves ended: the largest D of a face and
         // of a cell not in the solve, with R (section 6) in the place of the demand.
         Real rest = 0;

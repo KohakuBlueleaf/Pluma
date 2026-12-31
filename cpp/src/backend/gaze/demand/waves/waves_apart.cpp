@@ -286,6 +286,20 @@ namespace bolt::gaze {
             Region run(const Measurement& measurement) {
                 start(measurement);
                 for (;; ++wave_) {
+                    const std::size_t cells_before = region_.cells.size();
+                    const long again_before = again_, done_before = multiply_adds_;
+                    asked_ = 0;
+                    told_wave_ = {};
+                    const auto tell = [&](bool changed) {
+                        DemandWave& t = told_wave_;
+                        t.joined = static_cast<int>(region_.cells.size() - cells_before);
+                        t.asked = asked_;
+                        t.begun_again = again_ - again_before;
+                        t.changed = changed;
+                        t.price = price_;
+                        t.multiply_adds = multiply_adds_ - done_before;
+                        region_.by_wave.push_back(t);
+                    };
                     if (price_fell_) {
                         moved_ = all();
                         price_fell_ = false;
@@ -299,7 +313,9 @@ namespace bolt::gaze {
                     if (changed) {
                         forget();
                     }
+                    told_wave_.moved = static_cast<int>(moved_.size());
                     if (!lower_price() && lit_.empty() && !waiting() && ended()) {
+                        tell(changed);
                         return finish();
                     }
                     if (wave_ >= counts_.max_waves) {
@@ -307,6 +323,10 @@ namespace bolt::gaze {
                     }
                     hand_over_once(changed);
                     pass_on();
+                    tell(changed);
+                    if (changed && counts_.keep_waves) {
+                        keep_from();
+                    }
                 }
             }
 
@@ -960,7 +980,9 @@ namespace bolt::gaze {
                     std::map<std::array<int, 3>, std::pair<Looking, std::vector<Asking>>> task;
                     for (std::size_t f = 0; f < c.asked.size(); ++f) {
                         const int face = static_cast<int>(f);
+                        const bool before = c.asked[f] != 0;
                         c.asked[f] = c.asked[f] || asks(c, face);
+                        asked_ += !before && c.asked[f] ? 1 : 0;
                         if (!c.asked[f]) {
                             continue;
                         }
@@ -1208,6 +1230,8 @@ namespace bolt::gaze {
                 if (nothing_passes()) {
                     region_.ratios.push_back(0);
                     bounds.push_back(held_with(0, 0));
+                    told_wave_.ratio = 0;
+                    told_wave_.held = bounds.back().sum;
                 } else {
                     Cells recent = all();
                     std::erase_if(recent, [](const Cell* c) { return c->past.empty(); });
@@ -1220,6 +1244,11 @@ namespace bolt::gaze {
                             proven_ = proven_ == 0 ? window : proven_;
                             shown = window == proven_ ? ratio : shown;
                             bounds.push_back(held_with(window, ratio / (1 - ratio)));
+                            if (window == proven_) {
+                                told_wave_.window = window;
+                                told_wave_.ratio = ratio;
+                                told_wave_.held = bounds.back().sum;
+                            }
                         }
                     }
                     region_.ratios.push_back(shown);
@@ -1449,6 +1478,43 @@ namespace bolt::gaze {
                 return std::move(region_);
             }
 
+            // Demand by unknown, even inside every block.
+            static CellDemand by_unknowns(const Cell& c, const CellDemand& w) {
+                if (c.at.by_unknown) {
+                    return w;
+                }
+                CellDemand to;
+                to.in = even(c.levels->in, c.at.cut.in, w.in);
+                to.out = even(c.levels->out, c.at.cut.out, w.out);
+                to.through = even(c.levels->out, c.at.cut.out, w.through);
+                for (std::size_t s = 0; s < w.sets.size(); ++s) {
+                    to.sets.push_back(even(c.levels->sets[s], c.at.cut.sets[s], w.sets[s]));
+                }
+                return to;
+            }
+            // Region::from, as of the next wave.
+            void keep_from() {
+                auto from = std::make_shared<WavesFrom>();
+                from->wave = wave_ + 1;
+                from->price = price_;
+                for (const auto& [number, c] : cells_) {
+                    WavesFrom::OfCell& of = from->cells[number];
+                    of.joined = c.joined;
+                    of.opens = c.opens;
+                    of.whole = c.whole;
+                    of.in_part = c.in_part;
+                    if (!c.brought.empty() && c.brought.front().wave == wave_ + 1) {
+                        of.brought = c.brought.front().to_whole;
+                    }
+                    if (c.joined) {
+                        const CellDemand* const came = c.in(wave_ + 1);
+                        of.coming = came != nullptr ? by_unknowns(c, *came) : no_demand(*c.asset);
+                        of.demand = by_unknowns(c, c.demand);
+                    }
+                }
+                region_.from = std::move(from);
+            }
+
             // The region as it stands, once counts.still_waves waves in a row have changed nothing of it.
             void hand_over_once(bool changed) {
                 still_ = changed || price_fell_ ? 0 : still_ + 1;
@@ -1523,16 +1589,7 @@ namespace bolt::gaze {
                             r.handed_entry = r.entry;
                         }
                     }
-                    if (c.at.by_unknown) {
-                        t.demand = last ? std::move(c.demand) : c.demand;
-                    } else {
-                        t.demand.in = even(c.levels->in, c.at.cut.in, c.demand.in);
-                        t.demand.out = even(c.levels->out, c.at.cut.out, c.demand.out);
-                        t.demand.through = even(c.levels->out, c.at.cut.out, c.demand.through);
-                        for (std::size_t s = 0; s < c.demand.sets.size(); ++s) {
-                            t.demand.sets.push_back(even(c.levels->sets[s], c.at.cut.sets[s], c.demand.sets[s]));
-                        }
-                    }
+                    t.demand = last && c.at.by_unknown ? std::move(c.demand) : by_unknowns(c, c.demand);
                     if (last) {
                         t.cut = std::make_shared<const AtCut>(std::move(c.at));
                     } else {
@@ -1578,6 +1635,9 @@ namespace bolt::gaze {
             int wave_ = 0, fixed_since_ = 0, proven_ = 0, still_ = 0;
             bool told_ = false;
             std::atomic<long> multiply_adds_{0}, back_{0}, again_{0};
+            // Of this wave (Region::by_wave).
+            std::atomic<int> asked_{0};
+            DemandWave told_wave_;
         };
 
     }  // namespace

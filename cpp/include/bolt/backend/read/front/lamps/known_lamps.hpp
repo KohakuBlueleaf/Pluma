@@ -83,6 +83,8 @@ namespace bolt::front {
         // Whether the lists speak of the source of that cell.
         bool governs(int cell) const { return governed_[static_cast<std::size_t>(cell)] != 0; }
         const SourceIndex& index() const { return *index_; }
+        // By cell the polygons of its lamp, where they are all its light.
+        const std::vector<std::vector<EvenFlat>>& flats() const { return flats_; }
         // The images the groups are told of, or null where the world has none.
         const MirroredLamps* mirrored() const { return mirrored_.get(); }
         // By tile, row by row.

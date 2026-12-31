@@ -122,13 +122,28 @@ namespace bolt {
         }
     }
 
-    void FlightLines::finish(int rep, ReadStats& stats) {
+    void FlightLines::finish(int rep, ReadStats& stats, KeptCalibration* kept) {
         if (!layout_) {
             throw std::logic_error("flight: the calibration has no nodes (take_nodes)");
         }
         BroadNodes nodes(*layout_);
         nodes.fill(receivers_, stats);
+        if (kept != nullptr) {
+            kept->pitch = layout_->pitch;
+            kept->stretched = layout_->barriers;
+            for (const BroadReceiver& r : receivers_) {
+                kept->receivers.push_back(
+                    {r.cell, r.chart, r.open, r.local, r.mass, r.field, r.continuation, r.light, {}});
+            }
+            nodes.each([&](const std::array<int, 5>& key, const BroadNode& n) {
+                kept->nodes.push_back(
+                    {key[0], key[1], {key[2], key[3], key[4]}, {n.response(0), n.response(1), n.response(2)}});
+            });
+        }
         nodes.apply(receivers_, stats);
+        for (std::size_t k = 0; kept != nullptr && k < receivers_.size(); ++k) {
+            kept->receivers[k].after = receivers_[k].light;
+        }
         struct OfLine {
             const Colour& value;
             const LookupTally& tally;

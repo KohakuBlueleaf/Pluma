@@ -9,6 +9,7 @@
 #include "../direction_view.hpp"
 #include "../line_keys.hpp"
 #include "bolt/backend/read/front/ask.hpp"
+#include "bolt/backend/read/front/heard.hpp"
 #include "bolt/backend/read/front/way.hpp"
 
 namespace bolt::front {
@@ -143,6 +144,9 @@ namespace bolt::front {
         }
 
         void follow(Packet p);
+        // Tell of a line on the stack, and of where it came to first, where someone listens (ReadStats::heard).
+        void begins(const Packet& p);
+        void comes_to(HeardLine::End end, int i, const Answer& a, std::size_t row);
         // Through the empty space to the next region; false: the line has left the scene and is done.
         bool cross_empty(Packet& p, int view_index);
         // Ends at the faces of a cell that is only its bins.

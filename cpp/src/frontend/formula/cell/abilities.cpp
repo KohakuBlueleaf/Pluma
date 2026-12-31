@@ -124,6 +124,19 @@ namespace bolt::detail {
                 return std::vector<Colour>{};
             return result;
         };
+        cell->abilities.chart_patches = [state] {
+            const PatchSet& set = *state->patches;
+            ChartPatches out;
+            out.dark = set.dark_patches();
+            out.dark.resize(static_cast<std::size_t>(set.count()));
+            for (int p = 0; p < set.count(); ++p) {
+                out.chart.push_back(set.patch(p).chart);
+                out.surface.push_back(set.patch(p).surface);
+                out.beside.insert(out.beside.end(), set.edges(p).begin(), set.edges(p).end());
+                out.first.push_back(static_cast<int>(out.beside.size()));
+            }
+            return out;
+        };
         cell->abilities.receiver_barriers = [state](Real pitch) { return receiver_barriers(*state->patches, pitch); };
         cell->abilities.surface_cubature = [state](const std::vector<Colour>& arrival,
                                                    const std::vector<Colour>& slopes, const std::vector<Colour>& mean,

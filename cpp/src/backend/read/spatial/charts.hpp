@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "bolt/backend/carry/carrier.hpp"
+#include "bolt/backend/read/front/scattered.hpp"
 #include "bolt/backend/read/stats.hpp"
 
 namespace bolt {
@@ -34,6 +35,9 @@ namespace bolt {
         Answer value(int cell, int arriving, Vec3 x, Colour* irradiance, ReadStats& stats) const;
         // The spacing of a chart's nodes; 0: there is no such chart.
         Real pitch(int cell, int chart, ReadStats& stats) const;
+
+        // The charts of the cells that were asked, fitted, for whoever holds another realisation against them.
+        std::vector<KeptChart> kept() const;
 
     private:
         struct Made;

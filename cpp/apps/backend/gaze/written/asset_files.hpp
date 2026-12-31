@@ -127,7 +127,7 @@ namespace bolt::written {
 
     // What the assets are put together from beside the cells' own parts (AssetParts), their own light and their rings.
     struct PartRows {
-        ByReceiver turned;
+        ByReceiver turned, turned_incident;
         Reals leaving{1}, laid{6}, laid_out{3}, light{6}, light_out{9}, ring_sum{1};
         Ints by_lines{1}, ring{4}, ring_unknown{1}, neighbour_first{1}, neighbour{1};
         Reals neighbour_length{1};
@@ -135,6 +135,20 @@ namespace bolt::written {
             const int outs = a.entries.out_count();
             auto rows = rows_of(a.parts->turned, numbering, outs);
             turned.add_rows(rows);
+            for (std::size_t s = 0; s < a.broad.sets.size(); ++s) {
+                std::vector<std::vector<std::pair<int, Colour>>> before(
+                    static_cast<std::size_t>(a.broad.sets[s].count));
+                if (s < a.turned_incident.size()) {
+                    const gaze::RowTable& table = a.turned_incident[s];
+                    for (std::size_t k = 0; k + 1 < table.start.size(); ++k) {
+                        for (int at = table.start[k]; at < table.start[k + 1]; ++at) {
+                            before[k].push_back(
+                                {table.cols[static_cast<std::size_t>(at)], table.vals[static_cast<std::size_t>(at)]});
+                        }
+                    }
+                }
+                turned_incident.add_rows(before);
+            }
             by_lines.add(a.emits_by_lines ? 1 : 0);
             for (const Real v : a.parts->leaving) {
                 leaving.add(v);
@@ -173,6 +187,7 @@ namespace bolt::written {
         void write(const std::string& folder) {
             const std::string at = folder + "/asset.";
             turned.write(at + "turned");
+            turned_incident.write(at + "turned_incident");
             leaving.write(at + "turned_leaving.npy");
             by_lines.write(at + "laid_by_lines.npy");
             laid.write(at + "laid.npy");
@@ -206,7 +221,9 @@ namespace bolt::written {
     };
 
     // The assets of the cells the world was asked for: `asset.*`; by cell the number of its asset (-1: none).
-    inline void write_assets(const std::string& folder, gaze::World& world, std::size_t regions) {
+    // Returns the numbers.
+    inline std::map<const gaze::Asset*, int> write_assets(const std::string& folder, gaze::World& world,
+                                                          std::size_t regions) {
         const std::string at = folder + "/asset.";
         std::map<const gaze::Asset*, int> number;
         std::vector<int> of_cell(regions, -1);
@@ -327,6 +344,7 @@ namespace bolt::written {
         triangle.write(at + "place_triangle.npy");
         std::printf("cells: %zu assets, %zu items of operators, %zu of free passage, %zu places\n", number.size(),
                     matrix.sender.count(), through.sender.count(), place_reals.count());
+        return number;
     }
 
     // Cells taken as tables: the `most` cells with the fewest pieces of those that were asked for, each with the

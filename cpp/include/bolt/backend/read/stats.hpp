@@ -9,9 +9,15 @@
 #include "bolt/backend/read/sky/sky_counts.hpp"
 #include "bolt/core/real.hpp"
 
+namespace bolt::front {
+    struct Heard;
+}
+
 namespace bolt {
 
     struct ReadStats {
+        // Where what is counted here is told one by one as well, or null (front/heard.hpp); no count, and never added.
+        front::Heard* heard = nullptr;
         // (`projection_mac` holds what making a cell's projection took too: the event that asks first makes it.)
         // (`projection_unfaced`: events refused because no patch about them faces a direction of their law.)
         OpCount projected = 0, projection_mac = 0, projection_response = 0, projection_unfaced = 0;

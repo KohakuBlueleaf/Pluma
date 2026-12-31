@@ -29,6 +29,9 @@ namespace bolt::gaze {
         // waves and its largest ratio to the one before it. 0 and -1: none had a ratio below 1.
         Real ratio = -1;
         int window = 0;
+        // The unknowns closed after it, the multiply-adds, and the bound of what is left out (Light::rest).
+        long closed = 0, multiply_adds = 0;
+        Real rest = 0;
     };
 
     struct Light {

@@ -33,8 +33,9 @@ On eligible surfaces the row is replaced by the reconstruction `S(F)` below; `sp
 
 It lives on a cell's own surface pieces, so it does not depend on the camera.
 A piece gives a cubature: points with an area and the solved irradiance. The base pitch of the nodes is
-`sqrt(sum a^2 / sum a)` over the areas of the pieces; nodes are refined where the light is concentrated
-and beside joins. Along one axis, at offset d from the nearest node, the three quadratic B-spline weights
+`sqrt(sum a^2 / sum a)` over the areas of the pieces; on a face of the cell the nodes are refined where the
+light is concentrated ("Finer nodes on a face", below) and stretched across a dark strip ("Surface charts").
+Along one axis, at offset d from the nearest node, the three quadratic B-spline weights
 are `(1/2-d)^2/2, 3/4-d^2, (1/2+d)^2/2`. A node carries a value and a slope, the slope limited for each
 channel so that the reconstruction stays nonnegative, and the total flux of the pieces is preserved. The
 albedo is applied once, at the camera's own event. Finite pieces and the pitch are its approximations.
@@ -65,6 +66,35 @@ function reaches across.
 The cubature of the chart takes this metric, and so do the nodes of the calibration, at the pitch of
 the cell's nodes (`receiver_barriers`, one function with the first; the pitch and the metrics are
 made once for a read, `BroadLayout`).
+
+### Finer nodes on a face
+
+Of the patches of a chart whose arriving light is known (an open one is no patch of it here) let `a`
+be the area, `A` the sum of the areas, `N` their number, `p = sqrt(sum a^2 / A)` the base pitch and
+`w = |E|^2` the square of the arriving light over the three channels, by the patch's mean and
+without its slopes. A lit chart of more than one patch on a plane of the cell's faces takes for the
+two axes of the face the pitch
+
+    h = max( sqrt(A / (6 N)), p f ),    f = min( 1, sum a w / sqrt(A sum a w^2) ),
+
+and `f = 1` where no light arrives. `f` is the root of the share of the area on which `w` stands: so
+the number of nodes over the lit part stays what it was over the whole, and even light gives `p`.
+The bound is the pitch whose basis is as wide as a patch: no node is finer than that. Since `p` is
+at least `sqrt(A / N)`, patches of one size are refined by `sqrt 6` an axis at the most.
+
+The coordinate on such an axis is `x / h` from the least to the greatest centre of a patch, goes on
+straight beyond the two, and rises faster across a dark strip; here the `h` of the strip's test and
+of its rate is this refined pitch. The calibration's nodes are not refined: theirs is the pitch of
+the cell's nodes.
+
+Only these two coordinates are refined. The third axis goes by `p`, and so does the polynomial of a
+node, which is in the offset over `p`: the integration, the slopes and the fit stay physical.
+
+**The points of the cubature** must not miss a node. On every chart on a face of the cell, one of a
+single patch or a dark one too (its coordinates are `x / p`), a triangle of a patch is cut into four
+by the middles of its sides until its longest side, measured in the coordinates, is at most 1: that
+side is measured once and halved for each cut, so all parts of a triangle have one depth, 6 at the
+most. Each part gives three points. So where the light is concentrated the points depend on it too.
 
 ## Ray
 
@@ -115,16 +145,8 @@ emission, and three disjoint shares are added at the same event:
 - `C`, the complement: after at least one broad event. The solve has it; it is reconstructed by `S`
   and the material is applied once.
 
-A receiver whose response depends on direction keeps its complement on direction nodes (three on a
-plane, four on a curved surface), before or after the material, made once a solution and shared by
-the pixels. A node of a direction holds the light of the patches about it that face the direction.
-
-Beside the horizon some of the nodes a direction is joined from have none: they are left out and the
-others stand for it, for no light is known there, which is not to say that there is none.
-
-A direction whose nodes all lack a patch is unknown: the event has no answer and is read as one in
-want of `C`, and is counted. As no patch wraps (5.5) this is rare: none of two million questions of
-the scenes.
+A receiver whose response depends on direction keeps its complement on direction nodes, made once a
+solution and shared by the pixels ("The direction nodes", below).
 
 An event may answer sharply and broadly at once: a diffuse base under a smooth coat, a rough surface
 seen at a grazing angle, where its lobe is narrower than a direction square. Its response is parted
@@ -137,6 +159,60 @@ Ray rule; both can stand in one picture.
 Where no surface of the world turns light (the full solve says so, `Complement::nothing_turns`), `T`
 is zero, no continuation is sent and `C` is not calibrated; `g` and `reps` then change only what is
 sampled in `D`.
+
+## The direction nodes
+
+A side of direction squares has no slope to fit: its light is kept on nodes that have a place on the
+chart and, each, a value by direction. An event joins both. The nodes are those of a chart, the
+patches that belong together ("Surface charts", below), at the base pitch of `S`; they are not
+refined, and have no slope and no limit.
+
+**In space** a point is joined linearly from the corners of the simplex it lies in: three nodes on a
+plane, four in space. The coordinates of a flat chart are its frame's two tangents over the pitch;
+of one on a face of the cell, the chart's metric in the two axes of the face, which a dark strip
+stretches; of a curved chart, the three axes of the cell over the pitch.
+
+**In direction** a value is joined from three nodes at the most.
+- *A flat chart* (the normals of its patches agree to the rounding) has the `K x K` middles of its
+  own direction squares, joined linearly over the two triangles between four middles, and constant
+  beyond the outermost.
+- *A curved chart* has one set of directions for all its patches, for the same square of two patches
+  is not the same direction: the `4 n^2 + 2` corners of an octahedron in the cell's axes whose faces
+  are cut `n` times, `n` the least with `2 n^2 >= K^2 - 1`, joined over its triangles.
+
+**What a patch gives.** In a flat chart, where its frame is the chart's, the light of its own square.
+Else its light at that direction joined from its own squares, and that is unknown as soon as one
+square with a weight in it is open.
+
+**A node's value** in a direction is the mean over the patches, each weighed by its area on the node
+(the integral of the node's weight over it) times the cosine of the direction to its normal; a patch
+that does not face the direction has no part. For the arriving light only the patches count whose
+light there is known, for the leaving light (what the cell's own sharp surfaces laid) all of them.
+The arriving light is stored as radiance, by the measure `pi / K^2` of a square.
+
+**The answer** has two parts: the law of the event over the arriving nodes, and the leaving light at
+the direction away, which has no law. Each direction of the law gives its weight to the directions
+it is joined from first, and these are then joined in space, so the law is spread once. Two
+normalisations are taken, and they are not one:
+- *in direction*, over the directions that some patch about the point faces. Beside the horizon some
+  have none: they are left out and the others stand for them, for no light is known there, which is
+  not to say that there is none;
+- *in space*, each direction by itself, over the nodes that know it (for the leaving light, that have
+  area there).
+
+**Which events ask.** The nodes are asked only where every direction of the law leaves on the side of
+the surface that the event is on. A law about a normal of its own (a normal map, a shading normal) can
+have directions beyond the surface; such an event is read by the row of its own patch.
+
+**No answer** is given in two ways that are kept apart:
+- *A direction of the law that no patch about the point faces.* The event is in want of `C`, and is
+  counted; its own patch is not asked. As no patch wraps (5.5) this is rare: it needs a law about a
+  normal of its own beside the horizon, 155 of 517,881 events in a scene where nearly all
+  surfaces have a normal map, none in two others.
+- *A direction that is faced and known nowhere about the point, no node about the point, none with
+  area at the direction away, or a law without weight.* The event is read by the row of its own
+  patch; where that row names an open state it takes the Ray rule. An event whose row names an open
+  state but that the nodes answer keeps their answer.
 
 ## What the solve hands to Flight
 
@@ -407,9 +483,11 @@ quarter of the one before: a far opening stands alike for all of them, a near on
 there the group's own lines have the say.
 
 **What a place is worth.** A place is then worth `L sqrt(v)`: `L` its light by the cosine, `v` the
-share of the lines toward it that came through. A draw there is all or nothing, so its scatter is
-`L^2 v / p`, and the sum over the places is least for chances like that root; by `v` itself nothing
-would be won over places taken alike.
+share of the lines toward it that came through. The cosine is that of the place's middle and taken
+as .05 at least, for the middle may lie below the horizon that its border stands above; this shapes
+a chance that is divided out again, and the mean does not hang on it. A draw there is all or
+nothing, so its scatter is `L^2 v / p`, and the sum over the places is least for chances like that
+root; by `v` itself nothing would be won over places taken alike.
 
 Of the chance of the squares in doubt three quarters goes to these places; the rest stays with the
 squares, so that no direction is left without, and what is known to be whole keeps its own. With

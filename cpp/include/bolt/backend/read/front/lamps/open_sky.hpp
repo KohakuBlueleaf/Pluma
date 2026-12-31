@@ -31,6 +31,8 @@ namespace bolt::front {
             // The share of its light that is still asked for here, for the places bring the rest (not what comes
             // through the narrow lobes).
             Real left = 1;
+            // Its place in Heard::event.
+            std::uint32_t heard = 0;
         };
         std::vector<At> events;
         // The light that lines have brought from the sky through those lobes, and the event (of `events`): it falls

@@ -462,6 +462,8 @@ namespace {
             const bool last = k + 1 == g.whole("frames");
             if (asked) {
                 asked->open(last);
+                counts.keep_waves = last;
+                read.keep = last;
             }
             fused::FusedRead made = fused::solve_and_read(world, rf.camera, counts, read);
             store.let_go(g.whole("keep"));
@@ -478,7 +480,7 @@ namespace {
             if (asked && last) {
                 written::write_cells(folder,
                                      {*rf.scene, rf.cells, rf.region_count, rf.camera, g.whole("cellspixel"),
-                                      g.whole("cellstables"), builder, rf.tables},
+                                      g.whole("cellstables"), builder, rf.tables, made.frame, counts, made.kept.get()},
                                      world, *asked);
             }
             if (k + 1 == g.whole("frames") && !made.place_list.empty()) {

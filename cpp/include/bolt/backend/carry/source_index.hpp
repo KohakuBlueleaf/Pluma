@@ -55,12 +55,16 @@ namespace bolt {
             Vec3 lo{}, hi{};
             int left = -1, right = -1, cell = -1, lamps = 0;
             Real power = 0;
+            // What its bound is made of (Emitters).
+            Vec3 lamp_lo{}, lamp_hi{};
+            Real own_power = 0, radiance = 0, sent_on = 0;
         };
         int root() const { return lamps_.root; }
         std::size_t branches() const { return lamps_.nodes.size(); }
         Branch branch(int id) const {
             const Emitters& e = lamps_.nodes[static_cast<std::size_t>(id)];
-            return {e.lo, e.hi, e.left, e.right, e.source.cell, e.lamps, e.lamp_power};
+            return {e.lo,         e.hi,      e.left,    e.right, e.source.cell, e.lamps,
+                    e.lamp_power, e.lamp_lo, e.lamp_hi, e.power, e.radiance,    e.sent_on};
         }
         // The branch that a source with extent is (-1: the cell is none), and the one a branch hangs from (-1: the
         // root).

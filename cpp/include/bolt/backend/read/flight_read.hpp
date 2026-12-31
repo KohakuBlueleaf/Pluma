@@ -3,6 +3,8 @@
 // weighed into the pixels.
 #pragma once
 
+#include <array>
+#include <map>
 #include <memory>
 #include <vector>
 
@@ -16,6 +18,29 @@ namespace bolt {
 
     struct BroadLayout;
     struct BroadReceiver;
+
+    // The calibration of a repetition, kept for whoever holds another realisation against it.
+    struct KeptCalibration {
+        // By line: what it brought to the calibration, and its light before and after. Cell -1: nothing.
+        struct Receiver {
+            int cell = -1, chart = -1;
+            bool open = false;
+            Vec3 local{};
+            Real mass = 0;
+            Colour field{}, continuation{}, before{}, after{};
+        };
+        // A node: its place in the lattice of a chart, its relative correction.
+        struct Node {
+            int cell = -1, chart = -1;
+            std::array<int, 3> at{};
+            Colour response{};
+        };
+        std::vector<Receiver> receivers;
+        std::vector<Node> nodes;
+        // By cell the spacing of its nodes, and the charts whose coordinates are stretched.
+        std::vector<Real> pitch;
+        std::vector<std::map<int, SurfaceMetric>> stretched;
+    };
 
     // The answers of all lines of a picture, one repetition after the other, and what the later ones need not do again.
     // The world and the light are asked for blocks of pixels, in any order and by any thread; then `finish`.
@@ -40,7 +65,8 @@ namespace bolt {
                   ReadStats& stats);
         // The calibration of the repetition over all lines, and its pixels. The repetitions are read and finished in
         // their order, each when all its blocks are read; no result depends on the order of the blocks.
-        void finish(int rep, ReadStats& stats);
+        // `kept`: filled with what it did, or null.
+        void finish(int rep, ReadStats& stats, KeptCalibration* kept = nullptr);
 
         // What stands for all lines from the first block to the last repetition.
         std::size_t bytes() const;

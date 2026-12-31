@@ -617,7 +617,7 @@ namespace bolt::gaze {
             const Found found = waves.run(wave);
             light.waves = wave;
             light.multiply_adds += found.multiply_adds;
-            WaveCount count{found.cells, found.unknowns, found.compared[0].changing, -1, 0};
+            WaveCount count{found.cells, found.unknowns, found.compared[0].changing, -1, 0, 0, found.multiply_adds, 0};
             Real rest = INF;
             int best = -1;
             for (int k = 0; k < LENGTHS && ends(k, wave) && has_before(k, wave); ++k) {
@@ -637,6 +637,7 @@ namespace bolt::gaze {
             // What is left out of the closed unknowns is missing, by the same share at the most, in the light
             // they send the open ones.
             light.rest = (1 + closed) * (1 + rest) - 1;
+            count.rest = light.rest;
             light.by_wave.push_back(count);
             if (light.rest <= numerics().solve_stop) {
                 break;
@@ -645,7 +646,9 @@ namespace bolt::gaze {
                 const Real factor = count.ratio / (1 - count.ratio), share = (numerics().solve_stop - closed) / 2;
                 const auto found_within = waves.within(best, wave, factor, share, false);
                 if (OPEN_SHARE * found_within.open <= found_within.open + found_within.closed) {
-                    closed = (1 + closed) * (1 + waves.within(best, wave, factor, share, true).rest) - 1;
+                    const auto shut = waves.within(best, wave, factor, share, true);
+                    closed = (1 + closed) * (1 + shut.rest) - 1;
+                    light.by_wave.back().closed = shut.closed;
                 }
             }
             if (wave == max_waves) {

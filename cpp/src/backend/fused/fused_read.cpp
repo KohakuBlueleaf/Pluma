@@ -88,6 +88,12 @@ namespace bolt::fused {
                 }
             }
 
+            // Flight keeps what it does there.
+            void keep(KeptRead* kept) {
+                kept_ = kept;
+                kept_->heard.resize(blocks_);
+            }
+
             // The one walk from the camera. `lamps`: the index alone.
             void land(const front::LampIndex& lamps) {
                 make_first_cells();
@@ -226,9 +232,12 @@ namespace bolt::fused {
                 in_parallel(blocks_, [&](std::size_t b) {
                     unsolved[b] = pixels_in_unsolved_medium(landings_[b], handed.known);
                     if (flight_) {
+                        counts_[b].first.heard = kept_ != nullptr ? &kept_->heard[b] : nullptr;
                         flight_->serve(front, 0, begin(b), end(b), landings_[b], records_[b], counts_[b].first,
                                        &first_sky_[b], known_.get());
-                        landings_[b] = {};
+                        if (kept_ == nullptr) {
+                            landings_[b] = {};
+                        }
                         return;
                     }
                     serve_pixels(front, lines_, begin(b), end(b), picture_, landings_[b], records_[b], counts_[b],
@@ -272,6 +281,18 @@ namespace bolt::fused {
                         other_sky_[at] = {};
                     }
                 });
+                if (kept_ != nullptr && lamps.sky != nullptr) {
+                    std::set<int> cells;
+                    for (const front::Landing& l : landings_) {
+                        for (const front::Landed& at : l.events) {
+                            cells.insert(at.cell);
+                        }
+                    }
+                    for (const int c : cells) {
+                        kept_->sky_seen.push_back(lamps.sky->told(c));
+                    }
+                    kept_->sky_seen_parts = lamps.sky->parts();
+                }
             }
             // Quill's scattered light, once the light is driven: the places look out, and the records get it.
             front::PlaceReport take_places(const Carrier& carrier, const LightMaps& maps, const gaze::Handed& handed,
@@ -404,9 +425,22 @@ namespace bolt::fused {
                         front::Record& record = records_[blocks_ * static_cast<std::size_t>(rep) + b];
                         flight_->read(light, rep, begin(b), end(b), record,
                                       rep == 0 ? counts_[b].first : counts_[b].repeated);
-                        record = {};
+                        if (kept_ == nullptr || rep > 0) {
+                            record = {};
+                        }
                     });
-                    flight_->finish(rep, rep == 0 ? picture_.stats : picture_.repeated_stats);
+                    flight_->finish(rep, rep == 0 ? picture_.stats : picture_.repeated_stats,
+                                    kept_ != nullptr && rep == 0 ? &kept_->calibration : nullptr);
+                }
+                if (kept_ != nullptr) {
+                    for (RayCounts& c : counts_) {
+                        c.first.heard = nullptr;
+                    }
+                    records_.resize(blocks_);
+                    kept_->charts = reading.kept_charts();
+                    kept_->landings = std::move(landings_);
+                    kept_->records = std::move(records_);
+                    kept_->known = std::move(known_);
                 }
                 flight_.reset();
             }
@@ -529,6 +563,7 @@ namespace bolt::fused {
             long in_unsolved_medium_ = 0;
             std::unique_ptr<FlightLines> flight_;
             std::unique_ptr<const front::KnownLamps> known_;
+            KeptRead* kept_ = nullptr;
         };
 
         // The lamps that the camera's events take each for itself and from a map: those of the events in no group, for
@@ -652,6 +687,10 @@ namespace bolt::fused {
         front::LampIndex lamps;
         lamps.index = options.lamp_draws > 0 ? &world.source_index() : nullptr;
         Beams beams(world, camera, options, read.lattice, read.reps, read.raster, read.turned.least > 0);
+        if (read.keep && flight) {
+            out.kept = std::make_unique<KeptRead>();
+            beams.keep(out.kept.get());
+        }
         beams.land(lamps);
         lamps.drawn = world.tree() != nullptr && lamps.index != nullptr &&
                       front::drawable_lamps(world.carrier(), *lamps.index) > options.lamp_draws;
@@ -725,10 +764,9 @@ namespace bolt::fused {
             out.turned = std::move(light_turned.report);
         }
         out.seconds.turned = lap(&out.processors.turned);
-        const std::unique_ptr<Unfound> unfound =
-            deposits.empty()
-                ? nullptr
-                : unfound_places(static_cast<std::size_t>(carrier.count()), deposits, frame.unfound_directions);
+        std::unique_ptr<Unfound> unfound = deposits.empty() ? nullptr
+                                                            : unfound_places(static_cast<std::size_t>(carrier.count()),
+                                                                             deposits, frame.unfound_directions);
         const LightMaps maps(carrier, lamp_maps.given(), read.edge, read.patch_split, options.direct);
         // For Flight and Quill, which cells will have a record of the scattered light and which states of it may be
         // open.
@@ -787,6 +825,15 @@ namespace bolt::fused {
             ask_places();
         }
         out.picture = beams.read(carrier, handed, unfound.get());
+        if (out.kept) {
+            out.kept->lamps_seen = lamps.seen;
+            out.kept->unfound = std::move(unfound);
+            out.kept->scattered = std::move(handed.complement);
+            for (std::map<std::string, std::vector<Colour>>& products : handed.solution.products) {
+                out.kept->arriving.push_back(std::move(products["arrival_field"]));
+                out.kept->leaving.push_back(std::move(products["leaving_landed"]));
+            }
+        }
         out.seconds.read = lap(&out.processors.read);
         out.operations = operations(frame, out.picture, false, &lamp_maps);
         return out;

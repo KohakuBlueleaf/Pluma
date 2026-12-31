@@ -9,6 +9,7 @@
 #include <stdexcept>
 
 #include "bolt/backend/carry/transmittance.hpp"
+#include "bolt/backend/read/front/heard.hpp"
 #include "bolt/backend/read/front/lamps/sky_seen.hpp"
 #include "bolt/backend/read/reader.hpp"
 #include "bolt/core/frame.hpp"
@@ -64,6 +65,30 @@ namespace bolt::front {
             Colour least_{};
             bool any_ = false;
         };
+
+        // Makes a connection and tells of it where someone listens. (An answer of zero without a line is no
+        // connection.)
+        template <class Connect>
+        Colour connected(ReadStats& stats, HeardDraw::Kind kind, int lamp, Vec2 point, Real probability,
+                         const Connect& connect) {
+            const long blocked = stats.blocked;
+            const Colour light = connect();
+            if (stats.heard != nullptr) {
+                stats.heard->draws.push_back(
+                    {stats.heard->event, kind, lamp, point, probability, light, stats.blocked > blocked});
+            }
+            return light;
+        }
+
+        // Tells of a direction toward the sky where someone listens. `lines`: the connections before it.
+        Colour told(ReadStats& stats, HeardSky::Kind kind, Vec3 direction, Real expected, long lines, long blocked,
+                    Colour light) {
+            if (stats.heard != nullptr) {
+                stats.heard->sky.push_back({stats.heard->event, kind, direction, expected, light,
+                                            stats.connections > lines, stats.blocked > blocked});
+            }
+            return light;
+        }
 
     }  // namespace
 
@@ -210,7 +235,9 @@ namespace bolt::front {
         Colour sum{};
         for (int j = 0; j < draws; ++j) {
             const Vec2 u = lattice_point(j, Vec2{ou + Real(0.5), ov + Real(0.5)});
-            sum = sum + connector_.connection(e.cell, e.answer, e.point, unit, e.key, k, u, &stats, clear);
+            sum = sum + connected(stats, HeardDraw::Kind::NEAR, cell, u, Real(1), [&] {
+                      return connector_.connection(e.cell, e.answer, e.point, unit, e.key, k, u, &stats, clear);
+                  });
         }
         // A lattice of connections is a keyed part, which the repetitions measure; a map is exact.
         random = true;
@@ -270,7 +297,8 @@ namespace bolt::front {
                 ? carrier_.cell(e.cell).placement.to_world_direction(e.answer.visibility.geometric_normal)
                 : Vec3{};
         Real whole = 0;
-        all = all + seen_whole(e, stats, random, &whole);
+        const Colour of_whole = seen_whole(e, stats, random, &whole);
+        all = all + of_whole;
         std::vector<int> mapped;
         std::copy_if(other_maps_.begin(), other_maps_.end(), std::back_inserter(mapped),
                      [&](int cell) { return by_map(e, cell); });
@@ -287,25 +315,37 @@ namespace bolt::front {
         if (!mapped.empty()) {
             all = all + maps_.direct(e.cell, e.answer, e.point, Colour{1.0, 1.0, 1.0}, e.key, &stats, sky, &mapped);
         }
+        const auto tell = [&](Colour light) {
+            if (stats.heard != nullptr) {
+                stats.heard->lamps.push_back({stats.heard->event, of_whole, light, whole, left.draws,
+                                              static_cast<int>(left.near.size()), left.all, left.seen});
+            }
+            return light;
+        };
         if (left.draws == 0) {
-            return all;
+            return tell(all);
         }
         random = true;
         Colour sum{};
         const auto lamp = [&](std::size_t k, Real probability, Vec2 u) {
-            sum = sum + (1 / probability) * connector_.connection(e.cell, e.answer, e.point, Colour{1.0, 1.0, 1.0},
-                                                                  e.key, k, u, &stats);
+            sum = sum + (1 / probability) *
+                            connected(stats, HeardDraw::Kind::IN_PART, connector_.sources()[k], u, probability, [&] {
+                                return connector_.connection(e.cell, e.answer, e.point, Colour{1.0, 1.0, 1.0}, e.key, k,
+                                                             u, &stats);
+                            });
         };
         if (e.group != nullptr) {
             draw_in_part(e, e.key, normal, left, stats, lamp, [&](const LampImage& of, Real probability, Vec2 u) {
-                sum = sum + (1 / probability) * by_mirror(e, of, u, stats);
+                const auto place = static_cast<int>(&of - e.group->images.data());
+                sum = sum + (1 / probability) * connected(stats, HeardDraw::Kind::MIRROR, place, u, probability,
+                                                          [&] { return by_mirror(e, of, u, stats); });
             });
         } else if (camera) {
             return all + by_candidates(e, normal, left, stats);
         } else {
             draw(e, e.key, normal, left, stats, lamp);
         }
-        return all + (Real(1) / static_cast<Real>(left.draws)) * sum;
+        return tell(all + (Real(1) / static_cast<Real>(left.draws)) * sum);
     }
 
     Colour Lamps::by_candidates(const Event& e, Vec3 normal, const ToDraw& left, ReadStats& stats) const {
@@ -733,8 +773,11 @@ namespace bolt::front {
                 }
                 before += own;
                 if (times > 0) {
-                    sum = sum + (static_cast<Real>(times) * all / (own * LOBE_DRAWS * LOBE_LATTICES)) *
-                                    (way.weight * light_along(way));
+                    const long asked = stats.connections, stopped = stats.blocked;
+                    const Real share = static_cast<Real>(times) * all / (own * LOBE_DRAWS * LOBE_LATTICES);
+                    const Colour light = share * (way.weight * light_along(way));
+                    sum = sum + told(stats, HeardSky::Kind::LOBE, at.placement.to_world_direction(way.direction),
+                                     1 / share, asked, stopped, light);
                 }
             }
         }
@@ -796,11 +839,13 @@ namespace bolt::front {
         const long before = stats.connections, blocked = stats.blocked;
         Colour sum{};
         // `density`: with which a draw by the sky's law comes to the direction.
-        const auto line = [&](SourceToward t, Vec3 d, Real density) {
+        const auto line = [&](HeardSky::Kind kind, SourceToward t, Vec3 d, Real density) {
             t.density = static_cast<Real>(by_sky) * density + law_density(d);
             if (t.density > 0) {
-                sum = sum + connector_.connect_to(e.cell, e.answer, e.point, Colour{1.0, 1.0, 1.0}, e.key, source_cell,
-                                                  t, &stats);
+                const long lines = stats.connections, stopped = stats.blocked;
+                const Colour light = connector_.connect_to(e.cell, e.answer, e.point, Colour{1.0, 1.0, 1.0}, e.key,
+                                                           source_cell, t, &stats);
+                sum = sum + told(stats, kind, source.placement.to_world_direction(d), t.density, lines, stopped, light);
             }
         };
         // The points of a lattice of so many, spread evenly for every count.
@@ -810,7 +855,7 @@ namespace bolt::front {
             const SourceToward t =
                 by_seen ? seen_sky_->toward(source.source, from, u, chances) : source.source.toward_broad(from, u);
             if (t.density > 0) {
-                line(t, normalize(t.point - from), t.density);
+                line(HeardSky::Kind::SKY_LAW, t, normalize(t.point - from), t.density);
             }
         }
         const Vec2 corner{e.uniform(PURPOSE_SKY_LOBE) + Real(0.5), e.uniform(PURPOSE_SKY_LOBE + 1) + Real(0.5)};
@@ -827,7 +872,7 @@ namespace bolt::front {
                 const Real share = seen_sky_->parts().share[part];
                 chance = share > 0 ? chances.part[part] / share : Real(0);
             }
-            line(t, d, chance * t.density);
+            line(HeardSky::Kind::OWN_LAW, t, d, chance * t.density);
         }
         stats.broad_draws += by_sky + by_law;
         stats.broad_walks += stats.connections - before;
@@ -990,14 +1035,17 @@ namespace bolt::front {
                        : Real(0);
         };
         const long before = stats.connections, blocked = stats.blocked;
-        const auto line = [&](SourceToward t, Real expected, bool clear_way) {
+        const auto line = [&](HeardSky::Kind kind, SourceToward t, Real expected, bool clear_way) {
             t.density = expected;
-            return connector_.connect_to(e.cell, e.answer, e.point, Colour{1.0, 1.0, 1.0}, e.key, sky.source(), t,
-                                         &stats, clear_way);
+            const long lines = stats.connections, stopped = stats.blocked;
+            return told(stats, kind, toward(t), expected, lines, stopped,
+                        connector_.connect_to(e.cell, e.answer, e.point, Colour{1.0, 1.0, 1.0}, e.key, sky.source(), t,
+                                              &stats, clear_way));
         };
         // What the law departs from its closed form, without a line.
         const auto rest = [&](const SourceToward& t, Vec3 w, Real expected) {
-            return (1 / expected) * ((response(w) - dot(normal, w) * over_cosine) * t.radiance);
+            return told(stats, HeardSky::Kind::REST, w, expected, stats.connections, stats.blocked,
+                        (1 / expected) * ((response(w) - dot(normal, w) * over_cosine) * t.radiance));
         };
         // How often draws come to a direction by the chance of its square, where the source's own law has that density.
         const auto often = [&](const Square& q, int count, Real all, Real density) {
@@ -1033,7 +1081,7 @@ namespace bolt::front {
                     if (q == drawn.end()) {
                         return;  // (A fine part may reach over the border of the squares in doubt.)
                     }
-                    sum = sum + line(t,
+                    sum = sum + line(HeardSky::Kind::SQUARE, t,
                                      often(*q, open_draws, drawn_sum, sky.parts().along(local, d).density) +
                                          by_found(d) + by_own(toward(t)),
                                      static_cast<std::size_t>(q - drawn.begin()) < clear);
@@ -1065,7 +1113,7 @@ namespace bolt::front {
             const int part = sky.parts().of(source.placement.to_local_direction(w));
             const auto holds = [&](const Square& q) { return holds_part(q, part); };
             if (const auto q = std::find_if(drawn.begin(), drawn.end(), holds); q != drawn.end()) {
-                sum = sum + line(t,
+                sum = sum + line(HeardSky::Kind::OWN_LAW, t,
                                  often(*q, open_draws, drawn_sum, t.density) +
                                      by_found(source.placement.to_local_direction(w)) + by_own(w),
                                  static_cast<std::size_t>(q - drawn.begin()) < clear);
@@ -1077,6 +1125,10 @@ namespace bolt::front {
         stats.broad_walks += stats.connections - before;
         stats.broad_blocked += stats.blocked - blocked;
         stats.squares_whole += static_cast<long>(known.whole.size());
+        if (stats.heard != nullptr) {
+            stats.heard->squares.push_back(
+                {stats.heard->event, over_cosine * closed_moment, sum, open_draws, closed_count, own});
+        }
         return sum;
     }
 

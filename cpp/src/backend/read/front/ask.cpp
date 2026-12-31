@@ -106,6 +106,9 @@ namespace bolt::front {
         std::vector<char> asked(open.events.size());
         for (const OpenSky::At& at : open.events) {
             const Event e{at.cell, at.answer, at.point, at.stream, at.sample, at.key, at.group};
+            if (stats.heard != nullptr) {
+                stats.heard->event = at.heard;
+            }
             const Colour broad = at.left > 0 ? at.left * lamps_.broad_at(e, at.camera, stats) : Colour{};
             record.light[at.light] = at.weight * broad;
             if (at.through_lobes >= 0 && lamps_.asks_sky(e, at.direct + largest(broad))) {
@@ -128,6 +131,9 @@ namespace bolt::front {
         step(Step::Kind::LIGHT, out_.light.size(), part);
         later_->events.push_back({static_cast<std::uint32_t>(out_.light.size()), e.cell, e.answer, e.point, weight,
                                   e.stream, e.sample, e.key, camera, e.group});
+        if (st_.heard != nullptr) {
+            later_->events.back().heard = st_.heard->event;
+        }
         out_.light.push_back({});
     }
 
@@ -170,6 +176,9 @@ namespace bolt::front {
                 const Landed& at = landing_.events[next++];
                 stream_ = at.stream;
                 sample_ = at.sample;
+                if (st_.heard != nullptr) {
+                    st_.heard->event = static_cast<std::uint32_t>(&at - landing_.events.data());
+                }
                 light_of(at);
                 // The continued lines of an event come before the branches that left it.
                 run();
