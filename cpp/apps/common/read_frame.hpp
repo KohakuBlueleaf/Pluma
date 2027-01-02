@@ -263,6 +263,19 @@ namespace bolt::setup {
             fc.emitter.pilot = rays;
             say_begin("the frame: assembly, builder, the stages, the loop");
             std::vector<Stage> stages = standard_stages(lamp);
+            // The relation takes the forced share of an event with a row as the lamp end does (solve.md 6.6: the read
+            // sees a patch's arrival, and what an event sends on as a line is not in it).
+            KeptCounts relation;
+            relation.l_p = fc.builder.l_p;
+            relation.l_d = fc.builder.l_d;
+            relation.max_events = fc.builder.max_events;
+            relation.max_steps = 64 * fc.builder.max_events;
+            relation.stream = fc.builder.stream + 2000;
+            relation.share = fc.builder.share;
+            relation.want_flight = fc.want_flight;
+            relation.event_share = lamp.event_share;
+            relation.event_depth = lamp.event_depth;
+            stages.push_back(kept_relation_stage(relation));
             if (word("gather") == "split" && rk.key("leaves") > 0) {
                 append_angular_stages(stages);
                 append_projection_stages(stages, static_cast<int>(rk.key("leaves")), true);

@@ -568,7 +568,7 @@ the chosen read (`read=lines` or `read=lookup`) are refused.
 | `events` | `0` | the walks' events (0: the cut of the scene's largest albedo) |
 | `steps` | `0` | the walks' segments (0: 4 x events) |
 | `stream` | `11` | the run's random stream |
-| `eshare` | `0` | the lamp end's ray share of an event with a row |
+| `eshare` | `0` | the ray share of an event with a row, in the lamp end and in the relation |
 | `edepth` | `1` | the events of one line the lamp end's ray share is taken at |
 | `ejoin` | `8` | the emitter points' join, in hundredths (acts only with sources=rays) |
 | `emax` | `16` | the most points an emitting piece has a side (acts only with sources=rays) |
